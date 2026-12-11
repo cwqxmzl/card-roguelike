@@ -550,6 +550,89 @@ async function main() {
     ok('地图界面键盘安全', false, e.message);
   }
 
+  // ---------- 8. 战斗边界 ----------
+  section('8. 战斗边界（满场 / 无目标法术 / 武器耐久 / 英雄技能）');
+
+  try {
+    ev('G.relics = [];'); // 排除暴击等随机遗物，保证断言确定性
+    ev('startBattle("normal")');
+    await sleep(320);
+    ev('G.player.hp = 200; G.player.maxHp = 200; G.player.mana = 10;');
+    ok('可重新进入战斗用于边界测试', ev('!!G.enemy && G.battle.isPlayerTurn === true'));
+  } catch (e) {
+    ok('可重新进入战斗用于边界测试', false, e.message);
+  }
+
+  // 满场时不应溢出、也不应扣法力/消耗手牌
+  try {
+    ev('G.player.minions = [];' +
+      '(function(){ for (var i=0;i<GAME_CONFIG.battle.maxMinions;i++) G.player.minions.push(createMinion(getCardData("wisp"), true)); })()');
+    ev('G.player.hand = [Object.assign({}, getCardData("murloc"), {uid: uid()})]; G.player.mana = 10;');
+    ev('playCard(G.player.hand[0], 0)');
+    ok('满场时随从数量不超过上限',
+      ev('G.player.minions.length') === ev('GAME_CONFIG.battle.maxMinions'),
+      String(ev('G.player.minions.length')));
+    ok('满场时手牌不被消耗', ev('G.player.hand.length') === 1, String(ev('G.player.hand.length')));
+    ok('满场时法力不被扣除', ev('G.player.mana') === 10, String(ev('G.player.mana')));
+  } catch (e) {
+    ok('满场边界', false, e.message);
+  }
+
+  // 指向法术没有合法目标时不应进入指向模式
+  try {
+    ev('G.enemy.minions = [];');
+    ev('G.player.hand = [Object.assign({}, getCardData("assassinate"), {uid: uid()})]; G.player.mana = 10;');
+    ev('playCard(G.player.hand[0], 0)');
+    ok('无合法目标时不进入指向模式', ev('!G.battle.targetingMode'), String(ev('G.battle.targetingMode')));
+    ok('无合法目标时不消耗法力', ev('G.player.mana') === 10, String(ev('G.player.mana')));
+    ok('无合法目标时手牌保留', ev('G.player.hand.length') === 1, String(ev('G.player.hand.length')));
+  } catch (e) {
+    ok('无目标法术边界', false, e.message);
+  }
+
+  // 有合法目标时仍应正常进入指向模式
+  try {
+    ev('G.enemy.minions = [createMinion(getCardData("wisp"), false)];');
+    ev('G.player.hand = [Object.assign({}, getCardData("assassinate"), {uid: uid()})]; G.player.mana = 10;');
+    ev('playCard(G.player.hand[0], 0)');
+    ok('有目标时进入指向模式', ev('G.battle.targetingMode') === 'spell', String(ev('G.battle.targetingMode')));
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await sleep(50);
+    ok('Esc 可取消指向且不扣法力',
+      ev('!G.battle.targetingMode') === true && ev('G.player.mana') === 10,
+      String(ev('G.battle.targetingMode')) + '/' + String(ev('G.player.mana')));
+  } catch (e) {
+    ok('有目标法术', false, e.message);
+  }
+
+  // 武器耐久耗尽后应移除武器
+  try {
+    ev('G.player.weapon = { id:"test_weapon", name:"测试武器", attack:2, durability:2, currentDurability:2 };');
+    ev('heroAttack(G.enemy)');
+    ok('英雄攻击消耗武器耐久',
+      ev('G.player.weapon && G.player.weapon.currentDurability') === 1,
+      String(ev('G.player.weapon && G.player.weapon.currentDurability')));
+    ev('G.player.weapon.currentDurability = 1; heroAttack(G.enemy);');
+    ok('耐久耗尽后武器被移除', ev('!G.player.weapon') === true, String(ev('G.player.weapon')));
+  } catch (e) {
+    ok('武器耐久边界', false, e.message);
+  }
+
+  // 英雄技能：法力不足不进入指向；指向后可取消且不标记已使用
+  try {
+    ev('G.player.heroPower.used = false; G.player.mana = 0; useHeroPower();');
+    ok('法力不足时英雄技能不触发', ev('!G.battle.targetingMode') === true, String(ev('G.battle.targetingMode')));
+    ev('G.player.mana = 10; useHeroPower();');
+    ok('法力充足时进入指向', ev('G.battle.targetingMode') === 'hero_power', String(ev('G.battle.targetingMode')));
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await sleep(50);
+    ok('取消英雄技能不扣法力也不标记已用',
+      ev('!G.battle.targetingMode') === true && ev('G.player.mana') === 10 && ev('G.player.heroPower.used') === false,
+      String(ev('G.player.mana')) + '/' + String(ev('G.player.heroPower.used')));
+  } catch (e) {
+    ok('英雄技能边界', false, e.message);
+  }
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));

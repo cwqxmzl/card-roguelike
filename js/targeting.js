@@ -28,6 +28,18 @@ function hasBattlecryTargets(card) {
   return false;
 }
 
+// 指向法术是否存在合法目标。与 hasBattlecryTargets 对应：
+// 若没有任何可点目标却进入指向模式，玩家会卡在一个点不了任何东西的界面里
+//（例如敌方没有随从时施放「刺杀 / 变形术 / 精神控制」）。
+function hasSpellTargets(card) {
+  const tt = getSpellTargetType(card);
+  // 英雄始终是合法目标，因此这三类永远有目标
+  if (tt === 'enemy' || tt === 'any' || tt === 'friendly') return true;
+  if (tt === 'enemy_minion') return G.enemy.minions.filter(m => !m.dead).length > 0;
+  if (tt === 'friendly_minion') return G.player.minions.filter(m => !m.dead).length > 0;
+  return false;
+}
+
 function isBattlecryTargetValid(target) {
   if (!G.battle.battlecryTargeting) return false;
   const tt = G.battle.battlecryTargeting.targetType;

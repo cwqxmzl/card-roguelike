@@ -11,6 +11,13 @@ function playCard(card, index) {
     return;
   }
   if (card.type === 'spell' && needsTarget(card)) {
+    // 没有合法目标时不要进入指向模式：否则玩家会停留在一个点不了任何目标的界面，
+    // 只能靠 Esc / 点击空白处退出（战吼牌在同一位置已有同类检查）。
+    if (!hasSpellTargets(card)) {
+      addBattleLog(`没有可选目标，无法施放 ${card.name}`, 'system');
+      renderBattle();
+      return;
+    }
     G.battle.spellTargeting = { card: card, index: index, targetType: getSpellTargetType(card) };
     G.battle.targetingMode = 'spell';
     renderBattle();
