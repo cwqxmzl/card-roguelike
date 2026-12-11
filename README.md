@@ -74,7 +74,8 @@ card-roguelike/
 │   ├── events.js         随机事件
 │   ├── daily.js          每日挑战 / 成就
 │   └── meta.js           局外进度 / 设置 / 音频
-├── qa/smoke.js           ← 冒烟测试
+├── qa/smoke.js           ← 冒烟测试（页面可启动 / 可开局）
+├── qa/validate-data.js   ← 数据完整性校验（卡牌 / 卡组 / 遗物等引用自洽）
 ├── .github/workflows/ci.yml
 └── LICENSE
 ```
@@ -86,14 +87,22 @@ card-roguelike/
 
 ```bash
 npm install   # 仅安装测试用的 jsdom，游戏本身运行不需要它
-npm test      # 或 node qa/smoke.js
+npm test      # = npm run validate-data && npm run smoke
 ```
 
-`qa/smoke.js` 分三层校验：
+**`qa/validate-data.js` — 数据完整性校验（39 项）**
+
+校验数据表内部引用自洽，覆盖卡牌池字段与 id 唯一性、职业起始卡组 / 职业卡池引用、
+敌人卡组引用、遗物 / 局外强化 / 开局祝福 / 宝藏 / 事件 id 唯一性，以及强化档位数与
+`maxLevel` 是否一致。这类问题通常不会抛异常，只会让某张卡抽不出来或某个敌人卡组缺牌。
+
+**`qa/smoke.js` — 冒烟测试（21 项）**
 
 1. **静态层**：`index.html` 引用的每个脚本 / 样式都存在，且所有脚本语法可解析
 2. **加载层**：用 jsdom 经真实 HTTP 启动页面，要求**零运行时错误**
 3. **交互层**：新开一局 → 选择职业 → 校验玩家对象、初始牌组、地图均正确初始化
+4. **敌方卡组层**：运行时确认每个敌人卡组的每张卡都能被 `getCardData` 解析
+   （`battle.js` 会静默丢弃取不到的卡，光看页面不报错发现不了）
 
 该测试能捕获“页面能部署但一打开就报错”的问题（例如脚本加载顺序错误会在这里直接失败）。
 CI 在每次 push / PR 时自动执行。
@@ -116,6 +125,12 @@ CI 在每次 push / PR 时自动执行。
 - **S5 工程化补强**：修复 `daily.js` / `meta.js` 脚本加载顺序错误（旧版本每次打开都抛
   `getMetaProgress is not defined`，且顶层成就检查从未生效）；新增 `qa/smoke.js` 冒烟测试与
   GitHub Actions CI；纠正 README 中关于两个 HTML 入口“内容一致”的错误说明
+- **S6 数据完整性**：新增 `qa/validate-data.js`（39 项）并接入 `npm test`。首次运行即查出
+  第三幕「虚空领主」「元素领主」的敌方卡组引用了 3 个从未定义的卡（`voidwalker` /
+  `shadow_bolt` / `fire_elemental`）——由于 `battle.js` 会静默丢弃取不到的卡，这两个敌人
+  实际卡组缺牌、强度低于设计。现以**敌人专属卡**形式补齐（只登记进 `CARD_MAP`、不进入
+  玩家卡池，仅使用已实现的 `taunt` / `deal_3_face` 效果），并在冒烟测试中增加“敌方卡组
+  全部可解析”的运行时断言
 
 ## 📄 许可证
 

@@ -242,6 +242,30 @@ async function main() {
     }
   }
 
+  // ---------- 4. 敌人卡组可解析（运行时） ----------
+  section('4. 敌方卡组可解析');
+
+  // battle.js 构建敌方牌堆时会把 getCardData 取不到的卡静默丢弃，
+  // 所以这里必须在运行时确认「每个敌人卡组的每张卡都能解析」。
+  const enemyOnlyResolvable = ['voidwalker', 'shadow_bolt', 'fire_elemental']
+    .every((id) => ev('typeof getCardData(' + JSON.stringify(id) + ') === "object" && getCardData(' + JSON.stringify(id) + ') !== null'));
+  ok('敌人专属卡可被 getCardData 解析', enemyOnlyResolvable);
+
+  const enemyDeckReport = ev(
+    '(function(){' +
+      'const missing=[];let total=0;' +
+      'Object.keys(ENEMIES).forEach(function(tier){' +
+        '(ENEMIES[tier]||[]).forEach(function(en){' +
+          '(en.deck||[]).forEach(function(id){ total++; if(!getCardData(id)) missing.push((en.name||tier)+":"+id); });' +
+        '});' +
+      '});' +
+      'return JSON.stringify({total:total,missing:missing});' +
+    '})()'
+  );
+  const enemyReport = JSON.parse(enemyDeckReport);
+  ok('敌方卡组卡牌总数 > 0', enemyReport.total > 0, String(enemyReport.total));
+  ok('敌方卡组无无法解析的卡', enemyReport.missing.length === 0, enemyReport.missing.slice(0, 5).join(','));
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));
