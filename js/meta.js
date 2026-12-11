@@ -324,6 +324,16 @@ function saveGame() {
       gold: G.gold,
       relics: G.relics,
       difficulty: G.difficulty,
+      // 每日挑战 / 挑战词条 / 自定义种子局的状态必须随存档保存，
+      // 否则「存档 → 继续游戏」后会静默退化成普通对局（每日结算、词条倍率、种子复现全部丢失）。
+      dailyChallenge: !!G.dailyChallenge,
+      challengeMods: G.challengeMods || [],
+      customSeed: G.customSeed || null,
+      // 每日挑战修正落下的消费标志，读档后也要继续生效
+      goldMult: G.goldMult || 1,
+      noRelics: !!G.noRelics,
+      attackBonus: G.attackBonus || 0,
+      manaBoost: G.manaBoost || 0,
       // 第17轮：存档携带本局数值快照，跨版本更新不影响进行中的对局
       numericSnapshot: getNumericSnapshot(),
       saveVersion: NumericConfig.SAVE_VERSION,
@@ -374,6 +384,15 @@ function continueRun() {
     gold: state.gold,
     relics: state.relics || [],
     difficulty: state.difficulty,
+    // 恢复每日挑战 / 挑战词条 / 自定义种子局状态（与 saveGame 白名单一一对应）
+    dailyChallenge: !!state.dailyChallenge,
+    challengeMods: state.challengeMods || [],
+    customSeed: state.customSeed || null,
+    // 恢复每日挑战修正的消费标志
+    goldMult: state.goldMult || 1,
+    noRelics: !!state.noRelics,
+    attackBonus: state.attackBonus || 0,
+    manaBoost: state.manaBoost || 0,
     pendingUpgrade: false,
     shopInventory: null,
     eventLog: null,

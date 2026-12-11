@@ -4066,7 +4066,7 @@ const EVENTS = [
     text: '一位披着斗篷的商人向你展示一瓶发光的药水。"50金币，这瓶药水能让你在冒险中恢复全部生命。" 他微笑道。',
     choices: [
       { text: '购买药水（花费50金币）', cond: g => g.gold >= 50, action: g => { g.gold -= 50; g.player.maxHp += 5; g.player.hp = g.player.maxHp; log('你喝下药水，全身焕然一新！最大生命值+5'); } },
-      { text: '抢夺药水', cond: g => true, action: g => { const dmg = Math.floor(rng()*8)+5; g.player.hp -= dmg; log(`商人反击！你受到${dmg}点伤害`); g.gold += 30; log('但你抢到了30金币'); } },
+      { text: '抢夺药水', cond: g => true, action: g => { const dmg = Math.floor(rng()*8)+5; g.player.hp -= dmg; log(`商人反击！你受到${dmg}点伤害`); gainGold(g, 30); log('但你抢到了30金币'); } },
       { text: '离开', cond: g => true, action: g => { log('你转身离去'); } },
     ]
   },
@@ -4074,8 +4074,8 @@ const EVENTS = [
     title: '受伤的旅人', act: 1,
     text: '路旁躺着一位受伤的旅人，他似乎快死了。你可以帮助他，或者搜刮他身上仅剩的财物。',
     choices: [
-      { text: '为他疗伤（消耗5点生命）', cond: g => g.player.hp > 5, action: g => { g.player.hp -= 5; g.gold += 40; log('旅人紧紧握住你的手，塞给你40金币作为答谢'); } },
-      { text: '搜刮他的财物', cond: g => true, action: g => { g.gold += 25; log('你从旅人身上翻出25金币，心中隐隐不安'); } },
+      { text: '为他疗伤（消耗5点生命）', cond: g => g.player.hp > 5, action: g => { g.player.hp -= 5; gainGold(g, 40); log('旅人紧紧握住你的手，塞给你40金币作为答谢'); } },
+      { text: '搜刮他的财物', cond: g => true, action: g => { gainGold(g, 25); log('你从旅人身上翻出25金币，心中隐隐不安'); } },
       { text: '继续赶路', cond: g => true, action: g => { log('你不予理会，继续前行'); } },
     ]
   },
@@ -4110,8 +4110,8 @@ const EVENTS = [
     title: '神秘宝箱', act: 2,
     text: '你在路边发现一个布满灰尘的宝箱，锁已经锈迹斑斑。你可以尝试打开它，但要小心陷阱。',
     choices: [
-      { text: '强行撬开（可能触发陷阱）', cond: g => true, action: g => { if (rng() < 0.5) { g.gold += 60; log('宝箱里装满了金币！获得60金币'); } else { const dmg = Math.floor(rng()*6)+4; g.player.hp -= dmg; log(`陷阱触发！你受到${dmg}点伤害，但还是拿到了20金币`); g.gold += 20; } } },
-      { text: '用钥匙技巧开启（消耗10金币）', cond: g => g.gold >= 10, action: g => { g.gold -= 10; g.gold += 50; log('你巧妙地打开了宝箱，获得50金币'); } },
+      { text: '强行撬开（可能触发陷阱）', cond: g => true, action: g => { if (rng() < 0.5) { gainGold(g, 60); log('宝箱里装满了金币！获得60金币'); } else { const dmg = Math.floor(rng()*6)+4; g.player.hp -= dmg; log(`陷阱触发！你受到${dmg}点伤害，但还是拿到了20金币`); gainGold(g, 20); } } },
+      { text: '用钥匙技巧开启（消耗10金币）', cond: g => g.gold >= 10, action: g => { g.gold -= 10; gainGold(g, 50); log('你巧妙地打开了宝箱，获得50金币'); } },
       { text: '离开', cond: g => true, action: g => { log('你决定不冒险，继续前行'); } },
     ]
   },
@@ -4129,7 +4129,7 @@ const EVENTS = [
     text: '一道扭曲的时空裂隙出现在你面前，里面传来未知的能量。进入可能获得强大的力量，也可能迷失在时空之中。',
     choices: [
       { text: '进入裂隙（消耗10点生命，获得一件遗物）', cond: g => g.player.hp > 10, action: g => { g.player.hp -= 10; grantRelic(g); log('你穿越时空裂隙，在虚空中获得了一件遗物！'); } },
-      { text: '汲取能量（获得40金币和1张随机牌）', cond: g => true, action: g => { g.gold += 40; log('你汲取了裂隙的能量，获得40金币'); } },
+      { text: '汲取能量（获得40金币和1张随机牌）', cond: g => true, action: g => { gainGold(g, 40); log('你汲取了裂隙的能量，获得40金币'); } },
       { text: '绕行', cond: g => true, action: g => { log('你小心翼翼地绕过裂隙，继续冒险'); } },
     ]
   },
@@ -4172,7 +4172,7 @@ const EVENTS = [
       } },
       { text: '许愿财富（消耗10金币，获得随机宝物）', cond: g => g.gold >= 10, action: g => {
         g.gold -= 10;
-        g.gold += Math.floor(rng() * 40) + 15;
+        gainGold(g, Math.floor(rng() * 40) + 15);
         log('池水泛起金光，你获得了金币！');
       } },
       { text: '许愿健康（消耗15金币，恢复20点生命）', cond: g => g.gold >= 15, action: g => {
@@ -4210,7 +4210,7 @@ const EVENTS = [
     text: '一位迷路的冒险者向你求助。作为回报，他可以分享地图信息或给你一些补给。',
     choices: [
       { text: '分享补给（获得15金币和1张牌）', cond: g => true, action: g => {
-        g.gold += 15;
+        gainGold(g, 15);
         const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`冒险者给了你 ${card.name} 和15金币`);
@@ -4223,7 +4223,7 @@ const EVENTS = [
       { text: '抢夺他的装备', cond: g => true, action: g => {
         const dmg = Math.floor(rng() * 6) + 3;
         g.player.hp -= dmg;
-        g.gold += 35;
+        gainGold(g, 35);
         log(`冒险者反抗！你受到${dmg}点伤害，但抢到了35金币`);
       } },
     ]
@@ -4250,7 +4250,7 @@ const EVENTS = [
         }
       } },
       { text: '在远处观察（获得10金币）', cond: g => true, action: g => {
-        g.gold += 10;
+        gainGold(g, 10);
         log('你安全地观察了裂隙，获得10金币');
       } },
       { text: '绕道而行', cond: g => true, action: g => { log('你避开了裂隙'); } },
@@ -4275,7 +4275,7 @@ const EVENTS = [
         log(`你抄录了 ${card.name}`);
       } },
       { text: '卖掉卷轴（获得25金币）', cond: g => true, action: g => {
-        g.gold += 25;
+        gainGold(g, 25);
         log('你把卷轴卖给了路过的商人');
       } },
     ]
@@ -4290,11 +4290,11 @@ const EVENTS = [
           const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
           g.player.deck.push({ ...card, uid: uid() });
         }
-        g.gold += 30;
+        gainGold(g, 30);
         log('你在角斗场中获胜！获得2张牌和30金币');
       } },
       { text: '只是搜刮（获得15金币）', cond: g => true, action: g => {
-        g.gold += 15;
+        gainGold(g, 15);
         log('你在角落找到了15金币');
       } },
       { text: '离开', cond: g => true, action: g => { log('你离开了角斗场'); } },
@@ -4350,7 +4350,7 @@ const EVENTS = [
     text: '小径在此分岔为三条路。一块古老的石碑刻着："选择命运，承担后果。"',
     choices: [
       { text: '财富之路（+50金币但-6生命）', cond: g => g.player.hp > 6, action: g => {
-        g.player.hp -= 6; g.gold += 50;
+        g.player.hp -= 6; gainGold(g, 50);
         log('你踩过陷阱拿到了50金币');
       } },
       { text: '力量之路（升级1张牌+获得1张稀有牌）', cond: g => true, action: g => {
@@ -4424,7 +4424,7 @@ const EVENTS = [
           log('梦魇撕裂了你的意志，受到5点伤害');
         }
       } },
-      { text: '打破镜子（获得25金币，但失去4生命）', cond: g => g.player.hp > 4, action: g => { g.player.hp -= 4; g.gold += 25; log('镜子碎片化为25金币'); } },
+      { text: '打破镜子（获得25金币，但失去4生命）', cond: g => g.player.hp > 4, action: g => { g.player.hp -= 4; gainGold(g, 25); log('镜子碎片化为25金币'); } },
       { text: '离开回廊', cond: g => true, action: g => { log('你转身离去'); } },
     ]
   },
@@ -4453,7 +4453,7 @@ const EVENTS = [
         g.pendingDiscoverTitle = '发现一张卡牌';
         log('书架上泛起魔法光芒，典籍在你面前展开...');
       } },
-      { text: '搜索书架（获得15金币）', cond: g => true, action: g => { g.gold += 15; log('你在书页之间找到了15金币'); } },
+      { text: '搜索书架（获得15金币）', cond: g => true, action: g => { gainGold(g, 15); log('你在书页之间找到了15金币'); } },
       { text: '离开书房', cond: g => true, action: g => { log('你轻轻合上门离去'); } },
     ]
   },
@@ -5021,7 +5021,7 @@ function applyStartingBonus(bonusId) {
   const bonus = STARTING_BONUSES.find(b => b.id === bonusId);
   if (!bonus) return;
   switch(bonusId) {
-    case 'gold': G.gold += 30; log('开局祝福：+30金币'); break;
+    case 'gold': gainGold(G, 30); log('开局祝福：+30金币'); break;
     case 'hp': G.player.maxHp += 8; G.player.hp += 8; log('开局祝福：最大生命值+8'); break;
     case 'relic': grantRelic(G); log('开局祝福：获得随机遗物'); break;
     case 'rare_card': {
@@ -5546,7 +5546,9 @@ function startPlayerTurn() {
   G.battle.turnPhase = 'player';
   G.battle.turn++;
   if (G.battle.turn > 1) {
-    G.player.maxMana = Math.min(GAME_CONFIG.battle.maxMana + (hasRelic('max_mana_plus') ? 1 : 0), G.player.maxMana + 1);
+    // 每日挑战「法力充盈」：每回合额外 +1 法力。与常规成长同处「每回合只结算一次」，
+    // 不随回合数复利累加（上限仍受 GAME_CONFIG.battle.maxMana / 遗物约束）。
+    G.player.maxMana = Math.min(GAME_CONFIG.battle.maxMana + (hasRelic('max_mana_plus') ? 1 : 0), G.player.maxMana + 1 + (G.manaBoost || 0));
   }
   G.player.mana = G.player.maxMana - G.player.overload - ((G.challengeMods || []).includes('challenge_weakness') ? 1 : 0);
   // 第21轮：法力之泉——每回合开始+1能量
@@ -5761,7 +5763,7 @@ function endTurn() {
   G.battle.safetyTimer = setTimeout(() => {
     if (G && G.battle && G.battle.__epoch === myEpoch && !G.battle.ended && !G.battle.isPlayerTurn) {
       /* error handled */
-      try { finishEnemyTurn(); } catch(e) { /* error handled */ }
+      try { finishEnemyTurn(); } catch(e) { DIAG.error('safety-finish-enemy-turn', e); }
     }
   }, 10000);
 
@@ -5967,7 +5969,7 @@ function enemyAITurn() {
       renderBattle();
       setTimeout(() => {
         try { tryPlayEnemyCard(); }
-        catch(e) { /* error handled */ proceedToAttacks(); }
+        catch(e) { DIAG.error('enemy-play-card', e); proceedToAttacks(); }
       }, animDelay(600));
     } else {
       proceedToAttacks();
@@ -6081,9 +6083,16 @@ function enemyAttacks() {
     if (taunts.length > 0) {
       target = taunts[Math.floor(rng() * taunts.length)];
     } else if (G.player.minions.length > 0 && rng() < aiProfile.minionChance) {
+      // 潜行随从不能被指定为目标；若场上随从全部潜行，候选为空，
+      // 此时必须回退打英雄，否则 target === undefined，attack() 解引用 target.name 抛 TypeError，
+      // 被外层兜底吞掉后敌方回合提前结束、剩余攻击被静默跳过。
       const candidates = [...G.player.minions].filter(pm => !pm.stealth);
       if (aiProfile.preferHighAtk) candidates.sort((a, b) => (b.currentAttack || 0) - (a.currentAttack || 0));
-      target = candidates[Math.floor(rng() * Math.min(3, candidates.length))];
+      if (candidates.length > 0) {
+        target = candidates[Math.floor(rng() * Math.min(3, candidates.length))];
+      } else {
+        target = G.player;
+      }
     } else {
       target = G.player;
     }
@@ -6175,7 +6184,7 @@ function forceStartPlayerTurn() {
     if (m.frozen) { m.frozen = false; m.canAttack = false; }
     else { m.canAttack = true; m.attacksLeft = m.windfury ? 2 : 1; }
   });
-  try { drawCard(G.player, true); if (hasRelic('extra_draw')) drawCard(G.player, true); } catch(e) { /* error handled */ }
+  try { drawCard(G.player, true); if (hasRelic('extra_draw')) drawCard(G.player, true); } catch(e) { DIAG.error('turn-start-draw', e); }
   setEndTurnButtonState('player');
   renderBattle();
 }
@@ -8870,7 +8879,8 @@ function attackTarget(target) {
 function heroAttack(target) {
   if (!G.player.weapon) return;
   G.battle.heroCanAttack = false;
-  const atkDmg = G.player.weapon.attack;
+  // 每日挑战「玻璃大炮」：英雄攻击力 +G.attackBonus（未受该修正影响时为 0，不改变原有伤害）。
+  const atkDmg = G.player.weapon.attack + (G.attackBonus || 0);
 
   if (target === G.enemy) {
     dealDamage(G.enemy, atkDmg, G.player);
@@ -9101,8 +9111,8 @@ function onBattleWon() {
     const d = DIFFICULTY_SETTINGS[G.difficulty];
     if (d) goldReward = Math.floor(goldReward * d.goldMult);
   }
-  G.gold += goldReward;
-  addBattleLog(`获得${goldReward}金币`, 'system');
+  const goldGained = gainGold(G, goldReward);
+  addBattleLog(`获得${goldGained}金币`, 'system');
   playMusic('menu');
 
   // 第9轮：战意恢复（局外强化 heal_per_battle：每级战后恢复2点生命）
@@ -9131,9 +9141,9 @@ function onBattleWon() {
 
   if (type === 'boss') {
     G.battle.bossBonusChoices = (typeof metaLevel === 'function') ? metaLevel('boss_reward') : 0;
-    if (hasRelic('boss_gold')) { G.gold += 30; addBattleLog('首领之印：额外获得30金币', 'player'); }
+    if (hasRelic('boss_gold')) { const bonus = gainGold(G, 30); addBattleLog(`首领之印：额外获得${bonus}金币`, 'player'); }
     // 第12轮：贪婪之心——每场战斗胜利额外获得20金币
-    if (hasRelic('extra_gold')) { G.gold += 20; addBattleLog('贪婪之心：额外获得20金币', 'player'); }
+    if (hasRelic('extra_gold')) { const bonus = gainGold(G, 20); addBattleLog(`贪婪之心：额外获得${bonus}金币`, 'player'); }
     setTimeout(() => {
       grantRelic(G, 'boss');
       showRewardTypeSelection(`击败 ${G.enemy.name}！`);
@@ -9914,7 +9924,7 @@ function shopRemoveCard() {
       G.gold -= G.shopInventory.removeCost;
       if (typeof metaLevel === 'function' && metaLevel('card_refund') > 0) {
         const refund = 2 * metaLevel('card_refund');
-        G.gold += refund;
+        gainGold(G, refund);
         log(`卡牌回收返还了 ${refund} 金币`);
       }
       G.shopInventory.removeSold = true;
@@ -9949,6 +9959,19 @@ function closeShop() {
 /* card-roguelike — events module
    Split from card_roguelike.html inline <script> for maintainability.
    Classic script loaded via <script src>; shares global scope with siblings. */
+
+// ===================== GOLD =====================
+// 统一金币「获得」入口：每日挑战「赏金猎人」让所有金币获取翻倍。
+// 只乘获得、不乘扣除（购买/移除等扣钱逻辑仍直接改 G.gold）。
+// 金额取整，避免倍数产生半金币；返回值是实际到账数量，便于日志显示真实数字。
+function gainGold(g, amount) {
+  if (!g) return 0;
+  const base = Math.max(0, Math.floor(Number(amount) || 0));
+  const mult = (g.goldMult || 1);
+  const gained = Math.floor(base * mult);
+  g.gold = (g.gold || 0) + gained;
+  return gained;
+}
 
 // ===================== EVENTS =====================
 function openEvent() {
@@ -10270,6 +10293,9 @@ function pickRelicByTier(available, tier) {
   return items[items.length - 1].r;
 }
 function grantRelic(g, tier) {
+  // 每日挑战「禁遗物」：本局不再获得新遗物（已有遗物不受影响）。
+  // 放在入口处，使商店 / 宝箱 / 事件 / 首领奖励等所有获取途径一并失效。
+  if (g && g.noRelics) return;
   const available = RELICS.filter(r => !g.relics.find(gr => gr.id === r.id));
   if (available.length === 0) return;
   const relic = pickRelicByTier(available, tier);
@@ -10767,6 +10793,16 @@ function saveGame() {
       gold: G.gold,
       relics: G.relics,
       difficulty: G.difficulty,
+      // 每日挑战 / 挑战词条 / 自定义种子局的状态必须随存档保存，
+      // 否则「存档 → 继续游戏」后会静默退化成普通对局（每日结算、词条倍率、种子复现全部丢失）。
+      dailyChallenge: !!G.dailyChallenge,
+      challengeMods: G.challengeMods || [],
+      customSeed: G.customSeed || null,
+      // 每日挑战修正落下的消费标志，读档后也要继续生效
+      goldMult: G.goldMult || 1,
+      noRelics: !!G.noRelics,
+      attackBonus: G.attackBonus || 0,
+      manaBoost: G.manaBoost || 0,
       // 第17轮：存档携带本局数值快照，跨版本更新不影响进行中的对局
       numericSnapshot: getNumericSnapshot(),
       saveVersion: NumericConfig.SAVE_VERSION,
@@ -10817,6 +10853,15 @@ function continueRun() {
     gold: state.gold,
     relics: state.relics || [],
     difficulty: state.difficulty,
+    // 恢复每日挑战 / 挑战词条 / 自定义种子局状态（与 saveGame 白名单一一对应）
+    dailyChallenge: !!state.dailyChallenge,
+    challengeMods: state.challengeMods || [],
+    customSeed: state.customSeed || null,
+    // 恢复每日挑战修正的消费标志
+    goldMult: state.goldMult || 1,
+    noRelics: !!state.noRelics,
+    attackBonus: state.attackBonus || 0,
+    manaBoost: state.manaBoost || 0,
     pendingUpgrade: false,
     shopInventory: null,
     eventLog: null,

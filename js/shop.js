@@ -327,7 +327,7 @@ function shopRemoveCard() {
       G.gold -= G.shopInventory.removeCost;
       if (typeof metaLevel === 'function' && metaLevel('card_refund') > 0) {
         const refund = 2 * metaLevel('card_refund');
-        G.gold += refund;
+        gainGold(G, refund);
         log(`卡牌回收返还了 ${refund} 金币`);
       }
       G.shopInventory.removeSold = true;

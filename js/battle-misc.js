@@ -196,8 +196,8 @@ function onBattleWon() {
     const d = DIFFICULTY_SETTINGS[G.difficulty];
     if (d) goldReward = Math.floor(goldReward * d.goldMult);
   }
-  G.gold += goldReward;
-  addBattleLog(`获得${goldReward}金币`, 'system');
+  const goldGained = gainGold(G, goldReward);
+  addBattleLog(`获得${goldGained}金币`, 'system');
   playMusic('menu');
 
   // 第9轮：战意恢复（局外强化 heal_per_battle：每级战后恢复2点生命）
@@ -226,9 +226,9 @@ function onBattleWon() {
 
   if (type === 'boss') {
     G.battle.bossBonusChoices = (typeof metaLevel === 'function') ? metaLevel('boss_reward') : 0;
-    if (hasRelic('boss_gold')) { G.gold += 30; addBattleLog('首领之印：额外获得30金币', 'player'); }
+    if (hasRelic('boss_gold')) { const bonus = gainGold(G, 30); addBattleLog(`首领之印：额外获得${bonus}金币`, 'player'); }
     // 第12轮：贪婪之心——每场战斗胜利额外获得20金币
-    if (hasRelic('extra_gold')) { G.gold += 20; addBattleLog('贪婪之心：额外获得20金币', 'player'); }
+    if (hasRelic('extra_gold')) { const bonus = gainGold(G, 20); addBattleLog(`贪婪之心：额外获得${bonus}金币`, 'player'); }
     setTimeout(() => {
       grantRelic(G, 'boss');
       showRewardTypeSelection(`击败 ${G.enemy.name}！`);

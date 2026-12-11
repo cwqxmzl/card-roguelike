@@ -148,7 +148,8 @@ function attackTarget(target) {
 function heroAttack(target) {
   if (!G.player.weapon) return;
   G.battle.heroCanAttack = false;
-  const atkDmg = G.player.weapon.attack;
+  // 每日挑战「玻璃大炮」：英雄攻击力 +G.attackBonus（未受该修正影响时为 0，不改变原有伤害）。
+  const atkDmg = G.player.weapon.attack + (G.attackBonus || 0);
 
   if (target === G.enemy) {
     dealDamage(G.enemy, atkDmg, G.player);

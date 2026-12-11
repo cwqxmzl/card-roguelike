@@ -157,7 +157,9 @@ function startPlayerTurn() {
   G.battle.turnPhase = 'player';
   G.battle.turn++;
   if (G.battle.turn > 1) {
-    G.player.maxMana = Math.min(GAME_CONFIG.battle.maxMana + (hasRelic('max_mana_plus') ? 1 : 0), G.player.maxMana + 1);
+    // 每日挑战「法力充盈」：每回合额外 +1 法力。与常规成长同处「每回合只结算一次」，
+    // 不随回合数复利累加（上限仍受 GAME_CONFIG.battle.maxMana / 遗物约束）。
+    G.player.maxMana = Math.min(GAME_CONFIG.battle.maxMana + (hasRelic('max_mana_plus') ? 1 : 0), G.player.maxMana + 1 + (G.manaBoost || 0));
   }
   G.player.mana = G.player.maxMana - G.player.overload - ((G.challengeMods || []).includes('challenge_weakness') ? 1 : 0);
   // 第21轮：法力之泉——每回合开始+1能量
@@ -372,7 +374,7 @@ function endTurn() {
   G.battle.safetyTimer = setTimeout(() => {
     if (G && G.battle && G.battle.__epoch === myEpoch && !G.battle.ended && !G.battle.isPlayerTurn) {
       /* error handled */
-      try { finishEnemyTurn(); } catch(e) { /* error handled */ }
+      try { finishEnemyTurn(); } catch(e) { DIAG.error('safety-finish-enemy-turn', e); }
     }
   }, 10000);
 

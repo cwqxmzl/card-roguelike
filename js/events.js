@@ -2,6 +2,19 @@
    Split from card_roguelike.html inline <script> for maintainability.
    Classic script loaded via <script src>; shares global scope with siblings. */
 
+// ===================== GOLD =====================
+// 统一金币「获得」入口：每日挑战「赏金猎人」让所有金币获取翻倍。
+// 只乘获得、不乘扣除（购买/移除等扣钱逻辑仍直接改 G.gold）。
+// 金额取整，避免倍数产生半金币；返回值是实际到账数量，便于日志显示真实数字。
+function gainGold(g, amount) {
+  if (!g) return 0;
+  const base = Math.max(0, Math.floor(Number(amount) || 0));
+  const mult = (g.goldMult || 1);
+  const gained = Math.floor(base * mult);
+  g.gold = (g.gold || 0) + gained;
+  return gained;
+}
+
 // ===================== EVENTS =====================
 function openEvent() {
   // Prefer events tagged for the current act; fall back to all if none fit
@@ -322,6 +335,9 @@ function pickRelicByTier(available, tier) {
   return items[items.length - 1].r;
 }
 function grantRelic(g, tier) {
+  // 每日挑战「禁遗物」：本局不再获得新遗物（已有遗物不受影响）。
+  // 放在入口处，使商店 / 宝箱 / 事件 / 首领奖励等所有获取途径一并失效。
+  if (g && g.noRelics) return;
   const available = RELICS.filter(r => !g.relics.find(gr => gr.id === r.id));
   if (available.length === 0) return;
   const relic = pickRelicByTier(available, tier);

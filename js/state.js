@@ -173,7 +173,7 @@ function applyStartingBonus(bonusId) {
   const bonus = STARTING_BONUSES.find(b => b.id === bonusId);
   if (!bonus) return;
   switch(bonusId) {
-    case 'gold': G.gold += 30; log('开局祝福：+30金币'); break;
+    case 'gold': gainGold(G, 30); log('开局祝福：+30金币'); break;
     case 'hp': G.player.maxHp += 8; G.player.hp += 8; log('开局祝福：最大生命值+8'); break;
     case 'relic': grantRelic(G); log('开局祝福：获得随机遗物'); break;
     case 'rare_card': {

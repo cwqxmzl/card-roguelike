@@ -836,6 +836,183 @@ async function main() {
     ok('多次开局不污染全局数据', false, e.message);
   }
 
+  // ---------- 11. 敌方 AI 在玩家随从全部潜行时的目标回退 ----------
+  section('11. 敌方 AI 全潜行目标回退（P1-1）');
+
+  // 历史缺陷：敌方 AI 选择「打随从」时先按 !stealth 过滤，若玩家随从全部潜行，
+  // 候选为空仍执行 candidates[Math.min(3, 0)] 得到 undefined，attack() 解引用
+  // target.name 抛 TypeError；外层兜底把异常记进 DIAG 并提前结束敌方回合，
+  // 后续攻击被静默跳过。这里强制走「打随从」分支（minionChance=1）复现该路径。
+  try {
+    ev('startBattle("normal")');
+    await sleep(320);
+    const stealthResult = JSON.parse(ev(
+      '(function(){' +
+        'G.relics = []; G.player.hp = 100; G.player.maxHp = 100; G.player.armor = 0;' +
+        'G.player.minions = [createMinion(getCardData("ro_assassin"), true)];' +
+        'G.enemy.minions = [createMinion(getCardData("wisp"), false)];' +
+        'var em = G.enemy.minions[0]; em.canAttack = true; em.attacksLeft = 1;' +
+        'G.enemy.weapon = null;' +
+        'G.battle.ended = false; G.battle.isPlayerTurn = false; G.battle.turnPhase = "enemy_attack";' +
+        'var before = { hp: G.player.hp, armor: G.player.armor, minionHp: G.player.minions[0].currentHp };' +
+        'var origProfile = enemyAIProfile;' +
+        'enemyAIProfile = function(){ return { minionChance: 1, preferHighAtk: false }; };' +
+        'var thrown = null;' +
+        'try { enemyAttacks(); } catch (e) { thrown = String((e && e.message) || e); }' +
+        'enemyAIProfile = origProfile;' +
+        'return JSON.stringify({ thrown: thrown, diag: DIAG.count(), before: before,' +
+          'afterHp: G.player.hp, afterArmor: G.player.armor,' +
+          'minionHp: G.player.minions.length ? G.player.minions[0].currentHp : null });' +
+      '})()'
+    ));
+    ok('全潜行时敌方攻击不抛异常', stealthResult.thrown === null, String(stealthResult.thrown));
+    ok('全潜行时敌方攻击不落入异常兜底（DIAG 为空）', stealthResult.diag === 0, String(stealthResult.diag));
+    ok('全潜行时敌方攻击回退打英雄（英雄掉血或护甲变化）',
+      stealthResult.afterHp < stealthResult.before.hp ||
+        stealthResult.afterArmor !== stealthResult.before.armor,
+      JSON.stringify(stealthResult.before) + ' -> hp ' + stealthResult.afterHp +
+        ' / armor ' + stealthResult.afterArmor);
+    ok('全潜行时潜行随从未被误伤',
+      stealthResult.minionHp === stealthResult.before.minionHp,
+      stealthResult.before.minionHp + ' -> ' + stealthResult.minionHp);
+  } catch (e) {
+    ok('全潜行目标回退 (P1-1)', false, e.message);
+  }
+  // 等敌方攻击后残留的定时器（结束敌方回合 → 回到玩家回合）结算完
+  await sleep(1600);
+
+  // ---------- 12. 每日挑战修正的真实消费 ----------
+  section('12. 每日挑战修正生效（P2-3）');
+
+  // 12.1 赏金猎人：金币「获得」统一走 gainGold，按 G.goldMult 翻倍；扣除不受影响
+  try {
+    ev('startBattle("normal")');
+    await sleep(320);
+    const goldBase = ev('(function(){ G.relics=[]; G.difficulty="normal"; G.gold=0; G.goldMult=1;' +
+      'G.battle.ended=false; G.battle.enemyType="normal"; onBattleWon(); return G.gold; })()');
+    const goldDbl = ev('(function(){ G.gold=0; G.goldMult=2;' +
+      'G.battle.ended=false; G.battle.enemyType="normal"; onBattleWon(); return G.gold; })()');
+    ok('战斗奖励金币随 G.goldMult 翻倍', goldBase === 15 && goldDbl === 30, goldBase + ' / ' + goldDbl);
+    const eventGold = ev('(function(){ G.gold=0; G.goldMult=2;' +
+      'var e=EVENTS.filter(function(x){return x.title==="受伤的旅人";})[0];' +
+      'e.choices[1].action(G); return G.gold; })()');
+    ok('事件金币随 G.goldMult 翻倍', eventGold === 50, String(eventGold));
+    const spentGold = ev('(function(){ G.gold=100; G.goldMult=2;' +
+      'var e=EVENTS.filter(function(x){return x.title==="神秘商人";})[0];' +
+      'e.choices[0].action(G); return G.gold; })()');
+    ok('金币扣除不被 G.goldMult 放大', spentGold === 50, String(spentGold));
+    ev('G.goldMult = 1;');
+  } catch (e) {
+    ok('赏金猎人金币翻倍', false, e.message);
+  }
+  // 等 onBattleWon 的奖励界面定时器走完，避免影响后续段落
+  await sleep(900);
+
+  // 12.2 禁遗物：grantRelic 入口直接返回，不发放新遗物，也不清空已有遗物
+  try {
+    const relicResult = JSON.parse(ev(
+      '(function(){' +
+        'var keep = { id:"meta_armor", name:"护甲精通", icon:"🛡️", effect:"armor_start" };' +
+        'G.relics = [keep]; G.noRelics = true; grantRelic(G);' +
+        'var blocked = G.relics.length === 1 && G.relics[0].id === "meta_armor";' +
+        'G.noRelics = false; grantRelic(G);' +
+        'return JSON.stringify({ blocked: blocked, allowed: G.relics.length === 2 });' +
+      '})()'
+    ));
+    ok('禁遗物时 grantRelic 不再发放新遗物', relicResult.blocked === true);
+    ok('解除禁遗物后 grantRelic 恢复正常', relicResult.allowed === true);
+  } catch (e) {
+    ok('禁遗物入口', false, e.message);
+  }
+
+  // 12.3 玻璃大炮：英雄（武器）攻击叠加 G.attackBonus
+  try {
+    const atkResult = JSON.parse(ev(
+      '(function(){' +
+        'G.relics = []; G.enemy.hp = 100; G.enemy.maxHp = 100; G.enemy.armor = 0; G.enemy.dead = false;' +
+        'function swing(bonus){' +
+          'G.player.weapon = { id:"test_weapon", name:"测试武器", attack:2, durability:9, currentDurability:9 };' +
+          'G.attackBonus = bonus; G.enemy.armor = 0;' + // 排除受击叠甲被动对伤害读数的干扰
+          'var before = G.enemy.hp; heroAttack(G.enemy); return before - G.enemy.hp; }' +
+        'var normal = swing(0), boosted = swing(3);' +
+        'G.attackBonus = 0;' +
+        'return JSON.stringify({ normal: normal, boosted: boosted });' +
+      '})()'
+    ));
+    ok('无修正时英雄攻击伤害不变', atkResult.normal === 2, String(atkResult.normal));
+    ok('玻璃大炮使英雄攻击 +3', atkResult.boosted === 5, String(atkResult.boosted));
+  } catch (e) {
+    ok('攻击加成', false, e.message);
+  }
+
+  // 12.4 法力充盈：每回合额外 +1 法力，且不随回合数复利累加
+  try {
+    ev('startBattle("normal")');
+    await sleep(320);
+    const manaResult = JSON.parse(ev(
+      '(function(){' +
+        'G.relics = []; G.challengeMods = []; G.player.minions = []; G.player.hand = [];' +
+        'G.player.fatigue = 0; G.player.hp = 100; G.player.maxHp = 100;' +
+        'G.player.drawPile = [];' +
+        'for (var i = 0; i < 20; i++) G.player.drawPile.push(Object.assign({}, getCardData("wisp"), { uid: uid() }));' +
+        'G.manaBoost = 1; G.player.maxMana = 3; G.player.mana = 0; G.player.overload = 0;' +
+        'var seq = [];' +
+        'for (var k = 0; k < 5; k++) { startPlayerTurn(); seq.push(G.player.maxMana + "/" + G.player.mana); }' +
+        'G.manaBoost = 0; G.player.maxMana = 3; G.player.mana = 0; startPlayerTurn();' +
+        'return JSON.stringify({ seq: seq, noBoost: G.player.maxMana });' +
+      '})()'
+    ));
+    ok('法力充盈每回合 +1 法力（逐回合递增且封顶）',
+      manaResult.seq.join(',') === '5/5,7/7,9/9,10/10,10/10', manaResult.seq.join(','));
+    ok('无法力充盈时回到常规成长', manaResult.noBoost === 4, String(manaResult.noBoost));
+  } catch (e) {
+    ok('法力充盈', false, e.message);
+  }
+
+  // ---------- 13. 存档 → 继续游戏后每日 / 挑战 / 自定义种子状态仍在 ----------
+  section('13. 存档 → 继续游戏状态恢复（P2-4）');
+
+  // 历史缺陷：saveGame 白名单只存 act/mode/map/player/gold/relics/difficulty，
+  // continueRun 也只恢复这些，于是「每日挑战 / 挑战词条 / 自定义种子」局存档再继续后
+  // 会静默退化成普通对局。这里走真实 saveGame → continueRun 往返验证。
+  try {
+    const origSave = ev('localStorage.getItem(SAVE_KEY)');
+    const savedResult = JSON.parse(ev(
+      '(function(){' +
+        'G.gold = 77; G.dailyChallenge = true; G.customSeed = "TESTSEED";' +
+        'G.challengeMods = ["challenge_anemia"];' +
+        'G.goldMult = 2; G.noRelics = true; G.attackBonus = 3; G.manaBoost = 1;' +
+        'saveGame();' +
+        // 清空内存状态，模拟刷新页面后点「继续游戏」
+        'G.dailyChallenge = false; G.customSeed = null; G.challengeMods = [];' +
+        'G.goldMult = 1; G.noRelics = false; G.attackBonus = 0; G.manaBoost = 0;' +
+        'continueRun();' +
+        'return JSON.stringify({ dailyChallenge: G.dailyChallenge, customSeed: G.customSeed,' +
+          'challengeMods: G.challengeMods, gold: G.gold, goldMult: G.goldMult,' +
+          'noRelics: G.noRelics, attackBonus: G.attackBonus, manaBoost: G.manaBoost,' +
+          'hasMap: !!G.map });' +
+      '})()'
+    ));
+    ok('读档恢复每日挑战标记', savedResult.dailyChallenge === true);
+    ok('读档恢复挑战词条',
+      Array.isArray(savedResult.challengeMods) && savedResult.challengeMods.length === 1 &&
+        savedResult.challengeMods[0] === 'challenge_anemia',
+      JSON.stringify(savedResult.challengeMods));
+    ok('读档恢复自定义种子', savedResult.customSeed === 'TESTSEED', String(savedResult.customSeed));
+    ok('读档恢复每日修正标志（金币 / 禁遗物 / 攻击 / 法力）',
+      savedResult.goldMult === 2 && savedResult.noRelics === true &&
+        savedResult.attackBonus === 3 && savedResult.manaBoost === 1,
+      JSON.stringify({ goldMult: savedResult.goldMult, noRelics: savedResult.noRelics,
+        attackBonus: savedResult.attackBonus, manaBoost: savedResult.manaBoost }));
+    ok('读档后地图与金币仍在', savedResult.hasMap === true && savedResult.gold === 77,
+      JSON.stringify({ hasMap: savedResult.hasMap, gold: savedResult.gold }));
+    // 还原原有存档，避免污染后续环境
+    if (origSave === null) ev('localStorage.removeItem(SAVE_KEY)');
+    else ev('localStorage.setItem(SAVE_KEY, ' + JSON.stringify(origSave) + ')');
+  } catch (e) {
+    ok('存档 → 继续游戏状态恢复', false, e.message);
+  }
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));

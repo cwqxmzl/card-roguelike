@@ -176,7 +176,7 @@ function enemyAITurn() {
       renderBattle();
       setTimeout(() => {
         try { tryPlayEnemyCard(); }
-        catch(e) { /* error handled */ proceedToAttacks(); }
+        catch(e) { DIAG.error('enemy-play-card', e); proceedToAttacks(); }
       }, animDelay(600));
     } else {
       proceedToAttacks();
@@ -290,9 +290,16 @@ function enemyAttacks() {
     if (taunts.length > 0) {
       target = taunts[Math.floor(rng() * taunts.length)];
     } else if (G.player.minions.length > 0 && rng() < aiProfile.minionChance) {
+      // 潜行随从不能被指定为目标；若场上随从全部潜行，候选为空，
+      // 此时必须回退打英雄，否则 target === undefined，attack() 解引用 target.name 抛 TypeError，
+      // 被外层兜底吞掉后敌方回合提前结束、剩余攻击被静默跳过。
       const candidates = [...G.player.minions].filter(pm => !pm.stealth);
       if (aiProfile.preferHighAtk) candidates.sort((a, b) => (b.currentAttack || 0) - (a.currentAttack || 0));
-      target = candidates[Math.floor(rng() * Math.min(3, candidates.length))];
+      if (candidates.length > 0) {
+        target = candidates[Math.floor(rng() * Math.min(3, candidates.length))];
+      } else {
+        target = G.player;
+      }
     } else {
       target = G.player;
     }
@@ -384,7 +391,7 @@ function forceStartPlayerTurn() {
     if (m.frozen) { m.frozen = false; m.canAttack = false; }
     else { m.canAttack = true; m.attacksLeft = m.windfury ? 2 : 1; }
   });
-  try { drawCard(G.player, true); if (hasRelic('extra_draw')) drawCard(G.player, true); } catch(e) { /* error handled */ }
+  try { drawCard(G.player, true); if (hasRelic('extra_draw')) drawCard(G.player, true); } catch(e) { DIAG.error('turn-start-draw', e); }
   setEndTurnButtonState('player');
   renderBattle();
 }

@@ -4,7 +4,7 @@ const EVENTS = [
     text: '一位披着斗篷的商人向你展示一瓶发光的药水。"50金币，这瓶药水能让你在冒险中恢复全部生命。" 他微笑道。',
     choices: [
       { text: '购买药水（花费50金币）', cond: g => g.gold >= 50, action: g => { g.gold -= 50; g.player.maxHp += 5; g.player.hp = g.player.maxHp; log('你喝下药水，全身焕然一新！最大生命值+5'); } },
-      { text: '抢夺药水', cond: g => true, action: g => { const dmg = Math.floor(rng()*8)+5; g.player.hp -= dmg; log(`商人反击！你受到${dmg}点伤害`); g.gold += 30; log('但你抢到了30金币'); } },
+      { text: '抢夺药水', cond: g => true, action: g => { const dmg = Math.floor(rng()*8)+5; g.player.hp -= dmg; log(`商人反击！你受到${dmg}点伤害`); gainGold(g, 30); log('但你抢到了30金币'); } },
       { text: '离开', cond: g => true, action: g => { log('你转身离去'); } },
     ]
   },
@@ -12,8 +12,8 @@ const EVENTS = [
     title: '受伤的旅人', act: 1,
     text: '路旁躺着一位受伤的旅人，他似乎快死了。你可以帮助他，或者搜刮他身上仅剩的财物。',
     choices: [
-      { text: '为他疗伤（消耗5点生命）', cond: g => g.player.hp > 5, action: g => { g.player.hp -= 5; g.gold += 40; log('旅人紧紧握住你的手，塞给你40金币作为答谢'); } },
-      { text: '搜刮他的财物', cond: g => true, action: g => { g.gold += 25; log('你从旅人身上翻出25金币，心中隐隐不安'); } },
+      { text: '为他疗伤（消耗5点生命）', cond: g => g.player.hp > 5, action: g => { g.player.hp -= 5; gainGold(g, 40); log('旅人紧紧握住你的手，塞给你40金币作为答谢'); } },
+      { text: '搜刮他的财物', cond: g => true, action: g => { gainGold(g, 25); log('你从旅人身上翻出25金币，心中隐隐不安'); } },
       { text: '继续赶路', cond: g => true, action: g => { log('你不予理会，继续前行'); } },
     ]
   },
@@ -48,8 +48,8 @@ const EVENTS = [
     title: '神秘宝箱', act: 2,
     text: '你在路边发现一个布满灰尘的宝箱，锁已经锈迹斑斑。你可以尝试打开它，但要小心陷阱。',
     choices: [
-      { text: '强行撬开（可能触发陷阱）', cond: g => true, action: g => { if (rng() < 0.5) { g.gold += 60; log('宝箱里装满了金币！获得60金币'); } else { const dmg = Math.floor(rng()*6)+4; g.player.hp -= dmg; log(`陷阱触发！你受到${dmg}点伤害，但还是拿到了20金币`); g.gold += 20; } } },
-      { text: '用钥匙技巧开启（消耗10金币）', cond: g => g.gold >= 10, action: g => { g.gold -= 10; g.gold += 50; log('你巧妙地打开了宝箱，获得50金币'); } },
+      { text: '强行撬开（可能触发陷阱）', cond: g => true, action: g => { if (rng() < 0.5) { gainGold(g, 60); log('宝箱里装满了金币！获得60金币'); } else { const dmg = Math.floor(rng()*6)+4; g.player.hp -= dmg; log(`陷阱触发！你受到${dmg}点伤害，但还是拿到了20金币`); gainGold(g, 20); } } },
+      { text: '用钥匙技巧开启（消耗10金币）', cond: g => g.gold >= 10, action: g => { g.gold -= 10; gainGold(g, 50); log('你巧妙地打开了宝箱，获得50金币'); } },
       { text: '离开', cond: g => true, action: g => { log('你决定不冒险，继续前行'); } },
     ]
   },
@@ -67,7 +67,7 @@ const EVENTS = [
     text: '一道扭曲的时空裂隙出现在你面前，里面传来未知的能量。进入可能获得强大的力量，也可能迷失在时空之中。',
     choices: [
       { text: '进入裂隙（消耗10点生命，获得一件遗物）', cond: g => g.player.hp > 10, action: g => { g.player.hp -= 10; grantRelic(g); log('你穿越时空裂隙，在虚空中获得了一件遗物！'); } },
-      { text: '汲取能量（获得40金币和1张随机牌）', cond: g => true, action: g => { g.gold += 40; log('你汲取了裂隙的能量，获得40金币'); } },
+      { text: '汲取能量（获得40金币和1张随机牌）', cond: g => true, action: g => { gainGold(g, 40); log('你汲取了裂隙的能量，获得40金币'); } },
       { text: '绕行', cond: g => true, action: g => { log('你小心翼翼地绕过裂隙，继续冒险'); } },
     ]
   },
@@ -110,7 +110,7 @@ const EVENTS = [
       } },
       { text: '许愿财富（消耗10金币，获得随机宝物）', cond: g => g.gold >= 10, action: g => {
         g.gold -= 10;
-        g.gold += Math.floor(rng() * 40) + 15;
+        gainGold(g, Math.floor(rng() * 40) + 15);
         log('池水泛起金光，你获得了金币！');
       } },
       { text: '许愿健康（消耗15金币，恢复20点生命）', cond: g => g.gold >= 15, action: g => {
@@ -148,7 +148,7 @@ const EVENTS = [
     text: '一位迷路的冒险者向你求助。作为回报，他可以分享地图信息或给你一些补给。',
     choices: [
       { text: '分享补给（获得15金币和1张牌）', cond: g => true, action: g => {
-        g.gold += 15;
+        gainGold(g, 15);
         const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`冒险者给了你 ${card.name} 和15金币`);
@@ -161,7 +161,7 @@ const EVENTS = [
       { text: '抢夺他的装备', cond: g => true, action: g => {
         const dmg = Math.floor(rng() * 6) + 3;
         g.player.hp -= dmg;
-        g.gold += 35;
+        gainGold(g, 35);
         log(`冒险者反抗！你受到${dmg}点伤害，但抢到了35金币`);
       } },
     ]
@@ -188,7 +188,7 @@ const EVENTS = [
         }
       } },
       { text: '在远处观察（获得10金币）', cond: g => true, action: g => {
-        g.gold += 10;
+        gainGold(g, 10);
         log('你安全地观察了裂隙，获得10金币');
       } },
       { text: '绕道而行', cond: g => true, action: g => { log('你避开了裂隙'); } },
@@ -213,7 +213,7 @@ const EVENTS = [
         log(`你抄录了 ${card.name}`);
       } },
       { text: '卖掉卷轴（获得25金币）', cond: g => true, action: g => {
-        g.gold += 25;
+        gainGold(g, 25);
         log('你把卷轴卖给了路过的商人');
       } },
     ]
@@ -228,11 +228,11 @@ const EVENTS = [
           const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
           g.player.deck.push({ ...card, uid: uid() });
         }
-        g.gold += 30;
+        gainGold(g, 30);
         log('你在角斗场中获胜！获得2张牌和30金币');
       } },
       { text: '只是搜刮（获得15金币）', cond: g => true, action: g => {
-        g.gold += 15;
+        gainGold(g, 15);
         log('你在角落找到了15金币');
       } },
       { text: '离开', cond: g => true, action: g => { log('你离开了角斗场'); } },
@@ -288,7 +288,7 @@ const EVENTS = [
     text: '小径在此分岔为三条路。一块古老的石碑刻着："选择命运，承担后果。"',
     choices: [
       { text: '财富之路（+50金币但-6生命）', cond: g => g.player.hp > 6, action: g => {
-        g.player.hp -= 6; g.gold += 50;
+        g.player.hp -= 6; gainGold(g, 50);
         log('你踩过陷阱拿到了50金币');
       } },
       { text: '力量之路（升级1张牌+获得1张稀有牌）', cond: g => true, action: g => {
@@ -362,7 +362,7 @@ const EVENTS = [
           log('梦魇撕裂了你的意志，受到5点伤害');
         }
       } },
-      { text: '打破镜子（获得25金币，但失去4生命）', cond: g => g.player.hp > 4, action: g => { g.player.hp -= 4; g.gold += 25; log('镜子碎片化为25金币'); } },
+      { text: '打破镜子（获得25金币，但失去4生命）', cond: g => g.player.hp > 4, action: g => { g.player.hp -= 4; gainGold(g, 25); log('镜子碎片化为25金币'); } },
       { text: '离开回廊', cond: g => true, action: g => { log('你转身离去'); } },
     ]
   },
@@ -391,7 +391,7 @@ const EVENTS = [
         g.pendingDiscoverTitle = '发现一张卡牌';
         log('书架上泛起魔法光芒，典籍在你面前展开...');
       } },
-      { text: '搜索书架（获得15金币）', cond: g => true, action: g => { g.gold += 15; log('你在书页之间找到了15金币'); } },
+      { text: '搜索书架（获得15金币）', cond: g => true, action: g => { gainGold(g, 15); log('你在书页之间找到了15金币'); } },
       { text: '离开书房', cond: g => true, action: g => { log('你轻轻合上门离去'); } },
     ]
   },
