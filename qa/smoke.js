@@ -736,6 +736,49 @@ async function main() {
     ok('满场战吼目标', false, e.message);
   }
 
+  // ---------- 10. 多次开局不污染全局数据 ----------
+  section('10. 多次开局不污染全局数据');
+
+  try {
+    // 快照所有「加载时确定」的数据表；任何一项在一局之间变化都意味着被本局逻辑改写了
+    const SNAP_EXPR =
+      'JSON.stringify({' +
+        'cards: CARD_POOL.length,' +
+        'cardPoolHash: JSON.stringify(CARD_POOL).length,' +
+        'classes: Object.keys(CLASSES).length,' +
+        'enemies: Object.keys(ENEMIES).map(function(k){ return k + ":" + ENEMIES[k].length; }).join(","),' +
+        'relics: RELICS.length,' +
+        'meta: META_UPGRADES.length,' +
+        'events: EVENTS.length,' +
+        'treasures: Object.keys(ACTIVE_TREASURES).length + "/" + Object.keys(PASSIVE_TREASURES).length,' +
+        'bonuses: STARTING_BONUSES.length,' +
+        'numeric: JSON.stringify(NumericConfig).length' +
+      '})';
+
+    const origMeta2 = ev('localStorage.getItem(META_KEY)');
+    ev('localStorage.setItem(META_KEY, JSON.stringify({shards: 500, upgrades: {max_hp: 2, max_hand: 2}}))');
+
+    const before = JSON.parse(ev(SNAP_EXPR));
+    for (let i = 0; i < 3; i++) {
+      ev('startNewRun(); selectClass("mage"); applyStartingBonus(STARTING_BONUSES[0].id);');
+      await sleep(60);
+    }
+    const after = JSON.parse(ev(SNAP_EXPR));
+
+    const changed = Object.keys(before).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+    ok('全局数据表跨局保持不变', changed.length === 0,
+      changed.map((k) => k + ': ' + JSON.stringify(before[k]) + ' -> ' + JSON.stringify(after[k])).join('; '));
+
+    // 受局外强化影响的配置应在每一局都重新计算到同一个值
+    ok('手牌上限在多次开局后仍等于基础值+等级',
+      ev('GAME_CONFIG.battle.maxHandSize') === 12, String(ev('GAME_CONFIG.battle.maxHandSize')));
+
+    if (origMeta2 === null) ev('localStorage.removeItem(META_KEY)');
+    else ev('localStorage.setItem(META_KEY, ' + JSON.stringify(origMeta2) + ')');
+  } catch (e) {
+    ok('多次开局不污染全局数据', false, e.message);
+  }
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));
