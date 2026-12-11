@@ -4,7 +4,9 @@
   "private": true,
   "description": "暗影裂境 · Card Roguelike —— 纯前端网页卡牌肉鸽（零运行时依赖）",
   "scripts": {
-    "test": "npm run validate-data && npm run smoke",
+    "build": "node build.js",
+    "check:build": "node build.js --check",
+    "test": "npm run check:build && npm run validate-data && npm run smoke",
     "validate-data": "node qa/validate-data.js",
     "smoke": "node qa/smoke.js"
   },

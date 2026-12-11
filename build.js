@@ -1,0 +1,93 @@
+// 把可维护的源码（css/style.css + js/*.js）内联进 index.html。
+//
+// 设计要点：
+//  - 每个 js 文件仍是**独立的 <script> 块**，而不是合并成一整段。
+//    这样脚本边界、函数提升范围、顶层执行顺序与原多文件版本完全一致，
+//    行为零变化，避免合并成一个作用域后引入提升/TDZ 差异。
+//  - index.template.html 保存 HTML 结构与两个构建标记，是唯一的 HTML 源。
+//  - assets/ 下的图片与音频不内联（体积原因），仍作为外部资源引用。
+'use strict';
+
+const fs = require('fs');
+const path = require('path');
+
+const ROOT = __dirname;
+const TEMPLATE_FILE = path.join(ROOT, 'index.template.html');
+const OUTPUT_FILE = path.join(ROOT, 'index.html');
+const STYLE_MARKER = '/*__CARD_ROGUELIKE_STYLE__*/';
+const SCRIPT_MARKER = '<!--__CARD_ROGUELIKE_SCRIPTS__-->';
+
+// 拼接顺序即脚本加载顺序，必须与既有依赖关系一致：
+// meta.js 必须在 daily.js 之前（daily.js 顶层调用 checkAchievements → getMetaProgress）。
+const MANIFEST = [
+  ['js/data.js', '卡牌 / 职业 / 敌人 / 遗物等静态数据'],
+  ['js/numeric-config.js', '数值配置'],
+  ['js/i18n.js', '多语言'],
+  ['js/state.js', '游戏状态、开局与选职业'],
+  ['js/render-ui.js', '界面渲染与屏切换'],
+  ['js/battle.js', '战斗核心'],
+  ['js/mechanics.js', '进阶机制（进化 / 回响 / 连锁等）'],
+  ['js/enemy-ai.js', '敌方 AI'],
+  ['js/render-battle.js', '战斗渲染'],
+  ['js/targeting.js', '指向与目标选择'],
+  ['js/battle-misc.js', '战斗杂项'],
+  ['js/shop.js', '商店'],
+  ['js/events.js', '随机事件'],
+  ['js/meta.js', '局外进度 / 设置 / 音频'],
+  ['js/daily.js', '每日挑战 / 成就'],
+];
+
+function readSource(rel) {
+  const file = path.join(ROOT, rel);
+  if (!fs.existsSync(file)) throw new Error('源码文件不存在：' + rel);
+  return fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+}
+
+function escapeForScript(source) {
+  // 避免源码中的文本提前关闭宿主 <script> 元素
+  return source.replace(/<\/script/gi, '<\\/script');
+}
+
+function escapeForStyle(source) {
+  return source.replace(/<\/style/gi, '<\\/style');
+}
+
+function buildScripts() {
+  return MANIFEST.map(([rel]) => {
+    const code = escapeForScript(readSource(rel)).trim();
+    if (!code) throw new Error('源码为空：' + rel);
+    return `<!-- ${rel} -->\n<script>\n${code}\n</script>`;
+  }).join('\n\n');
+}
+
+function render() {
+  const template = fs.readFileSync(TEMPLATE_FILE, 'utf8');
+  for (const [marker, name] of [[STYLE_MARKER, '样式'], [SCRIPT_MARKER, '脚本']]) {
+    const count = template.split(marker).length - 1;
+    if (count !== 1) throw new Error(`index.template.html 中${name}标记必须且只能出现一次（实际 ${count} 次）`);
+  }
+
+  const style = escapeForStyle(readSource('css/style.css')).trim();
+  let out = template.replace(STYLE_MARKER, () => style);
+  out = out.replace(SCRIPT_MARKER, () => buildScripts());
+  return out;
+}
+
+const output = render();
+
+if (require.main === module) {
+  if (process.argv.includes('--check')) {
+    const current = fs.existsSync(OUTPUT_FILE) ? fs.readFileSync(OUTPUT_FILE, 'utf8') : '';
+    if (current !== output) {
+      console.error('❌ index.html 与源码或模板不同步。请运行 npm run build。');
+      process.exitCode = 1;
+    } else {
+      console.log('✅ 单文件构建同步检查通过');
+    }
+  } else {
+    fs.writeFileSync(OUTPUT_FILE, output, 'utf8');
+    console.log(`✅ 已生成 index.html（${Buffer.byteLength(output)} 字节，内联 ${MANIFEST.length} 个脚本 + 1 个样式表）`);
+  }
+}
+
+module.exports = { MANIFEST, render, STYLE_MARKER, SCRIPT_MARKER, OUTPUT_FILE, TEMPLATE_FILE };

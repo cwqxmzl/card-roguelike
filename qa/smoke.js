@@ -107,32 +107,54 @@ async function main() {
   }
 
   const html = fs.readFileSync(entryPath, 'utf8');
+  const { MANIFEST } = require(path.join(ROOT, 'build.js'));
+
+  // —— 真·单文件：CSS 与 JS 都应内联，不再依赖同目录的 css/ 与 js/ ——
   const refs = readScriptRefs(html);
-  ok('index.html 引用了脚本', refs.length > 0, '实际 ' + refs.length + ' 个');
+  ok('index.html 不再引用外部脚本（已内联）', refs.length === 0, refs.join(', '));
 
-  const missing = refs.filter((r) => !fs.existsSync(path.join(ROOT, r)));
-  ok('所有脚本文件都存在', missing.length === 0, missing.join(', '));
-
-  let syntaxErrors = 0;
-  for (const ref of refs) {
-    const file = path.join(ROOT, ref);
-    if (!fs.existsSync(file)) continue;
-    try {
-      new vm.Script(fs.readFileSync(file, 'utf8'), { filename: ref });
-    } catch (e) {
-      syntaxErrors++;
-      console.log('    语法错误 ' + ref + ': ' + e.message);
-    }
-  }
-  ok('所有脚本语法可解析', syntaxErrors === 0, syntaxErrors + ' 个文件解析失败');
-
-  // 样式表引用同样要存在，否则线上会静默丢样式
   const cssRefs = [];
   const cssRe = /<link\b[^>]*\bhref\s*=\s*["']([^"']+\.css)["'][^>]*>/gi;
   let cm;
   while ((cm = cssRe.exec(html)) !== null) cssRefs.push(cm[1]);
-  const missingCss = cssRefs.filter((r) => !fs.existsSync(path.join(ROOT, r)));
-  ok('所有样式表文件都存在', missingCss.length === 0, missingCss.join(', '));
+  ok('index.html 不再引用外部样式表（已内联）', cssRefs.length === 0, cssRefs.join(', '));
+
+  // —— 构建清单与源码目录必须一一对应，且内联块数量一致 ——
+  const jsFiles = fs.existsSync(path.join(ROOT, 'js'))
+    ? fs.readdirSync(path.join(ROOT, 'js')).filter((f) => f.endsWith('.js')).sort()
+    : [];
+  const listedFiles = MANIFEST.map(([rel]) => rel.replace(/^js\//, '')).sort();
+  ok('build.js 清单覆盖 js/ 全部文件',
+    jsFiles.length > 0 && jsFiles.join(',') === listedFiles.join(','),
+    '目录=' + jsFiles.join(',') + ' 清单=' + listedFiles.join(','));
+
+  // 每个清单脚本都应在产物中留下唯一标记（计数口径用标记而非 <script>，
+// 因为内联的 JS 源码文本本身也可能包含 <script> 字样）
+  const markerOrder = [...html.matchAll(/<!--\s*(js\/[\w.-]+)\s*-->/g)].map((m) => m[1]);
+  ok('内联脚本数量 = 清单数量', markerOrder.length === MANIFEST.length, markerOrder.length + '/' + MANIFEST.length);
+  ok('内联脚本顺序与清单一致',
+    markerOrder.join(',') === MANIFEST.map(([rel]) => rel).join(','),
+    markerOrder.slice(0, 3).join(','));
+
+  // 已修复过的加载顺序约束：daily.js 顶层调用 checkAchievements → getMetaProgress(meta.js)
+  const orderIndex = (rel) => MANIFEST.findIndex(([r]) => r === rel);
+  ok('meta.js 先于 daily.js 加载', orderIndex('js/meta.js') < orderIndex('js/daily.js'),
+    orderIndex('js/meta.js') + ' vs ' + orderIndex('js/daily.js'));
+
+  // —— 源码本身仍可独立解析（拆分/编辑后的语法保险）——
+  let syntaxErrors = 0;
+  for (const rel of MANIFEST.map(([r]) => r)) {
+    const file = path.join(ROOT, rel);
+    if (!fs.existsSync(file)) continue;
+    try {
+      new vm.Script(fs.readFileSync(file, 'utf8'), { filename: rel });
+    } catch (e) {
+      syntaxErrors++;
+      console.log('    语法错误 ' + rel + ': ' + e.message);
+    }
+  }
+  ok('所有脚本源码语法可解析', syntaxErrors === 0, syntaxErrors + ' 个文件解析失败');
+  ok('样式源文件存在', fs.existsSync(path.join(ROOT, 'css', 'style.css')));
 
   // ---------- 2. 加载层 ----------
   section('2. 页面加载（jsdom + 真实 HTTP）');

@@ -17,9 +17,13 @@
 
 ## 🚀 如何运行
 
-直接双击打开 `index.html` 即可游玩（单文件、零依赖、无需服务器）。
+直接双击打开 `index.html` 即可游玩：**HTML / CSS / JS 全部内联在这一个文件里**，
+不依赖同目录的 `js/`、`css/`，也无需服务器或联网。
 
-如需使用本地服务器（推荐，避免个别浏览器限制）：
+> 唯一的外部资源是 `assets/` 下的卡面图与音频；只拿走 `index.html` 也能正常开局，
+> 只是图片与音乐会缺失。
+
+如需使用本地服务器（推荐，避免个别浏览器对 `file://` 的限制）：
 
 ```bash
 # Python
@@ -43,22 +47,27 @@ npx serve .
 
 ## 🛠 技术栈
 
-- 纯 HTML + CSS + 原生 JavaScript，**运行时零依赖**：15 个 `js/` 模块通过 `<script src>` 按序加载，共享全局作用域
-- 无打包步骤：双击 `index.html` 即可运行，也可由任意静态服务器托管
+- 纯 HTML + CSS + 原生 JavaScript，**运行时零依赖、无需打包器**
+- 源码是 `js/` 下 15 个模块 + `css/style.css`，由 `build.js` 内联成单文件 `index.html`
+- 内联时每个模块仍是**独立的 `<script>` 块**，脚本边界、函数提升范围与顶层执行顺序
+  与多文件版本完全一致，因此构建不改变任何运行时行为
 - Web Audio API（程序化生成音乐与音效）
 - `localStorage`（存档 / 设置 / 永久进度）
 - 响应式布局（桌面端 + 移动端）
 
 > 脚本加载顺序是有依赖的：`meta.js` 必须在 `daily.js` 之前加载，因为 `daily.js` 在顶层调用
-> `checkAchievements()`，而它依赖 `meta.js` 定义的 `getMetaProgress()`。
+> `checkAchievements()`，而它依赖 `meta.js` 定义的 `getMetaProgress()`。该顺序现在由
+> `build.js` 的 `MANIFEST` 统一声明，冒烟测试会校验「清单 / 源码目录 / 产物」三者一致。
 
 ## 📁 文件说明
 
 ```
 card-roguelike/
-├── index.html            ← 主入口（唯一推荐入口，加载全部 15 个模块）
-├── card_roguelike.html   ← 旧版单页快照（仅加载 11 个模块，缺 mechanics/daily/i18n/numeric-config）
-├── js/                   ← 游戏模块，按 index.html 中的顺序加载
+├── index.html            ← 分发的单文件产物（CSS/JS 已内联，请勿直接编辑）
+├── index.template.html   ← HTML 结构源，含两个构建标记
+├── build.js              ← 构建脚本：按 MANIFEST 内联 css 与 js，生成 index.html
+├── css/style.css         ← 样式源
+├── js/                   ← 游戏模块源，加载顺序由 build.js 的 MANIFEST 声明
 │   ├── data.js           卡牌 / 职业 / 敌人 / 遗物等静态数据
 │   ├── numeric-config.js 数值配置
 │   ├── i18n.js           多语言
@@ -72,22 +81,32 @@ card-roguelike/
 │   ├── battle-misc.js    战斗杂项
 │   ├── shop.js           商店
 │   ├── events.js         随机事件
-│   ├── daily.js          每日挑战 / 成就
-│   └── meta.js           局外进度 / 设置 / 音频
+│   ├── meta.js           局外进度 / 设置 / 音频
+│   └── daily.js          每日挑战 / 成就
+├── card_roguelike.html   ← 旧版单页快照（仅加载 11 个模块，缺 mechanics/daily/i18n/numeric-config）
 ├── qa/smoke.js           ← 冒烟测试（页面可启动 / 可开局）
 ├── qa/validate-data.js   ← 数据完整性校验（卡牌 / 卡组 / 遗物等引用自洽）
 ├── .github/workflows/ci.yml
 └── LICENSE
 ```
 
-> ⚠️ `card_roguelike.html` 是模块化拆分之前的旧版快照，**功能落后于 `index.html`**（缺进阶机制、
-> 每日挑战、多语言等）。请以 `index.html` 为准，不要把它当作等价入口。
+修改 `js/` 或 `css/` 后必须重新构建：
+
+```bash
+npm run build        # 重新生成 index.html
+npm run check:build  # 只检查产物是否与源码同步，不写文件
+```
+
+> ⚠️ 两个易踩点：
+> 1. `index.html` 是**生成产物**，直接改它会在下次构建时被覆盖。
+> 2. `card_roguelike.html` 是模块化拆分之前的旧版快照，**功能落后于 `index.html`**
+>    （缺进阶机制、每日挑战、多语言等），请以 `index.html` 为准。
 
 ## ✅ 测试
 
 ```bash
 npm install   # 仅安装测试用的 jsdom，游戏本身运行不需要它
-npm test      # = npm run validate-data && npm run smoke
+npm test      # = check:build && validate-data && smoke
 ```
 
 **`qa/validate-data.js` — 数据完整性校验（39 项）**
@@ -96,9 +115,10 @@ npm test      # = npm run validate-data && npm run smoke
 敌人卡组引用、遗物 / 局外强化 / 开局祝福 / 宝藏 / 事件 id 唯一性，以及强化档位数与
 `maxLevel` 是否一致。这类问题通常不会抛异常，只会让某张卡抽不出来或某个敌人卡组缺牌。
 
-**`qa/smoke.js` — 冒烟测试（21 项）**
+**`qa/smoke.js` — 冒烟测试（25 项）**
 
-1. **静态层**：`index.html` 引用的每个脚本 / 样式都存在，且所有脚本语法可解析
+1. **静态层**：产物已内联、不再引用外部脚本 / 样式；`build.js` 清单与 `js/` 目录一一对应；
+   内联顺序与清单一致；`meta.js` 先于 `daily.js`；所有源码语法可解析
 2. **加载层**：用 jsdom 经真实 HTTP 启动页面，要求**零运行时错误**
 3. **交互层**：新开一局 → 选择职业 → 校验玩家对象、初始牌组、地图均正确初始化
 4. **敌方卡组层**：运行时确认每个敌人卡组的每张卡都能被 `getCardData` 解析
@@ -131,6 +151,12 @@ CI 在每次 push / PR 时自动执行。
   实际卡组缺牌、强度低于设计。现以**敌人专属卡**形式补齐（只登记进 `CARD_MAP`、不进入
   玩家卡池，仅使用已实现的 `taunt` / `deal_3_face` 效果），并在冒烟测试中增加“敌方卡组
   全部可解析”的运行时断言
+- **S7 单文件构建链**：新增 `index.template.html` + `build.js`，把 `css/style.css` 与
+  `js/` 下 15 个模块内联进 `index.html`（549 KB），使其真正成为**可单独分发的单文件**
+  ——此前 README 声称“单文件”但实际依赖同目录的 `js/`、`css/`。内联时每个模块保持独立的
+  `<script>` 块，脚本边界与提升语义不变，因此行为零变化。脚本加载顺序改由 `MANIFEST` 统一
+  声明，`npm test` 增加构建同步检查与「清单 / 源码目录 / 产物顺序」三者一致性校验（冒烟
+  21 → 25 项）；实测只拷走 `index.html`（无 `js/`、无 `css/`）仍能正常开局且无任何 js/css 请求
 
 ## 📄 许可证
 
