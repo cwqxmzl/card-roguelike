@@ -8,8 +8,17 @@ on:
 
 jobs:
   smoke:
-    name: 冒烟测试与随机走查
-    runs-on: ubuntu-latest
+    name: 构建 / 冒烟 / 随机走查（${{ matrix.os }}）
+    runs-on: ${{ matrix.os }}
+    # 防止 jsdom 用例卡死时占满 runner（正常全流程 2~4 分钟）
+    timeout-minutes: 20
+    strategy:
+      # 一个平台失败不影响另一个平台继续跑，便于定位「只在一端出现」的问题
+      fail-fast: false
+      matrix:
+        # 双平台：Linux 是部署环境，Windows 是主要开发环境。
+        # 曾在 Windows 检出 CRLF 时导致 build --check 在 CI 上误报，因此必须两端都验证。
+        os: [ubuntu-latest, windows-latest]
     steps:
       - name: 检出代码
         uses: actions/checkout@v4
@@ -19,9 +28,11 @@ jobs:
         with:
           # jsdom 30 要求 Node ^22.22.2 || ^24.15.0 || >=26，用 24 LTS
           node-version: '24'
+          cache: npm
 
+      # 用 lockfile 精确安装，避免 CI 因依赖漂移偶发失败
       - name: 安装依赖
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: 运行构建校验 / 数据校验 / 冒烟测试
         run: npm test
