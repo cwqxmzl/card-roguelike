@@ -119,7 +119,9 @@ async function main() {
           'meta:META_UPGRADES, bonuses:STARTING_BONUSES,' +
           'active:ACTIVE_TREASURES, passive:PASSIVE_TREASURES,' +
           'events:EVENTS, tutorialDeck:TUTORIAL_DECK, coin:COIN_CARD,' +
-          'enemyOnly:ENEMY_ONLY_CARDS' +
+          'enemyOnly:ENEMY_ONLY_CARDS,' +
+          // 第24轮升级系统：成长祝福数据表 + 经验阈值（JSON 无法携带函数，直接取三个采样点）
+          'perks:LEVELUP_PERKS, xpSamples:[levelXpNeed(1),levelXpNeed(2),levelXpNeed(5)]' +
           '})'
       )
     );
@@ -294,6 +296,7 @@ async function main() {
     'data-treasures.js',
     'data-enemies.js',
     'data-meta.js',
+    'data-perks.js',
     'data-act.js',
     'data-events.js',
   ];
@@ -327,7 +330,43 @@ async function main() {
   effectCount += checkEffects('遗物 effect', relics.map((r) => ({ id: r.id, name: r.name, val: r.effect })));
   effectCount += checkEffects('被动宝藏 effect', passive.map((p) => ({ id: p.id, name: p.name, val: p.effect })));
   effectCount += checkEffects('主动宝藏 effect', active.map((p) => ({ id: p.id, name: p.name, val: p.effect })));
+  const perks = Array.isArray(data.perks) ? data.perks : [];
+  effectCount += checkEffects('成长祝福 effect', perks.map((p) => ({ id: p.id, name: p.name, val: p.effect })));
   ok('效果条目总数合理', effectCount > 300, String(effectCount));
+
+  // ---------- 7. 成长祝福（升级三选一） ----------
+  section('7. 成长祝福（升级三选一）');
+
+  ok('成长祝福数量 >= 8', perks.length >= 8, String(perks.length));
+  const perkDup = perks.map((p) => p.id).filter((id, i, a) => a.indexOf(id) !== i);
+  ok('成长祝福 id 唯一', perkDup.length === 0, [...new Set(perkDup)].join(','));
+  const PERK_RARITIES = new Set(['common', 'rare', 'epic']);
+  const PERK_KINDS = new Set(['max_hp', 'heal', 'gold', 'card', 'upgrade', 'relic', 'stat']);
+  const badPerk = perks.filter((p) =>
+    !p.id || !p.name || !p.icon || !p.desc || !PERK_RARITIES.has(p.rarity) || !PERK_KINDS.has(p.kind));
+  ok('成长祝福字段完整（id/名称/图标/描述/稀有度/类型合法）', badPerk.length === 0,
+    badPerk.slice(0, 5).map((p) => p.id || '?').join(','));
+  // 持久祝福必须有 effect + maxStacks，否则会变成「无限叠」或「选了没效果」
+  const badStatPerk = perks.filter((p) =>
+    p.kind === 'stat' && (!/^perk_[a-z_]+$/.test(String(p.effect)) ||
+      typeof p.maxStacks !== 'number' || p.maxStacks <= 0));
+  ok('持久祝福都有合法 effect 与正数叠加上限', badStatPerk.length === 0,
+    badStatPerk.slice(0, 5).map((p) => p.id).join(','));
+  const badMinLevel = perks.filter((p) => p.minLevel != null &&
+    (typeof p.minLevel !== 'number' || p.minLevel < 2 || p.minLevel > 20));
+  ok('成长祝福的 minLevel 合法（2~20）', badMinLevel.length === 0,
+    badMinLevel.map((p) => p.id).join(','));
+  // 三类稀有度都要有，否则三选一权重退化成单一档位
+  const perkRarities = new Set(perks.map((p) => p.rarity));
+  ok('成长祝福覆盖 common / rare / epic 三档', perkRarities.size === 3,
+    [...perkRarities].join(','));
+  // 经验阈值：正数、严格递增、等级 1 的阈值不能高到一局都升不了级
+  const xp1 = (data.xpSamples || [])[0];
+  const xp2 = (data.xpSamples || [])[1];
+  const xp5 = (data.xpSamples || [])[2];
+  ok('升级经验阈值递增且等级 1 阈值合理（<= 60）',
+    xp1 > 0 && xp1 < xp2 && xp2 < xp5 && xp1 <= 60,
+    [xp1, xp2, xp5].join(' / '));
 
   finish();
 }

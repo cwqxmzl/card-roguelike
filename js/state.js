@@ -39,6 +39,12 @@ function initGame(classId, opts) {
     pendingUpgrade: false,
     shopInventory: null,
     eventLog: null,
+    // 角色等级 / 经验 / 成长祝福（js/progression.js）：每局从 1 级 0 经验开始，
+    // 战斗与节点完成给经验，升级时三选一获得祝福；持久祝福以 effect id → 层数保存。
+    level: 1,
+    xp: 0,
+    perks: {},
+    pendingPerks: 0,
   };
 
   // Class starting deck

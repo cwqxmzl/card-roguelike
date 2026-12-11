@@ -1220,13 +1220,14 @@ async function main() {
         '});' +
       '})()'
     ));
+    // 第24轮升级系统：存档新增 level / xp / perks / pendingPerks 四个字段（升级进度必须能续档）。
     const EXPECTED_SAVE_KEYS = [
       'act', 'attackBonus', 'challengeMods', 'customSeed', 'dailyChallenge', 'difficulty', 'gold',
-      'goldMult', 'manaBoost', 'map', 'mode', 'noRelics', 'numericSnapshot', 'player', 'relics',
-      'saveVersion', 'selectedClass',
+      'goldMult', 'level', 'manaBoost', 'map', 'mode', 'noRelics', 'numericSnapshot',
+      'pendingPerks', 'perks', 'player', 'relics', 'saveVersion', 'selectedClass', 'xp',
     ];
     const savedKeys = Array.isArray(saveRoundTrip.keys) ? saveRoundTrip.keys.slice().sort() : [];
-    ok('存档字段集合与优化前一致（白名单未增删）',
+    ok('存档字段集合与白名单一致（第24轮升级系统新增 4 个字段）',
       savedKeys.join(',') === EXPECTED_SAVE_KEYS.join(','),
       savedKeys.join(','));
     ok('saveGame → continueRun 往返保持进度（金币 / 生命 / 幕 / 牌组 / 遗物）',
@@ -1789,6 +1790,219 @@ async function main() {
 
   // 清理：语言回到默认态（不把 I18N_KEY 留在 localStorage，避免影响同进程后续断言）
   ev('(function(){ if (typeof closeSettings === "function") closeSettings(); localStorage.removeItem(I18N_KEY); })()');
+
+  // ---------- 18. 角色等级 / 升级三选一（成长祝福） ----------
+  section('18. 角色等级 / 升级三选一（成长祝福）');
+
+  // 第24轮新增「经验 → 等级 → 三选一成长祝福」的局内成长线。这里钉住：
+  // 初始态、阈值单调、升级浮层与选项去重、每条祝福的真实效果、持久祝福的战斗消费点、
+  // 存档往返（含未选升级）、等级成就、叠加上限过滤、动画开关根节点 class、音乐交叉淡化接口。
+  try {
+    ev('startNewRun(); selectClass("mage");');
+    await sleep(120);
+    const lv0 = JSON.parse(ev('JSON.stringify({level:G.level,xp:G.xp,perks:G.perks,pending:G.pendingPerks})'));
+    ok('新局从 1 级 / 0 经验 / 无成长祝福开始',
+      lv0.level === 1 && lv0.xp === 0 && Object.keys(lv0.perks || {}).length === 0 && lv0.pending === 0,
+      JSON.stringify(lv0));
+  } catch (e) {
+    ok('升级系统初始态', false, e.message);
+  }
+
+  ok('升级所需经验随等级单调递增且大于 0',
+    ev('(function(){return levelXpNeed(1)>0&&levelXpNeed(1)<levelXpNeed(2)&&levelXpNeed(2)<levelXpNeed(5);})()') === true,
+    ev('JSON.stringify([levelXpNeed(1),levelXpNeed(2),levelXpNeed(5)])'));
+
+  // 18.1 达到阈值 → 升级、基础生命成长、浮层与 3 个不重复选项
+  let lvUp = null;
+  try {
+    const hpBefore = ev('G.player.maxHp');
+    const need = ev('levelXpNeed(G.level)');
+    ev('gainXp(' + need + ')');
+    lvUp = JSON.parse(ev('JSON.stringify({' +
+      'level:G.level,xp:G.xp,maxHp:G.player.maxHp,pending:G.pendingPerks,' +
+      'active:document.getElementById("overlay-levelup").classList.contains("active"),' +
+      'choices:document.querySelectorAll("#levelup-perks .perk-card").length,' +
+      'ids:[].map.call(document.querySelectorAll("#levelup-perks .perk-card"),' +
+        'function(el){return el.getAttribute("data-perk-id");})})'));
+    ok('经验达到阈值后等级提升且经验清零',
+      lvUp.level === 2 && lvUp.xp === 0 && lvUp.pending === 1,
+      JSON.stringify(lvUp));
+    ok('升级给基础生命成长（每级 +2 最大生命）', lvUp.maxHp === hpBefore + 2,
+      hpBefore + ' -> ' + lvUp.maxHp);
+    ok('升级浮层打开并渲染 3 个祝福选项', lvUp.active === true && lvUp.choices === 3,
+      'active=' + lvUp.active + ' choices=' + lvUp.choices);
+    ok('3 个祝福选项 id 互不重复', Array.isArray(lvUp.ids) && new Set(lvUp.ids).size === lvUp.ids.length,
+      (lvUp.ids || []).join(','));
+  } catch (e) {
+    ok('升级浮层与选项', false, e.message);
+  }
+
+  // 18.2 真实点击选择第一个祝福：浮层关闭、待选清零、至少一项状态变化
+  try {
+    const snap = () => JSON.parse(ev('JSON.stringify({' +
+      'gold:G.gold,hp:G.player.hp,maxHp:G.player.maxHp,deck:G.player.deck.length,' +
+      'perks:JSON.stringify(G.perks),' +
+      'upgraded:G.player.deck.filter(function(c){return !!c.upgraded}).length,' +
+      'relics:G.relics.length})'));
+    // 压血到一半，保证「回复类」祝福也能产生可观察变化（满血时回血是恒等变换）
+    ev('G.player.hp = Math.max(1, Math.floor(G.player.maxHp * 0.5));');
+    const before = snap();
+    const perkCards = [...d.querySelectorAll('#levelup-perks .perk-card')];
+    if (perkCards.length > 0) perkCards[0].click();
+    const after = snap();
+    ok('点击祝福后浮层关闭且待选升级清零',
+      ev('document.getElementById("overlay-levelup").classList.contains("active")') === false &&
+        ev('G.pendingPerks') === 0,
+      'pending=' + ev('G.pendingPerks'));
+    ok('点击祝福后至少一项状态真实变化（不是空选）',
+      JSON.stringify(before) !== JSON.stringify(after),
+      JSON.stringify(before) + ' -> ' + JSON.stringify(after));
+  } catch (e) {
+    ok('点击祝福生效', false, e.message);
+  }
+
+  // 18.3 每条祝福的结算效果（直接调用 applyLevelPerk，避免依赖随机抽到哪一张）
+  let perkFx = null;
+  try {
+    perkFx = JSON.parse(ev('(function(){' +
+      'var r={};' +
+      'var g0=G.gold;applyLevelPerk("loot");r.gold=G.gold-g0;' +
+      'var m0=G.player.maxHp;G.player.hp=Math.max(1,Math.floor(G.player.maxHp/2));' +
+        'applyLevelPerk("vitality");r.maxHp=G.player.maxHp-m0;' +
+      'var d0=G.player.deck.length;applyLevelPerk("supply");r.deck=G.player.deck.length-d0;' +
+      'var u0=G.player.deck.filter(function(c){return !!c.upgraded}).length;' +
+        'applyLevelPerk("forge");r.upgraded=G.player.deck.filter(function(c){return !!c.upgraded}).length-u0;' +
+      'var a0=perkStacks("perk_armor");applyLevelPerk("iron_will");applyLevelPerk("iron_will");' +
+        'r.armorStacks=perkStacks("perk_armor")-a0;' +
+      'var rl0=G.relics.length;applyLevelPerk("relic_gift");r.relics=G.relics.length-rl0;' +
+      'return JSON.stringify(r);' +
+    '})()'));
+    ok('祝福「战利品」立即获得 45 金币', perkFx.gold === 45, String(perkFx.gold));
+    ok('祝福「生命涌流」最大生命 +8', perkFx.maxHp === 8, String(perkFx.maxHp));
+    ok('祝福「战术补给」加入 1 张卡牌', perkFx.deck === 1, String(perkFx.deck));
+    ok('祝福「锻造大师」升级 1 张卡牌', perkFx.upgraded === 1, String(perkFx.upgraded));
+    ok('祝福「钢铁意志」可叠加（2 层）', perkFx.armorStacks === 2, String(perkFx.armorStacks));
+    ok('祝福「遗物馈赠」获得 1 件遗物', perkFx.relics === 1, String(perkFx.relics));
+  } catch (e) {
+    ok('祝福结算效果', false, e.message);
+  }
+
+  // 18.4 持久祝福在战斗开始时的真实消费点
+  let combatPerks = null;
+  try {
+    ev('G.perks = {perk_armor:2, perk_draw:1, perk_mana:1, perk_spell:1, perk_strength:1};' +
+      'G.relics = []; G.player.armor = 0; G.player.maxHp = 100; G.player.hp = 100;');
+    ev('startBattle("normal")');
+    await sleep(250);
+    combatPerks = JSON.parse(ev('JSON.stringify({' +
+      'armor:G.player.armor, mana:G.player.maxMana, sp:G.player.spellPower,' +
+      'hand:G.player.hand.length, baseDraw:NumericConfig.START_DRAW,' +
+      'wispAtk:createMinion(getCardData("wisp"), true).currentAttack,' +
+      'wispBase:getCardData("wisp").attack})'));
+    ok('钢铁意志 2 层：战斗开始 +8 护甲', combatPerks.armor === 8, String(combatPerks.armor));
+    // 首回合最大法力 = 基础 1 + 祝福 1（startPlayerTurn 的常规成长各回合只结算一次）
+    ok('魔力涌动：第 1 回合 +1 法力', combatPerks.mana === 2, String(combatPerks.mana));
+    // 起手 = START_DRAW + 祝福 1 + 玩家回合开始时的常规抽 1
+    ok('洞察先机：起手手牌 +1', combatPerks.hand === combatPerks.baseDraw + 2,
+      JSON.stringify(combatPerks));
+    ok('奥术专注：法术强度 +1', combatPerks.sp === 1, String(combatPerks.sp));
+    ok('战争号角：召唤的随从 +1 攻击', combatPerks.wispAtk === combatPerks.wispBase + 1,
+      JSON.stringify(combatPerks));
+  } catch (e) {
+    ok('持久祝福战斗消费点', false, e.message);
+  }
+
+  // 18.5 战斗胜利是经验入口（onBattleWon 真实调用）
+  let winXp = null;
+  try {
+    ev('G.level = 1; G.xp = 0; G.pendingPerks = 0; G.perks = {};' +
+      'G.battle.ended = false; onBattleWon();');
+    await sleep(950); // 等胜利后的奖励界面定时器走完，避免污染后续断言
+    winXp = JSON.parse(ev('JSON.stringify({xp:G.xp,level:G.level})'));
+    const expected = 14 + Math.min(20, (ev('G.act') || 0) * 2);
+    ok('战斗胜利发放经验（普通战斗 14 + 幕数加成）', winXp.xp === expected,
+      '期望 ' + expected + '，实际 ' + winXp.xp);
+    ev('hideOverlay("overlay-reward"); G.battle.ended = true;');
+  } catch (e) {
+    ok('战斗胜利发放经验', false, e.message);
+  }
+
+  // 18.6 存档往返：等级 / 经验 / 祝福 / 未选升级都不能丢
+  let lvSave = null;
+  try {
+    ev('G.level = 4; G.xp = 7; G.perks = {perk_armor:2, perk_draw:1}; G.pendingPerks = 1;' +
+      'G.player.hp = 50; G.player.maxHp = 80; saveGame();');
+    ev('continueRun();');
+    lvSave = JSON.parse(ev('JSON.stringify({' +
+      'level:G.level,xp:G.xp,perks:G.perks,pending:G.pendingPerks,' +
+      'active:document.getElementById("overlay-levelup").classList.contains("active"),' +
+      'choices:document.querySelectorAll("#levelup-perks .perk-card").length})'));
+    ok('saveGame → continueRun 保持等级 / 经验 / 成长祝福',
+      lvSave.level === 4 && lvSave.xp === 7 &&
+        lvSave.perks.perk_armor === 2 && lvSave.perks.perk_draw === 1,
+      JSON.stringify(lvSave));
+    ok('读档后未选择的升级重新弹出三选一（不静默丢失一次成长）',
+      lvSave.pending === 1 && lvSave.active === true && lvSave.choices > 0,
+      JSON.stringify(lvSave));
+    ev('if (G.pendingPerks > 0) chooseLevelUpPerk(0); G.pendingPerks = 0; hideOverlay("overlay-levelup");');
+    ok('读档后挂起的升级可以正常选掉', ev('G.pendingPerks') === 0);
+  } catch (e) {
+    ok('升级进度存档往返', false, e.message);
+  }
+
+  // 18.7 等级成就
+  try {
+    ev('localStorage.removeItem(ACHIEVEMENT_KEY); _achCache = null; _achCacheRaw = null;');
+    ev('G.level = 5; checkAchievements();');
+    const ach5 = ev('isAchievementUnlocked("level_5")');
+    ev('G.level = 10; checkAchievements();');
+    const ach10 = ev('isAchievementUnlocked("level_10")');
+    ok('等级 5 / 10 分别解锁「成长之路」「传奇英雄」成就', ach5 === true && ach10 === true,
+      String(ach5) + '/' + String(ach10));
+  } catch (e) {
+    ok('等级成就', false, e.message);
+  }
+
+  // 18.8 达到叠加上限的持久祝福不再出现在选项里
+  ok('达到叠加上限的持久祝福不再出现在三选一',
+    ev('(function(){' +
+      'G.perks = {perk_armor:5, perk_draw:3, perk_mana:3, perk_strength:4, perk_spell:4, ' +
+        'perk_regen:4, perk_fortune:4};' +
+      'var picks = rollPerkChoices(3, 10);' +
+      'return picks.every(function(p){return !(p.effect && perkStacks(p.effect) >= (p.maxStacks || 99));});' +
+    '})()') === true);
+
+  // 18.9 「战斗动画」开关 → 根节点 class（关闭后 CSS 装饰动画完全不启动）
+  try {
+    ev('SETTINGS.animations = true; applyAnimationSetting();');
+    const animOn = ev('document.documentElement.classList.contains("animations-off")');
+    ev('SETTINGS.animations = false; applyAnimationSetting();');
+    const animOff = ev('document.documentElement.classList.contains("animations-off")');
+    ev('SETTINGS.animations = true; applyAnimationSetting();');
+    ok('「战斗动画」开关同步到根节点 class', animOn === false && animOff === true,
+      String(animOn) + '/' + String(animOff));
+  } catch (e) {
+    ok('动画开关根节点 class', false, e.message);
+  }
+
+  // 18.10 音乐：交叉淡化接口 + 合成兜底循环可精确停止 + 新音效分支
+  const metaJsSource = fs.readFileSync(path.join(ROOT, 'js', 'meta.js'), 'utf8');
+  ok('音乐切曲为交叉淡化（旧曲淡出 + 新曲淡入）',
+    /function fadeOutBgm\(/.test(metaJsSource) &&
+      /linearRampToValueAtTime\(BGM_VOLUME/.test(metaJsSource) &&
+      /BGM_FADE_IN_SEC/.test(metaJsSource),
+    '缺少 fadeOutBgm 或淡入斜坡');
+  ok('合成兜底音乐的循环可被精确停止（legacyPlaying / legacyTimer）',
+    /legacyTimer = setTimeout\(scheduleLoop/.test(metaJsSource) &&
+      /function stopLegacyMusic\(/.test(metaJsSource));
+  ok('新增升级 / 祝福音效分支',
+    /case 'levelup':/.test(metaJsSource) && /case 'perk':/.test(metaJsSource));
+  ok('停止合成兜底音乐后循环状态被清空',
+    ev('(function(){legacyPlaying = true; stopLegacyMusic();' +
+      'return legacyPlaying === false && legacyTimer === null;})()') === true);
+
+  // 清理：关掉本轮打开的浮层，避免影响最终「无未捕获错误」判定
+  ev('document.querySelectorAll(".overlay.active").forEach(function(o){o.classList.remove("active");});');
 
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];

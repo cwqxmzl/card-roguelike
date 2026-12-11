@@ -160,6 +160,14 @@ async function runSeed(JSDOM, base, seed) {
       await sleep(60);
     } else {
       // 先收掉残留弹层
+      // 升级三选一（第24轮）：随机走查也必须把挂起的升级选掉，否则浮层会一直盖在界面上、
+      // 后续动作全在「有弹层」的状态下执行，等于漏测真实的节点流程。
+      if (ev('!!document.querySelector("#overlay-levelup.active")')) {
+        trace.push('L');
+        ev('chooseLevelUpPerk(0)');
+        await sleep(30);
+        continue;
+      }
       if (ev('!!document.querySelector("#overlay-reward.active")')) { trace.push('R'); ev('skipReward()'); await sleep(40); continue; }
       if (ev('!!document.querySelector("#overlay-surrender.active")')) { trace.push('S'); ev('hideOverlay("overlay-surrender")'); continue; }
 

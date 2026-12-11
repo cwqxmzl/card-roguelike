@@ -120,6 +120,8 @@ function createMinion(card, isPlayer) {
   if (isPlayer && hasRelic('charge_boost') && card.charge) { attack += 1; hp += 1; }
   // 第12轮：力量图腾——你的随从攻击力+1
   if (isPlayer && hasRelic('minion_attack_1')) { attack += 1; }
+  // 升级祝福「战争号角」：每层让你召唤的随从 +1 攻击力
+  if (isPlayer && typeof perkStacks === 'function') { attack += perkStacks('perk_strength'); }
   // Relic: divine protection (divine shield on summon)
   const hasDivine = (isPlayer && hasRelic('divine_protection')) || card.divineShield || false;
 

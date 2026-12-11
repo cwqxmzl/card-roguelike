@@ -2083,6 +2083,148 @@ html.fast-forward *::after {
 /* 第15轮：状态系统样式 */
 .status-display { display:flex; gap:4px; flex-wrap:wrap; margin-top:4px; min-height:18px; justify-content:center; }
 .status-icon { font-size:12px; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.2); border-radius:4px; padding:1px 4px; cursor:default; line-height:1.4; }
+
+/* ===================== ��24�֣���ɫ�ȼ� / �������� / ��Ч���� ===================== */
+
+/* --- ��ͼͷ�����ȼ� + ������ --- */
+.level-stat { gap: 6px; }
+.xp-bar {
+  display: inline-block;
+  width: 64px;
+  height: 6px;
+  background: #241a33;
+  border: 1px solid rgba(212,175,55,0.35);
+  border-radius: 4px;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.xp-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #7a5cff, #ffd700);
+  box-shadow: 0 0 6px rgba(255,215,0,0.5);
+  transition: width 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.map-perk-count { font-size: 11px; color: #b9a4ff; white-space: nowrap; }
+
+/* ����˲��ȼ����ֵĵ�����ֻ�� transform/color����Ӱ�첼�֣� */
+.level-up-pop { animation: level-up-pop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes level-up-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); color: #fff; text-shadow: 0 0 10px #ffd700; }
+  100% { transform: scale(1); }
+}
+
+/* --- ս���Ǳ� --- */
+.battle-level-badge {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: #ffd700;
+  border: 1px solid rgba(212,175,55,0.45);
+  background: rgba(0,0,0,0.35);
+}
+
+/* --- ������ѡһ���� --- */
+.levelup-overlay { z-index: 650; }
+.levelup-panel {
+  padding: 22px 26px;
+  text-align: center;
+  max-width: 760px;
+  animation: levelup-panel-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes levelup-panel-in {
+  0% { opacity: 0; transform: scale(0.86) translateY(12px); }
+  100% { opacity: 1; transform: none; }
+}
+.levelup-sub { font-size: 13px; color: #bbaa99; margin: -8px 0 10px; }
+.levelup-remaining { font-size: 12px; color: #ffd700; min-height: 16px; margin-bottom: 6px; }
+.levelup-perks { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin: 6px 0 12px; }
+.levelup-hint { font-size: 11px; color: #777; }
+
+/* ף����Ƭ�������볡��animation-delay �� progression.js ��ѡ��˳��д�룩 */
+.perk-card {
+  width: 190px;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  position: relative;
+  animation: perk-card-in 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+@keyframes perk-card-in {
+  0% { opacity: 0; transform: translateY(18px) scale(0.9); }
+  100% { opacity: 1; transform: none; }
+}
+.perk-card:hover { transform: translateY(-6px) scale(1.03); }
+.perk-rarity-label { font-size: 10px; letter-spacing: 2px; opacity: 0.85; }
+.perk-rarity-common .perk-rarity-label { color: #99aabb; }
+.perk-rarity-rare { border-color: rgba(90,160,255,0.55); }
+.perk-rarity-rare .perk-rarity-label { color: #79b8ff; }
+.perk-rarity-epic { border-color: rgba(190,110,255,0.6); box-shadow: 0 0 16px rgba(160,70,255,0.25); }
+.perk-rarity-epic .perk-rarity-label { color: #c78bff; }
+.perk-stack { font-size: 10px; color: #99dd88; }
+
+/* --- ����ȫ������ --- */
+.levelup-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 640;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(255,215,0,0.42), rgba(255,215,0,0) 62%);
+}
+.levelup-flash.active { animation: levelup-flash 0.9s ease-out; }
+@keyframes levelup-flash {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* --- �����볡����΢���룬���ı��κβ���/������ --- */
+.overlay.active { animation: overlay-fade-in 0.18s ease-out; }
+@keyframes overlay-fade-in { from { opacity: 0.35; } to { opacity: 1; } }
+
+/* ����Ʈ�� */
+.float-xp { color: #ffd700; font-size: 15px; text-shadow: 0 0 8px rgba(255,215,0,0.8), 0 1px 3px #000; }
+
+/* --- ��ս���������رգ�װ���Զ���/������ȫ������ --- */
+html.animations-off .overlay.active,
+html.animations-off .levelup-panel,
+html.animations-off .levelup-flash,
+html.animations-off .levelup-flash.active,
+html.animations-off .perk-card,
+html.animations-off .level-up-pop,
+html.animations-off .card-just-played,
+html.animations-off .minion-just-summoned,
+html.animations-off .attack-right,
+html.animations-off .attack-left,
+html.animations-off .screen-shake,
+html.animations-off .flash-damage,
+html.animations-off .flash-heal,
+html.animations-off .turn-flash,
+html.animations-off .relic-new,
+html.animations-off .dying {
+  animation: none !important;
+}
+html.animations-off .xp-fill { transition: none !important; }
+
+/* --- ϵͳ�����ٶ�̬Ч��ƫ�ã�ͬ��ֻ��װ�ζ��� --- */
+@media (prefers-reduced-motion: reduce) {
+  .overlay.active,
+  .levelup-panel,
+  .levelup-flash.active,
+  .perk-card,
+  .level-up-pop {
+    animation: none !important;
+  }
+  .xp-fill { transition: none !important; }
+}
 </style>
 
 </head>
@@ -2203,6 +2345,16 @@ html.fast-forward *::after {
 
       <div class="map-stats">
 
+        <div class="map-stat level-stat" id="map-xp-bar" title="等级 1 · 经验 0/30">
+
+          <span class="icon">⭐</span><span id="map-level">Lv.1</span>
+
+          <span class="xp-bar"><span class="xp-fill" id="map-xp-fill"></span></span>
+
+          <span class="map-perk-count" id="map-perks"></span>
+
+        </div>
+
         <div class="map-stat"><span class="icon">❤️</span><span id="map-hp">30/30</span></div>
 
         <div class="map-stat"><span class="icon">💰</span><span id="map-gold">0</span></div>
@@ -2261,6 +2413,8 @@ html.fast-forward *::after {
       </div>
 
       <div style="text-align:right;font-size:13px;color:#aaa;">
+
+        <div id="battle-level" class="battle-level-badge" title="等级 1 · 经验 0/30">Lv.1</div>
 
         <div id="battle-turn-info">第 1 回合 - 你的回合</div>
 
@@ -2920,6 +3074,34 @@ html.fast-forward *::after {
         <button class="overlay-btn green" id="tutorial-next-btn" style="font-size:13px;padding:6px 20px;min-height:36px;" onclick="nextTutorialStep()">下一步</button>
 
       </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- 升级动画的全屏金色闪光（受「战斗动画」开关控制，关闭时不启动） -->
+
+  <div id="levelup-flash" class="levelup-flash" aria-hidden="true"></div>
+
+
+
+  <!-- OVERLAY: LEVEL UP（升级三选一） -->
+
+  <div id="overlay-levelup" class="overlay levelup-overlay">
+
+    <div class="levelup-panel">
+
+      <div class="overlay-title"><span id="levelup-level">Lv.2</span> <span data-i18n="levelup.title">等级提升！</span></div>
+
+      <div class="levelup-sub" data-i18n="levelup.desc">选择一项成长祝福，效果会立即生效</div>
+
+      <div id="levelup-remaining" class="levelup-remaining"></div>
+
+      <div class="levelup-perks" id="levelup-perks"></div>
+
+      <div class="levelup-hint" data-i18n="levelup.hint">每次升级三选一；部分祝福可以叠加，上限后不再出现</div>
 
     </div>
 
@@ -4047,6 +4229,56 @@ const STARTING_BONUSES = [
 ];
 </script>
 
+<!-- js/data-perks.js -->
+<script>
+/* card-roguelike — 成长祝福（升级三选一）数据表
+   数据与实现分离：本文件只声明「升级时三选一」的祝福条目，具体结算在 js/progression.js。
+
+   字段约定（validate-data.js 会校验）：
+     id        唯一标识
+     name/icon/desc  文本与图标（渲染层统一 escapeHtml / textContent）
+     rarity    common / rare / epic（决定出现权重，只允许这三个值）
+     kind      max_hp / heal / gold / card / upgrade / relic / stat
+     effect    仅 kind='stat' 使用：写入 G.perks 的持久效果 id（以 perk_ 开头）
+     maxStacks 仅 kind='stat' 使用：最多叠加层数（达到上限后不再出现在三选一里）
+     minLevel  可选：达到该等级后才可能出现
+   持久效果 id 必须能在战斗实现层找到消费点（validate-data 的「效果字符串是否都有实现」）。 */
+
+const LEVELUP_PERKS = [
+  // ---- 普通（高频） ----
+  { id: 'vitality', name: '生命涌流', icon: '❤️', rarity: 'common', kind: 'max_hp',
+    amount: 8, heal: 8, desc: '最大生命值 +8，并立即回复 8 点生命' },
+  { id: 'bandage', name: '战地包扎', icon: '🩹', rarity: 'common', kind: 'heal',
+    ratio: 0.4, desc: '立即回复 40% 最大生命值' },
+  { id: 'loot', name: '战利品', icon: '💰', rarity: 'common', kind: 'gold',
+    amount: 45, desc: '立即获得 45 金币' },
+  { id: 'iron_will', name: '钢铁意志', icon: '🛡️', rarity: 'common', kind: 'stat',
+    effect: 'perk_armor', maxStacks: 5, desc: '每场战斗开始时获得 4 点护甲' },
+  { id: 'insight', name: '洞察先机', icon: '👁️', rarity: 'common', kind: 'stat',
+    effect: 'perk_draw', maxStacks: 3, desc: '每场战斗开始时多抽 1 张牌' },
+
+  // ---- 稀有（中频） ----
+  { id: 'supply', name: '战术补给', icon: '🃏', rarity: 'rare', kind: 'card',
+    desc: '获得 1 张职业卡牌加入牌组' },
+  { id: 'forge', name: '锻造大师', icon: '⚒️', rarity: 'rare', kind: 'upgrade',
+    desc: '随机升级 1 张尚未升级的卡牌' },
+  { id: 'war_horn', name: '战争号角', icon: '📯', rarity: 'rare', kind: 'stat',
+    effect: 'perk_strength', maxStacks: 4, desc: '你召唤的随从获得 +1 攻击力' },
+  { id: 'arcane_focus', name: '奥术专注', icon: '🔮', rarity: 'rare', kind: 'stat',
+    effect: 'perk_spell', maxStacks: 4, desc: '法术伤害 +1' },
+  { id: 'mana_surge', name: '魔力涌动', icon: '🔷', rarity: 'rare', kind: 'stat',
+    effect: 'perk_mana', maxStacks: 3, desc: '每场战斗第 1 回合 +1 法力' },
+
+  // ---- 史诗（低频，4 级后出现） ----
+  { id: 'relic_gift', name: '遗物馈赠', icon: '🎁', rarity: 'epic', kind: 'relic',
+    minLevel: 4, desc: '立即获得 1 件随机遗物' },
+  { id: 'undying', name: '不灭意志', icon: '🌿', rarity: 'epic', kind: 'stat',
+    effect: 'perk_regen', maxStacks: 4, minLevel: 3, desc: '每场战斗胜利后回复 5 点生命' },
+  { id: 'lucky_coin', name: '幸运硬币', icon: '🍀', rarity: 'epic', kind: 'stat',
+    effect: 'perk_fortune', maxStacks: 4, minLevel: 3, desc: '战斗胜利额外获得 8 金币' },
+];
+</script>
+
 <!-- js/data-act.js -->
 <script>
 const ACT_NAMES = ['第一幕 · 幽暗密林', '第二幕 · 暗影深渊', '第三幕 · 虚空裂境', '第四幕 · 虚空之巅'];
@@ -4760,6 +4992,9 @@ const I18N_TEXTS = {
     'battle.victory': '胜利！',
     'battle.defeat': '你失败了',
     'reward.skip': '跳过',
+    'levelup.title': '等级提升！',
+    'levelup.desc': '选择一项成长祝福，效果会立即生效',
+    'levelup.hint': '每次升级三选一；部分祝福可以叠加，达到上限后不再出现',
 
     // ---- 商店 / 酒馆 / 宝箱 / 升级 / 删牌 / 换技能 ----
     'shop.title': '商店',
@@ -4813,6 +5048,10 @@ const I18N_TEXTS = {
       '生命值不会在战斗间完全恢复，合理规划路线！<br><br> ' +
       '<b style="color:var(--gold);">开局祝福</b><br> ' +
       '选择职业后，从3个随机祝福中选1个（金币、生命、遗物、卡牌等）。<br><br> ' +
+      '<b style="color:var(--gold);">角色升级</b><br> ' +
+      '战斗胜利以及事件 / 酒馆 / 宝箱 / 商店节点都会给经验，经验满后角色升级。<br> ' +
+      '每次升级从3个「成长祝福」里选1个：即时补给（回血、金币、加卡等）或可叠加的常驻加成（护甲、抽牌、法力、随从攻击、法术强度等）。<br> ' +
+      '升级进度会随存档保留，未选的升级在读档后会重新弹出。<br><br> ' +
       '<b style="color:var(--gold);">裂境圣所（局外肉鸽）</b><br> ' +
       '每次冒险结束（胜利或失败）都会获得裂境碎晶。<br> ' +
       '在主菜单进入裂境圣所，用碎晶购买永久升级：生命强化、初始金币、初始护甲、先手抽牌、初始遗物、法力涌动、英雄觉醒等。<br> ' +
@@ -4830,7 +5069,7 @@ const I18N_TEXTS = {
     'settings.sfx_label': '🔊 音效',
     'settings.sfx_desc': '按钮和战斗音效',
     'settings.animations_label': '✨ 战斗动画',
-    'settings.animations_desc': '显示攻击和法术动画',
+    'settings.animations_desc': '显示战斗 / 升级动画与特效',
     'settings.autolog_label': '💬 自动战斗日志',
     'settings.autolog_desc': '战斗时自动展开日志',
     'settings.reset_label': '🔄 重置进度',
@@ -4922,6 +5161,9 @@ const I18N_TEXTS = {
     'battle.victory': 'Victory!',
     'battle.defeat': 'You have been defeated',
     'reward.skip': 'Skip',
+    'levelup.title': 'Level Up!',
+    'levelup.desc': 'Choose a growth blessing — it takes effect immediately',
+    'levelup.hint': 'Pick 1 of 3 each level; some blessings stack until their cap',
 
     // ---- shop / tavern / treasure / upgrade / delete / power ----
     'shop.title': 'Shop',
@@ -4975,6 +5217,10 @@ const I18N_TEXTS = {
       'Health does not fully recover between battles, so plan your route carefully!<br><br> ' +
       '<b style="color:var(--gold);">Starting Blessing</b><br> ' +
       'After choosing a class, pick one of 3 random blessings (gold, health, relic, card and more).<br><br> ' +
+      '<b style="color:var(--gold);">Character Leveling</b><br> ' +
+      'Winning battles and completing event / tavern / treasure / shop nodes grants XP; fill the bar to level up.<br> ' +
+      'Each level offers 1 of 3 growth blessings: instant supplies (healing, gold, cards) or stackable permanent bonuses (armor, card draw, mana, minion attack, spell power and more).<br> ' +
+      'Leveling progress is saved, and any unchosen level-up reappears after loading.<br><br> ' +
       '<b style="color:var(--gold);">Rift Sanctuary (meta progression)</b><br> ' +
       'Every run, win or lose, earns Rift Shards.<br> ' +
       'Open the Rift Sanctuary from the main menu and spend shards on permanent upgrades: health, starting gold, starting armor, first-draw bonus, starting relic, mana surge, hero awakening and more.<br> ' +
@@ -4992,7 +5238,7 @@ const I18N_TEXTS = {
     'settings.sfx_label': '🔊 Sound Effects',
     'settings.sfx_desc': 'UI and battle sound effects',
     'settings.animations_label': '✨ Battle Animations',
-    'settings.animations_desc': 'Play attack and spell animations',
+    'settings.animations_desc': 'Play battle and level-up animations',
     'settings.autolog_label': '💬 Auto Battle Log',
     'settings.autolog_desc': 'Expand the battle log automatically',
     'settings.reset_label': '🔄 Reset Progress',
@@ -5146,6 +5392,12 @@ function initGame(classId, opts) {
     pendingUpgrade: false,
     shopInventory: null,
     eventLog: null,
+    // 角色等级 / 经验 / 成长祝福（js/progression.js）：每局从 1 级 0 经验开始，
+    // 战斗与节点完成给经验，升级时三选一获得祝福；持久祝福以 effect id → 层数保存。
+    level: 1,
+    xp: 0,
+    perks: {},
+    pendingPerks: 0,
   };
 
   // Class starting deck
@@ -5525,6 +5777,8 @@ function renderMap() {
     frag.appendChild(rowDiv);
   });
   container.replaceChildren(frag);
+  // 等级 / 经验条与地图同步刷新（等级 HUD 由 progression.js 统一渲染）
+  if (typeof renderLevelHud === 'function') renderLevelHud();
 }
 
 function showNodeDetail(node, info) {
@@ -5570,8 +5824,12 @@ function enterNode(node) {
 function completeNode() {
   const node = G.currentNode;
   if (!node) return;
+  // 非战斗节点（事件 / 酒馆 / 宝箱 / 商店）在首次完成时给经验；战斗节点经验在胜利时已结算。
+  // 用 firstCompletion 保证同一节点重复调用 completeNode 不会重复发经验。
+  const firstCompletion = !node.completed;
   node.completed = true;
   node.available = false;
+  if (firstCompletion && typeof grantNodeXp === 'function') grantNodeXp(node.type);
   // Unlock only connected nodes in next row (branching path)
   if (node.connections && node.connections.length > 0) {
     node.connections.forEach(connId => {
@@ -5641,7 +5899,7 @@ function completeNode() {
       checkAchievements();
       // P2-8：终局（胜利结算）不经过 saveGame，这里显式把本局统计落盘
       if (typeof flushStatWrites === 'function') flushStatWrites();
-      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span>${challengeModDetailHtml()}`;
+      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)} · 成长祝福 ${escapeHtml(Object.keys(G.perks || {}).reduce((sum, k) => sum + perkStacks(k), 0))} 层</span>${challengeModDetailHtml()}`;
       playSfx('victory');
       showOverlay('overlay-victory');
     } else {
@@ -5751,7 +6009,9 @@ function startBattle(type) {
   G.player.mana = 0;
   G.player.maxMana = 0;
   const MANA_CAP = 10 + (hasRelic('max_mana_plus') ? 1 : 0);
-  G.player.spellPower = (hasRelic('spell_power') ? 1 : 0) + (hasRelic('spell_power_1') ? 1 : 0) + (hasRelic('spell_power_2') ? 2 : 0) + (hasRelic('spell_power_3') ? 3 : 0);
+  G.player.spellPower = (hasRelic('spell_power') ? 1 : 0) + (hasRelic('spell_power_1') ? 1 : 0) + (hasRelic('spell_power_2') ? 2 : 0) + (hasRelic('spell_power_3') ? 3 : 0)
+    // 升级祝福「奥术专注」：与遗物加成走同一条结算路径（来源区分开，便于日志排查）
+    + (typeof perkStacks === 'function' ? perkStacks('perk_spell') : 0);
   G.player.heroPower.used = false;
   G.player.overload = 0;
   G.player.divineShield = false;
@@ -5763,6 +6023,9 @@ function startBattle(type) {
     const metaArmor = G.relics.find(r => r.effect === 'armor_start' && r.level);
     G.player.armor += 3 + (metaArmor ? 2 * metaArmor.level : 0);
   }
+  // 升级祝福「钢铁意志」：每层战斗开始 +4 护甲（与遗物护甲可叠加）
+  const perkArmor = (typeof perkStacks === 'function') ? perkStacks('perk_armor') : 0;
+  if (perkArmor > 0) G.player.armor += 4 * perkArmor;
   
   // Relic: extra mana start（按等级提升首回合法力）
   if (hasRelic('extra_mana_start')) {
@@ -5770,13 +6033,20 @@ function startBattle(type) {
     G.player.maxMana = 1 + (mm ? mm.level : 0);
     G.player.mana = G.player.maxMana;
   }
+  // 升级祝福「魔力涌动」：每层第 1 回合 +1 法力（只在战斗开始时结算，不会逐回合复利）
+  const perkMana = (typeof perkStacks === 'function') ? perkStacks('perk_mana') : 0;
+  if (perkMana > 0) {
+    G.player.maxMana += perkMana;
+    G.player.mana = G.player.maxMana;
+  }
   // 第9轮：战神之怒遗物（英雄技能免费）
   if (hasRelic('hero_power_free')) G.player.heroPower.cost = 0;
   // 第9轮：圣盾徽章遗物（战斗开始英雄获得圣盾）
   if (hasRelic('start_shield')) { G.player.divineShield = true; }
   
-  // Draw starting hand (3 cards + relic bonus)
-  let drawCount = NumericConfig.START_DRAW + (hasRelic('extra_draw') ? 1 : 0) + (hasRelic('extra_draw_2') ? 2 : 0) + (hasRelic('extra_draw_3') ? 3 : 0);
+  // Draw starting hand (3 cards + relic bonus + 升级祝福「洞察先机」)
+  let drawCount = NumericConfig.START_DRAW + (hasRelic('extra_draw') ? 1 : 0) + (hasRelic('extra_draw_2') ? 2 : 0) + (hasRelic('extra_draw_3') ? 3 : 0)
+    + ((typeof perkStacks === 'function') ? perkStacks('perk_draw') : 0);
   for (let i = 0; i < drawCount; i++) {
     drawCard(G.player, false);
   }
@@ -6604,6 +6874,8 @@ function createMinion(card, isPlayer) {
   if (isPlayer && hasRelic('charge_boost') && card.charge) { attack += 1; hp += 1; }
   // 第12轮：力量图腾——你的随从攻击力+1
   if (isPlayer && hasRelic('minion_attack_1')) { attack += 1; }
+  // 升级祝福「战争号角」：每层让你召唤的随从 +1 攻击力
+  if (isPlayer && typeof perkStacks === 'function') { attack += perkStacks('perk_strength'); }
   // Relic: divine protection (divine shield on summon)
   const hasDivine = (isPlayer && hasRelic('divine_protection')) || card.divineShield || false;
 
@@ -9662,6 +9934,9 @@ function onBattleWon() {
 
   if (hasRelic('double_gold')) goldReward *= 2;
   if (hasRelic('gold_each_battle')) goldReward += 3;
+  // 升级祝福「幸运硬币」：每层战斗胜利额外 8 金币（在难度倍率之前叠加）
+  const perkFortune = (typeof perkStacks === 'function') ? perkStacks('perk_fortune') : 0;
+  if (perkFortune > 0) goldReward += 8 * perkFortune;
   // Apply difficulty gold multiplier
   if (G.difficulty) {
     const d = DIFFICULTY_SETTINGS[G.difficulty];
@@ -9677,6 +9952,16 @@ function onBattleWon() {
     G.player.hp = Math.min(G.player.maxHp, G.player.hp + healAmt);
     addBattleLog(`战意恢复：恢复了${healAmt}点生命`, 'player');
   }
+  // 升级祝福「不灭意志」：每层战斗胜利后回复 5 点生命
+  const perkRegen = (typeof perkStacks === 'function') ? perkStacks('perk_regen') : 0;
+  if (perkRegen > 0) {
+    const healAmt = 5 * perkRegen;
+    G.player.hp = Math.min(G.player.maxHp, G.player.hp + healAmt);
+    addBattleLog(`不灭意志：恢复了${healAmt}点生命`, 'player');
+  }
+
+  // 角色经验：战斗胜利是主要经验来源（教学演示不计），升级会打开三选一浮层
+  if (typeof grantBattleXp === 'function') grantBattleXp(type);
 
   // Tutorial progression: complete both tutorial battles -> mark done
   if (type === 'tutorial_1' || type === 'tutorial_2') {
@@ -10008,7 +10293,7 @@ function confirmSurrender() {
   checkAchievements();
   if (typeof flushStatWrites === 'function') flushStatWrites();
   const meta = getMetaProgress();
-  document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || shards)} 裂境碎晶</span>${challengeModDetailHtml()}`;
+  document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || shards)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)}</span>${challengeModDetailHtml()}`;
   playSfx('defeat');
   showOverlay('overlay-gameover');
 }
@@ -10066,7 +10351,7 @@ function onBattleLost() {
 
   setTimeout(() => {
     const meta = getMetaProgress();
-    document.getElementById('gameover-info').innerHTML = `你在第${escapeHtml(G.act + 1)}幕的战斗中倒下，坚持了${escapeHtml(Math.ceil(G.battle.turn / 2))}个回合。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 2)} 裂境碎晶</span>${challengeModDetailHtml()}`;
+    document.getElementById('gameover-info').innerHTML = `你在第${escapeHtml(G.act + 1)}幕的战斗中倒下，坚持了${escapeHtml(Math.ceil(G.battle.turn / 2))}个回合。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 2)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)}</span>${challengeModDetailHtml()}`;
     playSfx('defeat');
     showOverlay('overlay-gameover');
   }, 800);
@@ -11194,6 +11479,13 @@ function animDelay(ms) {
   return ms;
 }
 
+// 把「战斗动画」开关同步到根节点 class：关闭时 CSS 里的装饰性动画 / 过渡完全不启动，
+// 既省 CPU 也避免低端机在动画关闭后仍有残留动效（比只把 pacing 延时置 0 更彻底）。
+function applyAnimationSetting() {
+  if (typeof document === 'undefined' || !document.documentElement) return;
+  document.documentElement.classList.toggle('animations-off', !SETTINGS.animations);
+}
+
 function showSettings() {
   loadSettings();
   // 语言切换入口就在本面板：打开前按当前语言刷新一遍静态文案，避免外部改了语言但面板仍是旧文
@@ -11214,6 +11506,9 @@ function toggleSetting(key) {
   if (el) el.classList.toggle('on', SETTINGS[key]);
   if (key === 'music') {
     if (SETTINGS.music) playMusic(); else stopMusic();
+  }
+  if (key === 'animations') {
+    applyAnimationSetting();
   }
   playSfx('click');
 }
@@ -11329,6 +11624,41 @@ function playSfx(type) {
         o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.12);
       });
       break;
+    // 升级：上行琶音 + 低音铺底，和普通点击音明显区分
+    case 'levelup':
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, now + i * 0.07);
+        g.gain.linearRampToValueAtTime(0.09, now + i * 0.07 + 0.02);
+        g.gain.linearRampToValueAtTime(0, now + i * 0.07 + 0.22);
+        o.start(now + i * 0.07); o.stop(now + i * 0.07 + 0.24);
+      });
+      (function () {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.type = 'sine'; o.frequency.value = 130.81;
+        g.gain.setValueAtTime(0.05, now);
+        g.gain.linearRampToValueAtTime(0, now + 0.5);
+        o.start(now); o.stop(now + 0.52);
+      })();
+      break;
+    // 选中成长祝福：短促双音确认
+    case 'perk':
+      [783.99, 1174.66].forEach((f, i) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, now + i * 0.06);
+        g.gain.linearRampToValueAtTime(0.07, now + i * 0.06 + 0.015);
+        g.gain.linearRampToValueAtTime(0, now + i * 0.06 + 0.2);
+        o.start(now + i * 0.06); o.stop(now + i * 0.06 + 0.22);
+      });
+      break;
   }
 }
 
@@ -11384,6 +11714,12 @@ function saveGame() {
       noRelics: !!G.noRelics,
       attackBonus: G.attackBonus || 0,
       manaBoost: G.manaBoost || 0,
+      // 角色等级 / 经验 / 成长祝福（含未选择的升级次数）：读档后未选的祝福会重新弹出，
+      // 不能静默丢失一次升级；perks 只保存 effect id → 层数的白名单数字。
+      level: G.level || 1,
+      xp: G.xp || 0,
+      perks: G.perks || {},
+      pendingPerks: G.pendingPerks || 0,
       // 第17轮：存档携带本局数值快照，跨版本更新不影响进行中的对局
       numericSnapshot: getNumericSnapshot(),
       saveVersion: NumericConfig.SAVE_VERSION,
@@ -11456,13 +11792,22 @@ function continueRun() {
     noRelics: !!state.noRelics,
     attackBonus: state.attackBonus || 0,
     manaBoost: state.manaBoost || 0,
+    // 恢复角色等级 / 经验 / 成长祝福（老存档没有这些字段时回落到 1 级 0 经验）
+    level: state.level || 1,
+    xp: state.xp || 0,
+    perks: state.perks || {},
+    pendingPerks: state.pendingPerks || 0,
     pendingUpgrade: false,
     shopInventory: null,
     eventLog: null,
   };
   G.player.spellPower = hasRelic('spell_power') ? 1 : 0;
+  // 等级字段可能被外部改写 / 来自旧存档：收敛到合法区间，并补算溢出经验对应的等级
+  if (typeof normalizeLevelState === 'function') normalizeLevelState();
   showScreen('map');
   renderMap();
+  // 读档后仍有未选择的升级：立即弹出三选一，避免玩家「读档即少一次成长」
+  if (G.pendingPerks > 0 && typeof showLevelUp === 'function') showLevelUp();
 }
 
 function challengeModDetailHtml() {
@@ -11616,13 +11961,21 @@ let audioCtx = null;
 let musicNodes = [];
 let musicPlaying = false;
 let bgmSource = null;
+let bgmGain = null;
 let currentBgmTrack = null;
+// 合成兜底音乐的循环句柄与状态：旧实现只用 musicPlaying 判断，切曲后残留的 setTimeout
+// 仍会继续排下一轮（旧曲目与文件曲目叠在一起）。用独立标志 + 句柄精确停掉。
+let legacyTimer = null;
+let legacyPlaying = false;
 const bgmBufferCache = {};
 const BGM_TRACKS = {
   menu: 'assets/audio/bgm-menu.wav',
   battle: 'assets/audio/bgm-battle.wav',
   boss: 'assets/audio/bgm-boss.wav',
 };
+const BGM_VOLUME = 0.35;
+const BGM_FADE_IN_SEC = 0.9;
+const BGM_FADE_OUT_SEC = 0.45;
 
 function initAudio() {
   if (audioCtx) return;
@@ -11630,12 +11983,15 @@ function initAudio() {
 }
 
 // 播放背景音乐（支持曲目：menu/battle/boss；加载失败自动回退合成音）
+// 切曲改为「旧曲目淡出 + 新曲目淡入」的交叉淡化：原来的 stopMusic() 是硬切，
+// 战斗 ↔ 菜单之间会出现瞬间静音与爆音，听感很突兀。
 function playMusic(track) {
   initAudio();
   if (!audioCtx) return;
   const want = track || 'menu';
   if (musicPlaying && currentBgmTrack === want) return;
-  stopMusic();
+  fadeOutBgm(BGM_FADE_OUT_SEC * 1000);
+  stopLegacyMusic();
   musicPlaying = true;
   currentBgmTrack = want;
   const toggleBtn = document.getElementById('music-toggle');
@@ -11648,37 +12004,61 @@ function playMusic(track) {
   if (!file) { legacyPlayMusic(); return; }
 
   // 本地文件（file://）fetch 可能受限，但 GitHub Pages 正常；失败回退合成
+  const wantTrack = want;
   fetch(file)
     .then(r => { if (!r.ok) throw new Error('http'); return r.arrayBuffer(); })
     .then(buf => audioCtx.decodeAudioData(buf))
     .then(audioBuf => {
-      if (!musicPlaying || currentBgmTrack !== want) return;
-      bgmBufferCache[want] = audioBuf;
+      if (!musicPlaying || currentBgmTrack !== wantTrack) return;
+      bgmBufferCache[wantTrack] = audioBuf;
       startBgmSource(audioBuf);
     })
     .catch(() => {
-      if (musicPlaying && currentBgmTrack === want) legacyPlayMusic();
+      if (musicPlaying && currentBgmTrack === wantTrack) legacyPlayMusic();
     });
+}
+
+// 旧曲目淡出后停止（保留既有音量作为起点，避免从 0 重新爬升造成突兀）
+function fadeOutBgm(ms) {
+  if (!bgmSource) return;
+  const src = bgmSource;
+  const gain = bgmGain;
+  bgmSource = null;
+  bgmGain = null;
+  if (!audioCtx || !gain) { try { src.stop(); } catch(e) { /* ignore */ } return; }
+  try {
+    const now = audioCtx.currentTime;
+    const secs = Math.max(0.05, (Number(ms) || 0) / 1000);
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(0.0001, now + secs);
+    src.stop(now + secs + 0.05);
+  } catch(e) { try { src.stop(); } catch(_) { /* ignore */ } }
 }
 
 function startBgmSource(buffer) {
   if (!audioCtx || !musicPlaying || !buffer) return;
+  // 上一个淡出中的 source 已在 fadeOutBgm 里脱离引用；这里只负责新曲目的淡入
   try {
     const src = audioCtx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
     const gain = audioCtx.createGain();
-    gain.gain.value = 0.4;
+    const now = audioCtx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(BGM_VOLUME, now + BGM_FADE_IN_SEC);
     src.connect(gain);
     gain.connect(audioCtx.destination);
-    src.start();
+    src.start(now);
     bgmSource = src;
+    bgmGain = gain;
   } catch(e) { /* ignore */ }
 }
 
-// 振荡器合成兜底（与旧版相同，作为本地 file:// 打开时的回退）
+// 振荡器合成兜底（作为本地 file:// 打开 / 音频解码失败时的回退）
 function legacyPlayMusic() {
-  if (!musicPlaying || !audioCtx) return;
+  if (!musicPlaying || !audioCtx || legacyPlaying) return;
+  legacyPlaying = true;
   const baseNotes = [220, 246.94, 277.18, 329.63];
   const melody = [440, 493.88, 523.25, 587.33, 659.25, 523.25, 440, 392];
   let melodyIdx = 0;
@@ -11707,7 +12087,10 @@ function legacyPlayMusic() {
   }
 
   function scheduleLoop() {
-    if (!musicPlaying || !audioCtx) return;
+    legacyTimer = null;
+    // 三个条件缺一不可：音乐总开关、音频上下文、本次合成循环仍是「当前」的。
+    // 少了 legacyPlaying，切到文件曲目后残留的定时器会把旧旋律重新排起来。
+    if (!musicPlaying || !audioCtx || !legacyPlaying) return;
     const now = audioCtx.currentTime;
     const beatLen = 0.5;
     for (let i = 0; i < 8; i++) {
@@ -11716,17 +12099,25 @@ function legacyPlayMusic() {
       if (i % 2 === 0) playChord(baseNotes, time, beatLen * 1.8);
       melodyIdx++;
     }
-    setTimeout(scheduleLoop, 3500);
+    legacyTimer = setTimeout(scheduleLoop, 3500);
   }
   scheduleLoop();
+}
+
+// 停止合成兜底音乐并清掉循环定时器（与文件 BGM 的淡出互不影响）
+function stopLegacyMusic() {
+  legacyPlaying = false;
+  if (legacyTimer) { clearTimeout(legacyTimer); legacyTimer = null; }
+  musicNodes.forEach(n => { try { n.stop(); } catch(e) { /* ignore */ } });
+  musicNodes = [];
 }
 
 function stopMusic() {
   musicPlaying = false;
   currentBgmTrack = null;
-  if (bgmSource) { try { bgmSource.stop(); } catch(e) {} bgmSource = null; }
-  musicNodes.forEach(n => { try { n.stop(); } catch(e) {} });
-  musicNodes = [];
+  // 文件曲目淡出（约 0.25s），合成兜底立即停
+  fadeOutBgm(250);
+  stopLegacyMusic();
   const toggleBtn = document.getElementById('music-toggle');
   if (toggleBtn) toggleBtn.textContent = '🔇';
 }
@@ -11756,6 +12147,7 @@ function updateMainMenu() {
 
 // Initialize
 loadSettings();
+applyAnimationSetting();
 updateMainMenu();
 showScreen('menu');
 
@@ -11827,6 +12219,335 @@ if (SETTINGS.music) {
     if (SETTINGS.music && !musicPlaying) playMusic();
     document.removeEventListener('click', autoPlay);
   }, { once: true });
+}
+</script>
+
+<!-- js/progression.js -->
+<script>
+/* card-roguelike — progression module（角色等级 / 经验 / 升级三选一）
+   Classic script loaded via <script src>; shares global scope with siblings.
+
+   设计要点：
+   - 经验只由「战斗胜利」与「非战斗节点完成」两个明确的入口发放（grantBattleXp / grantNodeXp），
+     不在渲染或计时器里顺手加，避免同一场战斗被重复结算。
+   - 等级与未选祝福都写进存档（saveGame 白名单见 js/meta.js），读档后未选的祝福会重新弹出选择，
+     不会静默丢失一次升级。
+   - 持久祝福以「效果 id → 层数」保存在 G.perks，战斗实现层通过 perkStacks(effectId) 读取，
+     与遗物 / 局外强化是三条互不干扰的加成通道（不占用遗物数量，不影响遗物类成就）。
+   - 三选一使用统一随机源 rng()，因此种子局可复现；选项按稀有度加权且不重复，达到叠加上限的
+     持久祝福不再出现。 */
+
+const LEVEL_XP_BASE = 30;
+const LEVEL_XP_GROWTH = 12;
+const LEVEL_HP_GROWTH = 2;
+const LEVEL_CAP = 99;
+
+// 升级三选一：稀有度权重（普通常见、史诗稀有）
+const PERK_RARITY_WEIGHT = { common: 60, rare: 30, epic: 12 };
+// 战斗经验基数（教学演示不计经验）
+const BATTLE_XP = { normal: 14, elite: 24, boss: 42, tutorial_1: 0, tutorial_2: 0 };
+const NODE_XP = { event: 10, rest: 8, treasure: 10, shop: 6 };
+
+// 当前展示的三选一选项（只存在于内存；读档后按需重新抽取）
+let _levelUpChoices = [];
+
+// 升到下一级所需经验。等级非法时按 1 级处理，永不返回 0 或负数。
+function levelXpNeed(level) {
+  const lv = Math.max(1, Math.floor(Number(level)) || 1);
+  return LEVEL_XP_BASE + (lv - 1) * LEVEL_XP_GROWTH;
+}
+
+// 读取某个持久祝福的层数（effectId 形如 perk_armor）。G 或 G.perks 缺失时返回 0。
+function perkStacks(effectId) {
+  if (!G || !G.perks || typeof effectId !== 'string') return 0;
+  const n = Math.floor(Number(G.perks[effectId])) || 0;
+  return n > 0 ? n : 0;
+}
+
+// 把等级相关字段收敛到合法区间（读档 / 外部改写存档时使用）
+function normalizeLevelState() {
+  if (!G) return;
+  G.level = Math.max(1, Math.min(LEVEL_CAP, Math.floor(Number(G.level)) || 1));
+  G.xp = Math.max(0, Math.floor(Number(G.xp)) || 0);
+  G.pendingPerks = Math.max(0, Math.floor(Number(G.pendingPerks)) || 0);
+  if (!G.perks || typeof G.perks !== 'object' || Array.isArray(G.perks)) G.perks = {};
+  const clean = {};
+  Object.keys(G.perks).forEach((key) => {
+    if (!/^perk_[a-z_]+$/.test(key)) return;
+    const n = Math.max(0, Math.floor(Number(G.perks[key])) || 0);
+    if (n > 0) clean[key] = Math.min(99, n);
+  });
+  G.perks = clean;
+  // 经验超过当前等级需求时补算等级（外部直接写大经验 / 旧存档迁移）。
+  // 补算出的等级同样要给基础生命成长与一次待选祝福，否则读档会静默吞掉升级。
+  let gained = 0;
+  while (G.level < LEVEL_CAP && G.xp >= levelXpNeed(G.level) && gained < LEVEL_CAP) {
+    G.xp -= levelXpNeed(G.level);
+    G.level++;
+    gained++;
+  }
+  if (gained > 0 && G.player) {
+    G.player.maxHp += LEVEL_HP_GROWTH * gained;
+    G.player.hp = Math.min(G.player.maxHp, G.player.hp + LEVEL_HP_GROWTH * gained);
+    G.pendingPerks += gained;
+  }
+}
+
+// 发放经验。返回本次提升的等级数。
+function gainXp(amount, source) {
+  if (!G || !G.player) return 0;
+  const gain = Math.floor(Number(amount));
+  if (!isFinite(gain) || gain <= 0) return 0;
+  normalizeLevelState();
+  G.xp += gain;
+  let levels = 0;
+  while (G.level < LEVEL_CAP && G.xp >= levelXpNeed(G.level)) {
+    G.xp -= levelXpNeed(G.level);
+    G.level++;
+    levels++;
+  }
+  if (levels > 0) {
+    // 每级基础成长：最大生命 +2 并同步回复，祝福再从三选一里获得
+    G.player.maxHp += LEVEL_HP_GROWTH * levels;
+    G.player.hp = Math.min(G.player.maxHp, G.player.hp + LEVEL_HP_GROWTH * levels);
+    G.pendingPerks = (G.pendingPerks || 0) + levels;
+    if (typeof playSfx === 'function') playSfx('levelup');
+    if (typeof playLevelUpFx === 'function') playLevelUpFx();
+    if (typeof log === 'function') log(`等级提升！达到 Lv.${G.level}，选择一项成长祝福`);
+    if (typeof checkAchievements === 'function') checkAchievements();
+    showLevelUp();
+  } else if (G.battle && G.enemy && typeof floatText === 'function') {
+    floatText('battle-level', '+' + gain + ' XP', 'xp');
+  }
+  if (typeof renderLevelHud === 'function') renderLevelHud();
+  return levels;
+}
+
+// 战斗胜利经验（按节点类型 + 幕数少量加成）；教学演示不计
+function grantBattleXp(type) {
+  if (!G) return 0;
+  const base = Object.prototype.hasOwnProperty.call(BATTLE_XP, type) ? BATTLE_XP[type] : BATTLE_XP.normal;
+  if (base <= 0) return 0;
+  const actBonus = Math.min(20, Math.max(0, Math.floor(G.act) || 0) * 2);
+  const xp = base + actBonus;
+  const levels = gainXp(xp, type);
+  if (typeof log === 'function') log(`获得 ${xp} 点经验`);
+  return levels;
+}
+
+// 非战斗节点经验（事件 / 酒馆 / 宝箱 / 商店），由 completeNode 调用
+function grantNodeXp(type) {
+  if (!G) return 0;
+  const base = NODE_XP[type];
+  if (!base) return 0;
+  const levels = gainXp(base, type);
+  if (typeof log === 'function') log(`完成节点获得 ${base} 点经验`);
+  return levels;
+}
+
+// 按稀有度权重抽取不重复的祝福；达到上限 / 不可用的条目直接过滤
+function rollPerkChoices(count, level) {
+  const lv = Math.max(1, Math.floor(Number(level)) || 1);
+  const pool = LEVELUP_PERKS.filter((p) => {
+    if (!p || !p.id) return false;
+    if (p.minLevel && lv < p.minLevel) return false;
+    if (p.kind === 'stat' && perkStacks(p.effect) >= (p.maxStacks || 99)) return false;
+    if (p.kind === 'upgrade' && !(G && G.player && (G.player.deck || []).some((c) => !c.upgraded))) return false;
+    if (p.kind === 'relic' && G && G.noRelics) return false;
+    return true;
+  });
+  const picked = [];
+  const remaining = pool.slice();
+  const wanted = Math.min(Math.max(0, count), remaining.length);
+  for (let i = 0; i < wanted; i++) {
+    let total = 0;
+    remaining.forEach((p) => { total += PERK_RARITY_WEIGHT[p.rarity] || 10; });
+    let roll = rng() * total;
+    let idx = remaining.length - 1;
+    for (let j = 0; j < remaining.length; j++) {
+      roll -= PERK_RARITY_WEIGHT[remaining[j].rarity] || 10;
+      if (roll <= 0) { idx = j; break; }
+    }
+    picked.push(remaining.splice(idx, 1)[0]);
+  }
+  return picked;
+}
+
+// 结算一条祝福。返回是否成功。
+function applyLevelPerk(perkOrId) {
+  if (!G || !G.player) return false;
+  const perk = typeof perkOrId === 'string'
+    ? LEVELUP_PERKS.find((p) => p.id === perkOrId)
+    : perkOrId;
+  if (!perk || !perk.id) return false;
+
+  switch (perk.kind) {
+    case 'max_hp':
+      G.player.maxHp += perk.amount || 8;
+      G.player.hp = Math.min(G.player.maxHp, G.player.hp + (perk.heal || 0));
+      break;
+    case 'heal':
+      G.player.hp = Math.min(G.player.maxHp,
+        G.player.hp + Math.max(1, Math.ceil(G.player.maxHp * (perk.ratio || 0.4))));
+      break;
+    case 'gold':
+      gainGold(G, perk.amount || 45);
+      break;
+    case 'card': {
+      let pool = (typeof getClassCardPool === 'function' ? getClassCardPool() : []).slice();
+      if (!pool.length && typeof CARD_POOL !== 'undefined') pool = CARD_POOL.slice();
+      if (!pool.length) {
+        // 没有可抽的牌时退回金币，保证这次升级不会「空过」
+        gainGold(G, 45);
+        break;
+      }
+      const card = pool[Math.floor(rng() * pool.length)];
+      G.player.deck.push(Object.assign({}, card, { uid: uid() }));
+      break;
+    }
+    case 'upgrade': {
+      const upgradable = (G.player.deck || []).filter((c) => !c.upgraded);
+      if (!upgradable.length) {
+        gainGold(G, 30);
+        break;
+      }
+      const card = upgradable[Math.floor(rng() * upgradable.length)];
+      if (typeof upgradeCard === 'function') upgradeCard(card);
+      break;
+    }
+    case 'relic':
+      if (typeof grantRelic === 'function') grantRelic(G);
+      break;
+    case 'stat':
+      if (!perk.effect) return false;
+      G.perks = G.perks || {};
+      G.perks[perk.effect] = perkStacks(perk.effect) + 1;
+      break;
+    default:
+      return false;
+  }
+  if (typeof log === 'function') log(`成长祝福：${perk.name} —— ${perk.desc}`);
+  return true;
+}
+
+// 展示升级三选一浮层。没有待选升级 / 缺少容器时安全返回 false。
+function showLevelUp() {
+  if (!G || !(G.pendingPerks > 0)) return false;
+  const overlay = document.getElementById('overlay-levelup');
+  const list = document.getElementById('levelup-perks');
+  if (!overlay || !list) return false;
+
+  const displayLevel = Math.max(1, G.level - G.pendingPerks + 1);
+  const levelEl = document.getElementById('levelup-level');
+  if (levelEl) levelEl.textContent = 'Lv.' + displayLevel;
+  const remainingEl = document.getElementById('levelup-remaining');
+  if (remainingEl) {
+    remainingEl.textContent = G.pendingPerks > 1 ? `（还有 ${G.pendingPerks} 次升级待选择）` : '';
+  }
+
+  _levelUpChoices = rollPerkChoices(3, displayLevel);
+  const frag = document.createDocumentFragment();
+  _levelUpChoices.forEach((perk, i) => {
+    const card = document.createElement('div');
+    // rarity 来自内置数据表，但进入 class 前仍按白名单收敛，避免将来数据外置后重新长出结构注入面
+    const rarity = (perk.rarity === 'rare' || perk.rarity === 'epic') ? perk.rarity : 'common';
+    card.className = 'reward-type-card perk-card perk-rarity-' + rarity;
+    card.setAttribute('data-perk-id', perk.id);
+    if (SETTINGS && SETTINGS.animations) card.style.animationDelay = (i * 90) + 'ms';
+    const stacks = perk.kind === 'stat' ? perkStacks(perk.effect) : 0;
+    const maxStacks = perk.maxStacks || 0;
+    card.innerHTML = `
+      <div class="reward-type-icon">${escapeHtml(perk.icon)}</div>
+      <div class="reward-type-title">${escapeHtml(perk.name)}</div>
+      <div class="perk-rarity-label">${escapeHtml(rarity === 'epic' ? '史诗' : rarity === 'rare' ? '稀有' : '普通')}</div>
+      <div class="reward-type-desc">${escapeHtml(perk.desc)}</div>
+      ${stacks > 0 ? `<div class="perk-stack">已叠加 ${escapeHtml(stacks)}/${escapeHtml(maxStacks)}</div>` : ''}
+    `;
+    card.onclick = () => chooseLevelUpPerk(perk.id);
+    frag.appendChild(card);
+  });
+  list.replaceChildren(frag);
+  showOverlay('overlay-levelup');
+  return true;
+}
+
+// 选择一条祝福。sel 可以是选项下标或祝福 id；返回是否成功（重复点击 / 无待选时安全失败）。
+function chooseLevelUpPerk(sel) {
+  if (!G || !(G.pendingPerks > 0)) return false;
+  let perk = null;
+  if (typeof sel === 'number') {
+    perk = _levelUpChoices[sel] || null;
+  } else if (typeof sel === 'string') {
+    perk = _levelUpChoices.find((p) => p.id === sel) ||
+      LEVELUP_PERKS.find((p) => p.id === sel) || null;
+  }
+  if (!perk) return false;
+
+  applyLevelPerk(perk);
+  G.pendingPerks = Math.max(0, G.pendingPerks - 1);
+  if (typeof playSfx === 'function') playSfx('perk');
+
+  if (G.pendingPerks > 0) {
+    // 还有下一次升级：立即刷新三选一（选项重新抽取）
+    showLevelUp();
+  } else {
+    _levelUpChoices = [];
+    if (typeof hideOverlay === 'function') hideOverlay('overlay-levelup');
+  }
+  if (typeof renderLevelHud === 'function') renderLevelHud();
+  // 非战斗状态（节点结算 / 读档后）立即落盘，避免刷新页面丢掉刚选的祝福
+  if (typeof saveGame === 'function' && !(G.battle && G.enemy)) saveGame();
+  return true;
+}
+
+// 同步等级 HUD（地图头 + 战斗角标）。所有文本走 textContent，数字字段不拼 HTML。
+function renderLevelHud() {
+  if (typeof document === 'undefined' || !G) return;
+  normalizeLevelState();
+  const lv = G.level;
+  const need = levelXpNeed(lv);
+  const xp = G.xp;
+  const pct = Math.max(0, Math.min(100, Math.round((xp / need) * 100)));
+
+  const lvEl = document.getElementById('map-level');
+  if (lvEl) {
+    lvEl.textContent = 'Lv.' + lv;
+    lvEl.title = `等级 ${lv} · 经验 ${xp}/${need}`;
+  }
+  const bar = document.getElementById('map-xp-bar');
+  if (bar) bar.title = `Lv.${lv} · ${xp}/${need} XP`;
+  const fill = document.getElementById('map-xp-fill');
+  if (fill) fill.style.width = pct + '%';
+  const badge = document.getElementById('battle-level');
+  if (badge) {
+    badge.textContent = 'Lv.' + lv;
+    badge.title = `等级 ${lv} · 经验 ${xp}/${need}`;
+  }
+  const perkCountEl = document.getElementById('map-perks');
+  if (perkCountEl) {
+    const total = Object.keys(G.perks || {}).reduce((sum, key) => sum + perkStacks(key), 0);
+    perkCountEl.textContent = total > 0 ? '祝福 ×' + total : '';
+    perkCountEl.title = total > 0 ? '已获得的成长祝福层数' : '';
+  }
+}
+
+// 升级瞬间的视觉反馈（受「战斗动画」开关控制；动画关闭时完全跳过，不产生定时器）
+function playLevelUpFx() {
+  if (!SETTINGS || !SETTINGS.animations) return;
+  const flash = document.getElementById('levelup-flash');
+  if (flash) {
+    flash.classList.remove('active');
+    void flash.offsetWidth; // 重置动画
+    flash.classList.add('active');
+    setTimeout(() => flash.classList.remove('active'), 900);
+  }
+  const lvEl = document.getElementById('map-level');
+  if (lvEl) {
+    lvEl.classList.remove('level-up-pop');
+    void lvEl.offsetWidth;
+    lvEl.classList.add('level-up-pop');
+    setTimeout(() => lvEl.classList.remove('level-up-pop'), 900);
+  }
 }
 </script>
 
@@ -12185,6 +12906,8 @@ const ACHIEVEMENTS = [
   { id: 'runs_10', name: '冒险者', icon: '🗺️', desc: '完成10次冒险', hidden: false },
   { id: 'runs_50', name: '老兵', icon: '🎖️', desc: '完成50次冒险', hidden: false },
   { id: 'runs_100', name: '百战不殆', icon: '🏅', desc: '完成100次冒险', hidden: false },
+  { id: 'level_5', name: '成长之路', icon: '🌟', desc: '单局角色等级达到5级', hidden: false },
+  { id: 'level_10', name: '传奇英雄', icon: '👑', desc: '单局角色等级达到10级', hidden: true },
   { id: 'meta_maxed', name: '究极强化', icon: '⭐', desc: '将任意一项局外强化升至满级', hidden: false },
   { id: 'daily_7', name: '每周挑战', icon: '📅', desc: '连续7天完成每日挑战', hidden: false },
   { id: 'daily_30', name: '坚持不懈', icon: '📆', desc: '累计完成30次每日挑战', hidden: true },
@@ -12326,6 +13049,10 @@ function checkAchievements(dataArg) {
   if (stats.totalRuns >= 10 && !unlocked.runs_10) unlockAchievement('runs_10');
   if (stats.totalRuns >= 50 && !unlocked.runs_50) unlockAchievement('runs_50');
   if (stats.totalRuns >= 100 && !unlocked.runs_100) unlockAchievement('runs_100');
+
+  // 角色等级（progression.js 的 gainXp 在升级后直接调用本函数，无需等待战斗结束）
+  if (typeof G !== 'undefined' && G && G.level >= 5 && !unlocked.level_5) unlockAchievement('level_5');
+  if (typeof G !== 'undefined' && G && G.level >= 10 && !unlocked.level_10) unlockAchievement('level_10');
 
   // Shop spending
   if (stats.shopSpent >= 200 && !unlocked.shop_50) unlockAchievement('shop_50');

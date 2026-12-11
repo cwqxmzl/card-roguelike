@@ -27,6 +27,7 @@ const MANIFEST = [
   ['js/data-treasures.js', '被动与主动宝藏'],
   ['js/data-enemies.js', '敌人分档、教学关卡与教学卡组'],
   ['js/data-meta.js', '遗物 / 局外强化 / 挑战词条 / 开局祝福'],
+  ['js/data-perks.js', '升级三选一：成长祝福数据表'],
   ['js/data-act.js', '幕名、节点类型'],
   ['js/data-events.js', '随机事件池'],
   ['js/data-cards-map.js', 'CARD_MAP 索引、敌人专属卡、幸运币与取卡/费用工具'],
@@ -47,6 +48,7 @@ const MANIFEST = [
   ['js/shop.js', '商店'],
   ['js/events.js', '随机事件'],
   ['js/meta.js', '局外进度 / 设置 / 音频'],
+  ['js/progression.js', '角色等级 / 经验 / 升级三选一'],
   ['js/daily.js', '每日挑战 / 成就'],
 ];
 

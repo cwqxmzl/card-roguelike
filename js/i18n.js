@@ -90,6 +90,9 @@ const I18N_TEXTS = {
     'battle.victory': '胜利！',
     'battle.defeat': '你失败了',
     'reward.skip': '跳过',
+    'levelup.title': '等级提升！',
+    'levelup.desc': '选择一项成长祝福，效果会立即生效',
+    'levelup.hint': '每次升级三选一；部分祝福可以叠加，达到上限后不再出现',
 
     // ---- 商店 / 酒馆 / 宝箱 / 升级 / 删牌 / 换技能 ----
     'shop.title': '商店',
@@ -143,6 +146,10 @@ const I18N_TEXTS = {
       '生命值不会在战斗间完全恢复，合理规划路线！<br><br> ' +
       '<b style="color:var(--gold);">开局祝福</b><br> ' +
       '选择职业后，从3个随机祝福中选1个（金币、生命、遗物、卡牌等）。<br><br> ' +
+      '<b style="color:var(--gold);">角色升级</b><br> ' +
+      '战斗胜利以及事件 / 酒馆 / 宝箱 / 商店节点都会给经验，经验满后角色升级。<br> ' +
+      '每次升级从3个「成长祝福」里选1个：即时补给（回血、金币、加卡等）或可叠加的常驻加成（护甲、抽牌、法力、随从攻击、法术强度等）。<br> ' +
+      '升级进度会随存档保留，未选的升级在读档后会重新弹出。<br><br> ' +
       '<b style="color:var(--gold);">裂境圣所（局外肉鸽）</b><br> ' +
       '每次冒险结束（胜利或失败）都会获得裂境碎晶。<br> ' +
       '在主菜单进入裂境圣所，用碎晶购买永久升级：生命强化、初始金币、初始护甲、先手抽牌、初始遗物、法力涌动、英雄觉醒等。<br> ' +
@@ -160,7 +167,7 @@ const I18N_TEXTS = {
     'settings.sfx_label': '🔊 音效',
     'settings.sfx_desc': '按钮和战斗音效',
     'settings.animations_label': '✨ 战斗动画',
-    'settings.animations_desc': '显示攻击和法术动画',
+    'settings.animations_desc': '显示战斗 / 升级动画与特效',
     'settings.autolog_label': '💬 自动战斗日志',
     'settings.autolog_desc': '战斗时自动展开日志',
     'settings.reset_label': '🔄 重置进度',
@@ -252,6 +259,9 @@ const I18N_TEXTS = {
     'battle.victory': 'Victory!',
     'battle.defeat': 'You have been defeated',
     'reward.skip': 'Skip',
+    'levelup.title': 'Level Up!',
+    'levelup.desc': 'Choose a growth blessing — it takes effect immediately',
+    'levelup.hint': 'Pick 1 of 3 each level; some blessings stack until their cap',
 
     // ---- shop / tavern / treasure / upgrade / delete / power ----
     'shop.title': 'Shop',
@@ -305,6 +315,10 @@ const I18N_TEXTS = {
       'Health does not fully recover between battles, so plan your route carefully!<br><br> ' +
       '<b style="color:var(--gold);">Starting Blessing</b><br> ' +
       'After choosing a class, pick one of 3 random blessings (gold, health, relic, card and more).<br><br> ' +
+      '<b style="color:var(--gold);">Character Leveling</b><br> ' +
+      'Winning battles and completing event / tavern / treasure / shop nodes grants XP; fill the bar to level up.<br> ' +
+      'Each level offers 1 of 3 growth blessings: instant supplies (healing, gold, cards) or stackable permanent bonuses (armor, card draw, mana, minion attack, spell power and more).<br> ' +
+      'Leveling progress is saved, and any unchosen level-up reappears after loading.<br><br> ' +
       '<b style="color:var(--gold);">Rift Sanctuary (meta progression)</b><br> ' +
       'Every run, win or lose, earns Rift Shards.<br> ' +
       'Open the Rift Sanctuary from the main menu and spend shards on permanent upgrades: health, starting gold, starting armor, first-draw bonus, starting relic, mana surge, hero awakening and more.<br> ' +
@@ -322,7 +336,7 @@ const I18N_TEXTS = {
     'settings.sfx_label': '🔊 Sound Effects',
     'settings.sfx_desc': 'UI and battle sound effects',
     'settings.animations_label': '✨ Battle Animations',
-    'settings.animations_desc': 'Play attack and spell animations',
+    'settings.animations_desc': 'Play battle and level-up animations',
     'settings.autolog_label': '💬 Auto Battle Log',
     'settings.autolog_desc': 'Expand the battle log automatically',
     'settings.reset_label': '🔄 Reset Progress',

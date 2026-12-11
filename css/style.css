@@ -2066,3 +2066,145 @@ html.fast-forward *::after {
 /* Á¨¨15ËΩÆÔºöÁä∂ÊÄÅÁ≥ªÁªüÊ†∑Âºè */
 .status-display { display:flex; gap:4px; flex-wrap:wrap; margin-top:4px; min-height:18px; justify-content:center; }
 .status-icon { font-size:12px; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.2); border-radius:4px; padding:1px 4px; cursor:default; line-height:1.4; }
+
+/* ===================== µ⁄24¬÷£∫Ω«…´µ»º∂ / …˝º∂∂Øª≠ / ∂Ø–ßø™πÿ ===================== */
+
+/* --- µÿÕºÕ∑≤ø£∫µ»º∂ + æ≠—ÈÃı --- */
+.level-stat { gap: 6px; }
+.xp-bar {
+  display: inline-block;
+  width: 64px;
+  height: 6px;
+  background: #241a33;
+  border: 1px solid rgba(212,175,55,0.35);
+  border-radius: 4px;
+  overflow: hidden;
+  vertical-align: middle;
+}
+.xp-fill {
+  display: block;
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #7a5cff, #ffd700);
+  box-shadow: 0 0 6px rgba(255,215,0,0.5);
+  transition: width 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.map-perk-count { font-size: 11px; color: #b9a4ff; white-space: nowrap; }
+
+/* …˝º∂À≤º‰µ»º∂ ˝◊÷µƒµØÃ¯£®÷ª”√ transform/color£¨≤ª”∞œÏ≤ºæ÷£© */
+.level-up-pop { animation: level-up-pop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
+@keyframes level-up-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.35); color: #fff; text-shadow: 0 0 10px #ffd700; }
+  100% { transform: scale(1); }
+}
+
+/* --- ’Ω∂∑Ω«±Í --- */
+.battle-level-badge {
+  display: inline-block;
+  margin-bottom: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  color: #ffd700;
+  border: 1px solid rgba(212,175,55,0.45);
+  background: rgba(0,0,0,0.35);
+}
+
+/* --- …˝º∂»˝—°“ª∏°≤„ --- */
+.levelup-overlay { z-index: 650; }
+.levelup-panel {
+  padding: 22px 26px;
+  text-align: center;
+  max-width: 760px;
+  animation: levelup-panel-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes levelup-panel-in {
+  0% { opacity: 0; transform: scale(0.86) translateY(12px); }
+  100% { opacity: 1; transform: none; }
+}
+.levelup-sub { font-size: 13px; color: #bbaa99; margin: -8px 0 10px; }
+.levelup-remaining { font-size: 12px; color: #ffd700; min-height: 16px; margin-bottom: 6px; }
+.levelup-perks { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin: 6px 0 12px; }
+.levelup-hint { font-size: 11px; color: #777; }
+
+/* ◊£∏£ø®∆¨£∫¥Ì∑Â»Î≥°£®animation-delay ”… progression.js ∞¥—°œÓÀ≥–Ú–¥»Î£© */
+.perk-card {
+  width: 190px;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  position: relative;
+  animation: perk-card-in 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+@keyframes perk-card-in {
+  0% { opacity: 0; transform: translateY(18px) scale(0.9); }
+  100% { opacity: 1; transform: none; }
+}
+.perk-card:hover { transform: translateY(-6px) scale(1.03); }
+.perk-rarity-label { font-size: 10px; letter-spacing: 2px; opacity: 0.85; }
+.perk-rarity-common .perk-rarity-label { color: #99aabb; }
+.perk-rarity-rare { border-color: rgba(90,160,255,0.55); }
+.perk-rarity-rare .perk-rarity-label { color: #79b8ff; }
+.perk-rarity-epic { border-color: rgba(190,110,255,0.6); box-shadow: 0 0 16px rgba(160,70,255,0.25); }
+.perk-rarity-epic .perk-rarity-label { color: #c78bff; }
+.perk-stack { font-size: 10px; color: #99dd88; }
+
+/* --- …˝º∂»´∆¡…¡π‚ --- */
+.levelup-flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 640;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(255,215,0,0.42), rgba(255,215,0,0) 62%);
+}
+.levelup-flash.active { animation: levelup-flash 0.9s ease-out; }
+@keyframes levelup-flash {
+  0% { opacity: 0; }
+  18% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* --- ∏°≤„»Î≥°£®«·Œ¢µ≠»Î£¨≤ª∏ƒ±‰»Œ∫Œ≤ºæ÷/Ωªª•£© --- */
+.overlay.active { animation: overlay-fade-in 0.18s ease-out; }
+@keyframes overlay-fade-in { from { opacity: 0.35; } to { opacity: 1; } }
+
+/* æ≠—È∆Æ◊÷ */
+.float-xp { color: #ffd700; font-size: 15px; text-shadow: 0 0 8px rgba(255,215,0,0.8), 0 1px 3px #000; }
+
+/* --- °∏’Ω∂∑∂Øª≠°ππÿ±’£∫◊∞ Œ–‘∂Øª≠/π˝∂…ÕÍ»´≤ª∆Ù∂Ø --- */
+html.animations-off .overlay.active,
+html.animations-off .levelup-panel,
+html.animations-off .levelup-flash,
+html.animations-off .levelup-flash.active,
+html.animations-off .perk-card,
+html.animations-off .level-up-pop,
+html.animations-off .card-just-played,
+html.animations-off .minion-just-summoned,
+html.animations-off .attack-right,
+html.animations-off .attack-left,
+html.animations-off .screen-shake,
+html.animations-off .flash-damage,
+html.animations-off .flash-heal,
+html.animations-off .turn-flash,
+html.animations-off .relic-new,
+html.animations-off .dying {
+  animation: none !important;
+}
+html.animations-off .xp-fill { transition: none !important; }
+
+/* --- œµÕ≥º∂ºı…Ÿ∂ØÃ¨–ßπ˚∆´∫√£∫Õ¨—˘÷ªπÿ◊∞ Œ∂Øª≠ --- */
+@media (prefers-reduced-motion: reduce) {
+  .overlay.active,
+  .levelup-panel,
+  .levelup-flash.active,
+  .perk-card,
+  .level-up-pop {
+    animation: none !important;
+  }
+  .xp-fill { transition: none !important; }
+}

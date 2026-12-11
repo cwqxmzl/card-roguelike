@@ -88,7 +88,9 @@ function startBattle(type) {
   G.player.mana = 0;
   G.player.maxMana = 0;
   const MANA_CAP = 10 + (hasRelic('max_mana_plus') ? 1 : 0);
-  G.player.spellPower = (hasRelic('spell_power') ? 1 : 0) + (hasRelic('spell_power_1') ? 1 : 0) + (hasRelic('spell_power_2') ? 2 : 0) + (hasRelic('spell_power_3') ? 3 : 0);
+  G.player.spellPower = (hasRelic('spell_power') ? 1 : 0) + (hasRelic('spell_power_1') ? 1 : 0) + (hasRelic('spell_power_2') ? 2 : 0) + (hasRelic('spell_power_3') ? 3 : 0)
+    // 升级祝福「奥术专注」：与遗物加成走同一条结算路径（来源区分开，便于日志排查）
+    + (typeof perkStacks === 'function' ? perkStacks('perk_spell') : 0);
   G.player.heroPower.used = false;
   G.player.overload = 0;
   G.player.divineShield = false;
@@ -100,6 +102,9 @@ function startBattle(type) {
     const metaArmor = G.relics.find(r => r.effect === 'armor_start' && r.level);
     G.player.armor += 3 + (metaArmor ? 2 * metaArmor.level : 0);
   }
+  // 升级祝福「钢铁意志」：每层战斗开始 +4 护甲（与遗物护甲可叠加）
+  const perkArmor = (typeof perkStacks === 'function') ? perkStacks('perk_armor') : 0;
+  if (perkArmor > 0) G.player.armor += 4 * perkArmor;
   
   // Relic: extra mana start（按等级提升首回合法力）
   if (hasRelic('extra_mana_start')) {
@@ -107,13 +112,20 @@ function startBattle(type) {
     G.player.maxMana = 1 + (mm ? mm.level : 0);
     G.player.mana = G.player.maxMana;
   }
+  // 升级祝福「魔力涌动」：每层第 1 回合 +1 法力（只在战斗开始时结算，不会逐回合复利）
+  const perkMana = (typeof perkStacks === 'function') ? perkStacks('perk_mana') : 0;
+  if (perkMana > 0) {
+    G.player.maxMana += perkMana;
+    G.player.mana = G.player.maxMana;
+  }
   // 第9轮：战神之怒遗物（英雄技能免费）
   if (hasRelic('hero_power_free')) G.player.heroPower.cost = 0;
   // 第9轮：圣盾徽章遗物（战斗开始英雄获得圣盾）
   if (hasRelic('start_shield')) { G.player.divineShield = true; }
   
-  // Draw starting hand (3 cards + relic bonus)
-  let drawCount = NumericConfig.START_DRAW + (hasRelic('extra_draw') ? 1 : 0) + (hasRelic('extra_draw_2') ? 2 : 0) + (hasRelic('extra_draw_3') ? 3 : 0);
+  // Draw starting hand (3 cards + relic bonus + 升级祝福「洞察先机」)
+  let drawCount = NumericConfig.START_DRAW + (hasRelic('extra_draw') ? 1 : 0) + (hasRelic('extra_draw_2') ? 2 : 0) + (hasRelic('extra_draw_3') ? 3 : 0)
+    + ((typeof perkStacks === 'function') ? perkStacks('perk_draw') : 0);
   for (let i = 0; i < drawCount; i++) {
     drawCard(G.player, false);
   }

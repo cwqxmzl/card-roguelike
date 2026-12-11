@@ -351,6 +351,8 @@ const ACHIEVEMENTS = [
   { id: 'runs_10', name: '冒险者', icon: '🗺️', desc: '完成10次冒险', hidden: false },
   { id: 'runs_50', name: '老兵', icon: '🎖️', desc: '完成50次冒险', hidden: false },
   { id: 'runs_100', name: '百战不殆', icon: '🏅', desc: '完成100次冒险', hidden: false },
+  { id: 'level_5', name: '成长之路', icon: '🌟', desc: '单局角色等级达到5级', hidden: false },
+  { id: 'level_10', name: '传奇英雄', icon: '👑', desc: '单局角色等级达到10级', hidden: true },
   { id: 'meta_maxed', name: '究极强化', icon: '⭐', desc: '将任意一项局外强化升至满级', hidden: false },
   { id: 'daily_7', name: '每周挑战', icon: '📅', desc: '连续7天完成每日挑战', hidden: false },
   { id: 'daily_30', name: '坚持不懈', icon: '📆', desc: '累计完成30次每日挑战', hidden: true },
@@ -492,6 +494,10 @@ function checkAchievements(dataArg) {
   if (stats.totalRuns >= 10 && !unlocked.runs_10) unlockAchievement('runs_10');
   if (stats.totalRuns >= 50 && !unlocked.runs_50) unlockAchievement('runs_50');
   if (stats.totalRuns >= 100 && !unlocked.runs_100) unlockAchievement('runs_100');
+
+  // 角色等级（progression.js 的 gainXp 在升级后直接调用本函数，无需等待战斗结束）
+  if (typeof G !== 'undefined' && G && G.level >= 5 && !unlocked.level_5) unlockAchievement('level_5');
+  if (typeof G !== 'undefined' && G && G.level >= 10 && !unlocked.level_10) unlockAchievement('level_10');
 
   // Shop spending
   if (stats.shopSpent >= 200 && !unlocked.shop_50) unlockAchievement('shop_50');

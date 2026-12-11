@@ -138,6 +138,16 @@
 
       <div class="map-stats">
 
+        <div class="map-stat level-stat" id="map-xp-bar" title="等级 1 · 经验 0/30">
+
+          <span class="icon">⭐</span><span id="map-level">Lv.1</span>
+
+          <span class="xp-bar"><span class="xp-fill" id="map-xp-fill"></span></span>
+
+          <span class="map-perk-count" id="map-perks"></span>
+
+        </div>
+
         <div class="map-stat"><span class="icon">❤️</span><span id="map-hp">30/30</span></div>
 
         <div class="map-stat"><span class="icon">💰</span><span id="map-gold">0</span></div>
@@ -196,6 +206,8 @@
       </div>
 
       <div style="text-align:right;font-size:13px;color:#aaa;">
+
+        <div id="battle-level" class="battle-level-badge" title="等级 1 · 经验 0/30">Lv.1</div>
 
         <div id="battle-turn-info">第 1 回合 - 你的回合</div>
 
@@ -855,6 +867,34 @@
         <button class="overlay-btn green" id="tutorial-next-btn" style="font-size:13px;padding:6px 20px;min-height:36px;" onclick="nextTutorialStep()">下一步</button>
 
       </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- 升级动画的全屏金色闪光（受「战斗动画」开关控制，关闭时不启动） -->
+
+  <div id="levelup-flash" class="levelup-flash" aria-hidden="true"></div>
+
+
+
+  <!-- OVERLAY: LEVEL UP（升级三选一） -->
+
+  <div id="overlay-levelup" class="overlay levelup-overlay">
+
+    <div class="levelup-panel">
+
+      <div class="overlay-title"><span id="levelup-level">Lv.2</span> <span data-i18n="levelup.title">等级提升！</span></div>
+
+      <div class="levelup-sub" data-i18n="levelup.desc">选择一项成长祝福，效果会立即生效</div>
+
+      <div id="levelup-remaining" class="levelup-remaining"></div>
+
+      <div class="levelup-perks" id="levelup-perks"></div>
+
+      <div class="levelup-hint" data-i18n="levelup.hint">每次升级三选一；部分祝福可以叠加，上限后不再出现</div>
 
     </div>
 

@@ -110,6 +110,8 @@ function renderMap() {
     frag.appendChild(rowDiv);
   });
   container.replaceChildren(frag);
+  // 等级 / 经验条与地图同步刷新（等级 HUD 由 progression.js 统一渲染）
+  if (typeof renderLevelHud === 'function') renderLevelHud();
 }
 
 function showNodeDetail(node, info) {
@@ -155,8 +157,12 @@ function enterNode(node) {
 function completeNode() {
   const node = G.currentNode;
   if (!node) return;
+  // 非战斗节点（事件 / 酒馆 / 宝箱 / 商店）在首次完成时给经验；战斗节点经验在胜利时已结算。
+  // 用 firstCompletion 保证同一节点重复调用 completeNode 不会重复发经验。
+  const firstCompletion = !node.completed;
   node.completed = true;
   node.available = false;
+  if (firstCompletion && typeof grantNodeXp === 'function') grantNodeXp(node.type);
   // Unlock only connected nodes in next row (branching path)
   if (node.connections && node.connections.length > 0) {
     node.connections.forEach(connId => {
@@ -226,7 +232,7 @@ function completeNode() {
       checkAchievements();
       // P2-8：终局（胜利结算）不经过 saveGame，这里显式把本局统计落盘
       if (typeof flushStatWrites === 'function') flushStatWrites();
-      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span>${challengeModDetailHtml()}`;
+      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)} · 成长祝福 ${escapeHtml(Object.keys(G.perks || {}).reduce((sum, k) => sum + perkStacks(k), 0))} 层</span>${challengeModDetailHtml()}`;
       playSfx('victory');
       showOverlay('overlay-victory');
     } else {

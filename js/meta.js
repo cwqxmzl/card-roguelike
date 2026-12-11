@@ -157,6 +157,13 @@ function animDelay(ms) {
   return ms;
 }
 
+// 把「战斗动画」开关同步到根节点 class：关闭时 CSS 里的装饰性动画 / 过渡完全不启动，
+// 既省 CPU 也避免低端机在动画关闭后仍有残留动效（比只把 pacing 延时置 0 更彻底）。
+function applyAnimationSetting() {
+  if (typeof document === 'undefined' || !document.documentElement) return;
+  document.documentElement.classList.toggle('animations-off', !SETTINGS.animations);
+}
+
 function showSettings() {
   loadSettings();
   // 语言切换入口就在本面板：打开前按当前语言刷新一遍静态文案，避免外部改了语言但面板仍是旧文
@@ -177,6 +184,9 @@ function toggleSetting(key) {
   if (el) el.classList.toggle('on', SETTINGS[key]);
   if (key === 'music') {
     if (SETTINGS.music) playMusic(); else stopMusic();
+  }
+  if (key === 'animations') {
+    applyAnimationSetting();
   }
   playSfx('click');
 }
@@ -292,6 +302,41 @@ function playSfx(type) {
         o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.12);
       });
       break;
+    // 升级：上行琶音 + 低音铺底，和普通点击音明显区分
+    case 'levelup':
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, now + i * 0.07);
+        g.gain.linearRampToValueAtTime(0.09, now + i * 0.07 + 0.02);
+        g.gain.linearRampToValueAtTime(0, now + i * 0.07 + 0.22);
+        o.start(now + i * 0.07); o.stop(now + i * 0.07 + 0.24);
+      });
+      (function () {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.type = 'sine'; o.frequency.value = 130.81;
+        g.gain.setValueAtTime(0.05, now);
+        g.gain.linearRampToValueAtTime(0, now + 0.5);
+        o.start(now); o.stop(now + 0.52);
+      })();
+      break;
+    // 选中成长祝福：短促双音确认
+    case 'perk':
+      [783.99, 1174.66].forEach((f, i) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.connect(g); g.connect(audioCtx.destination);
+        o.type = 'sine'; o.frequency.value = f;
+        g.gain.setValueAtTime(0, now + i * 0.06);
+        g.gain.linearRampToValueAtTime(0.07, now + i * 0.06 + 0.015);
+        g.gain.linearRampToValueAtTime(0, now + i * 0.06 + 0.2);
+        o.start(now + i * 0.06); o.stop(now + i * 0.06 + 0.22);
+      });
+      break;
   }
 }
 
@@ -347,6 +392,12 @@ function saveGame() {
       noRelics: !!G.noRelics,
       attackBonus: G.attackBonus || 0,
       manaBoost: G.manaBoost || 0,
+      // 角色等级 / 经验 / 成长祝福（含未选择的升级次数）：读档后未选的祝福会重新弹出，
+      // 不能静默丢失一次升级；perks 只保存 effect id → 层数的白名单数字。
+      level: G.level || 1,
+      xp: G.xp || 0,
+      perks: G.perks || {},
+      pendingPerks: G.pendingPerks || 0,
       // 第17轮：存档携带本局数值快照，跨版本更新不影响进行中的对局
       numericSnapshot: getNumericSnapshot(),
       saveVersion: NumericConfig.SAVE_VERSION,
@@ -419,13 +470,22 @@ function continueRun() {
     noRelics: !!state.noRelics,
     attackBonus: state.attackBonus || 0,
     manaBoost: state.manaBoost || 0,
+    // 恢复角色等级 / 经验 / 成长祝福（老存档没有这些字段时回落到 1 级 0 经验）
+    level: state.level || 1,
+    xp: state.xp || 0,
+    perks: state.perks || {},
+    pendingPerks: state.pendingPerks || 0,
     pendingUpgrade: false,
     shopInventory: null,
     eventLog: null,
   };
   G.player.spellPower = hasRelic('spell_power') ? 1 : 0;
+  // 等级字段可能被外部改写 / 来自旧存档：收敛到合法区间，并补算溢出经验对应的等级
+  if (typeof normalizeLevelState === 'function') normalizeLevelState();
   showScreen('map');
   renderMap();
+  // 读档后仍有未选择的升级：立即弹出三选一，避免玩家「读档即少一次成长」
+  if (G.pendingPerks > 0 && typeof showLevelUp === 'function') showLevelUp();
 }
 
 function challengeModDetailHtml() {
@@ -579,13 +639,21 @@ let audioCtx = null;
 let musicNodes = [];
 let musicPlaying = false;
 let bgmSource = null;
+let bgmGain = null;
 let currentBgmTrack = null;
+// 合成兜底音乐的循环句柄与状态：旧实现只用 musicPlaying 判断，切曲后残留的 setTimeout
+// 仍会继续排下一轮（旧曲目与文件曲目叠在一起）。用独立标志 + 句柄精确停掉。
+let legacyTimer = null;
+let legacyPlaying = false;
 const bgmBufferCache = {};
 const BGM_TRACKS = {
   menu: 'assets/audio/bgm-menu.wav',
   battle: 'assets/audio/bgm-battle.wav',
   boss: 'assets/audio/bgm-boss.wav',
 };
+const BGM_VOLUME = 0.35;
+const BGM_FADE_IN_SEC = 0.9;
+const BGM_FADE_OUT_SEC = 0.45;
 
 function initAudio() {
   if (audioCtx) return;
@@ -593,12 +661,15 @@ function initAudio() {
 }
 
 // 播放背景音乐（支持曲目：menu/battle/boss；加载失败自动回退合成音）
+// 切曲改为「旧曲目淡出 + 新曲目淡入」的交叉淡化：原来的 stopMusic() 是硬切，
+// 战斗 ↔ 菜单之间会出现瞬间静音与爆音，听感很突兀。
 function playMusic(track) {
   initAudio();
   if (!audioCtx) return;
   const want = track || 'menu';
   if (musicPlaying && currentBgmTrack === want) return;
-  stopMusic();
+  fadeOutBgm(BGM_FADE_OUT_SEC * 1000);
+  stopLegacyMusic();
   musicPlaying = true;
   currentBgmTrack = want;
   const toggleBtn = document.getElementById('music-toggle');
@@ -611,37 +682,61 @@ function playMusic(track) {
   if (!file) { legacyPlayMusic(); return; }
 
   // 本地文件（file://）fetch 可能受限，但 GitHub Pages 正常；失败回退合成
+  const wantTrack = want;
   fetch(file)
     .then(r => { if (!r.ok) throw new Error('http'); return r.arrayBuffer(); })
     .then(buf => audioCtx.decodeAudioData(buf))
     .then(audioBuf => {
-      if (!musicPlaying || currentBgmTrack !== want) return;
-      bgmBufferCache[want] = audioBuf;
+      if (!musicPlaying || currentBgmTrack !== wantTrack) return;
+      bgmBufferCache[wantTrack] = audioBuf;
       startBgmSource(audioBuf);
     })
     .catch(() => {
-      if (musicPlaying && currentBgmTrack === want) legacyPlayMusic();
+      if (musicPlaying && currentBgmTrack === wantTrack) legacyPlayMusic();
     });
+}
+
+// 旧曲目淡出后停止（保留既有音量作为起点，避免从 0 重新爬升造成突兀）
+function fadeOutBgm(ms) {
+  if (!bgmSource) return;
+  const src = bgmSource;
+  const gain = bgmGain;
+  bgmSource = null;
+  bgmGain = null;
+  if (!audioCtx || !gain) { try { src.stop(); } catch(e) { /* ignore */ } return; }
+  try {
+    const now = audioCtx.currentTime;
+    const secs = Math.max(0.05, (Number(ms) || 0) / 1000);
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(gain.gain.value, now);
+    gain.gain.linearRampToValueAtTime(0.0001, now + secs);
+    src.stop(now + secs + 0.05);
+  } catch(e) { try { src.stop(); } catch(_) { /* ignore */ } }
 }
 
 function startBgmSource(buffer) {
   if (!audioCtx || !musicPlaying || !buffer) return;
+  // 上一个淡出中的 source 已在 fadeOutBgm 里脱离引用；这里只负责新曲目的淡入
   try {
     const src = audioCtx.createBufferSource();
     src.buffer = buffer;
     src.loop = true;
     const gain = audioCtx.createGain();
-    gain.gain.value = 0.4;
+    const now = audioCtx.currentTime;
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(BGM_VOLUME, now + BGM_FADE_IN_SEC);
     src.connect(gain);
     gain.connect(audioCtx.destination);
-    src.start();
+    src.start(now);
     bgmSource = src;
+    bgmGain = gain;
   } catch(e) { /* ignore */ }
 }
 
-// 振荡器合成兜底（与旧版相同，作为本地 file:// 打开时的回退）
+// 振荡器合成兜底（作为本地 file:// 打开 / 音频解码失败时的回退）
 function legacyPlayMusic() {
-  if (!musicPlaying || !audioCtx) return;
+  if (!musicPlaying || !audioCtx || legacyPlaying) return;
+  legacyPlaying = true;
   const baseNotes = [220, 246.94, 277.18, 329.63];
   const melody = [440, 493.88, 523.25, 587.33, 659.25, 523.25, 440, 392];
   let melodyIdx = 0;
@@ -670,7 +765,10 @@ function legacyPlayMusic() {
   }
 
   function scheduleLoop() {
-    if (!musicPlaying || !audioCtx) return;
+    legacyTimer = null;
+    // 三个条件缺一不可：音乐总开关、音频上下文、本次合成循环仍是「当前」的。
+    // 少了 legacyPlaying，切到文件曲目后残留的定时器会把旧旋律重新排起来。
+    if (!musicPlaying || !audioCtx || !legacyPlaying) return;
     const now = audioCtx.currentTime;
     const beatLen = 0.5;
     for (let i = 0; i < 8; i++) {
@@ -679,17 +777,25 @@ function legacyPlayMusic() {
       if (i % 2 === 0) playChord(baseNotes, time, beatLen * 1.8);
       melodyIdx++;
     }
-    setTimeout(scheduleLoop, 3500);
+    legacyTimer = setTimeout(scheduleLoop, 3500);
   }
   scheduleLoop();
+}
+
+// 停止合成兜底音乐并清掉循环定时器（与文件 BGM 的淡出互不影响）
+function stopLegacyMusic() {
+  legacyPlaying = false;
+  if (legacyTimer) { clearTimeout(legacyTimer); legacyTimer = null; }
+  musicNodes.forEach(n => { try { n.stop(); } catch(e) { /* ignore */ } });
+  musicNodes = [];
 }
 
 function stopMusic() {
   musicPlaying = false;
   currentBgmTrack = null;
-  if (bgmSource) { try { bgmSource.stop(); } catch(e) {} bgmSource = null; }
-  musicNodes.forEach(n => { try { n.stop(); } catch(e) {} });
-  musicNodes = [];
+  // 文件曲目淡出（约 0.25s），合成兜底立即停
+  fadeOutBgm(250);
+  stopLegacyMusic();
   const toggleBtn = document.getElementById('music-toggle');
   if (toggleBtn) toggleBtn.textContent = '🔇';
 }
@@ -719,6 +825,7 @@ function updateMainMenu() {
 
 // Initialize
 loadSettings();
+applyAnimationSetting();
 updateMainMenu();
 showScreen('menu');
 

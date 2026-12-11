@@ -253,6 +253,9 @@ function onBattleWon() {
 
   if (hasRelic('double_gold')) goldReward *= 2;
   if (hasRelic('gold_each_battle')) goldReward += 3;
+  // 升级祝福「幸运硬币」：每层战斗胜利额外 8 金币（在难度倍率之前叠加）
+  const perkFortune = (typeof perkStacks === 'function') ? perkStacks('perk_fortune') : 0;
+  if (perkFortune > 0) goldReward += 8 * perkFortune;
   // Apply difficulty gold multiplier
   if (G.difficulty) {
     const d = DIFFICULTY_SETTINGS[G.difficulty];
@@ -268,6 +271,16 @@ function onBattleWon() {
     G.player.hp = Math.min(G.player.maxHp, G.player.hp + healAmt);
     addBattleLog(`战意恢复：恢复了${healAmt}点生命`, 'player');
   }
+  // 升级祝福「不灭意志」：每层战斗胜利后回复 5 点生命
+  const perkRegen = (typeof perkStacks === 'function') ? perkStacks('perk_regen') : 0;
+  if (perkRegen > 0) {
+    const healAmt = 5 * perkRegen;
+    G.player.hp = Math.min(G.player.maxHp, G.player.hp + healAmt);
+    addBattleLog(`不灭意志：恢复了${healAmt}点生命`, 'player');
+  }
+
+  // 角色经验：战斗胜利是主要经验来源（教学演示不计），升级会打开三选一浮层
+  if (typeof grantBattleXp === 'function') grantBattleXp(type);
 
   // Tutorial progression: complete both tutorial battles -> mark done
   if (type === 'tutorial_1' || type === 'tutorial_2') {
@@ -599,7 +612,7 @@ function confirmSurrender() {
   checkAchievements();
   if (typeof flushStatWrites === 'function') flushStatWrites();
   const meta = getMetaProgress();
-  document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || shards)} 裂境碎晶</span>${challengeModDetailHtml()}`;
+  document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || shards)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)}</span>${challengeModDetailHtml()}`;
   playSfx('defeat');
   showOverlay('overlay-gameover');
 }
@@ -657,7 +670,7 @@ function onBattleLost() {
 
   setTimeout(() => {
     const meta = getMetaProgress();
-    document.getElementById('gameover-info').innerHTML = `你在第${escapeHtml(G.act + 1)}幕的战斗中倒下，坚持了${escapeHtml(Math.ceil(G.battle.turn / 2))}个回合。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 2)} 裂境碎晶</span>${challengeModDetailHtml()}`;
+    document.getElementById('gameover-info').innerHTML = `你在第${escapeHtml(G.act + 1)}幕的战斗中倒下，坚持了${escapeHtml(Math.ceil(G.battle.turn / 2))}个回合。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 2)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)}</span>${challengeModDetailHtml()}`;
     playSfx('defeat');
     showOverlay('overlay-gameover');
   }, 800);
