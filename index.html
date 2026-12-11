@@ -5216,7 +5216,7 @@ function completeNode() {
 }
 </script>
 
-<!-- js/battle.js -->
+<!-- js/battle-turn.js -->
 <script>
 /* card-roguelike — battle module
    Split from card_roguelike.html inline <script> for maintainability.
@@ -5604,7 +5604,10 @@ function endTurn() {
 // 'commander' - minions get +1 attack while alive
 // 'swarm'     - summons a 1/1 at start of its turn if board empty
 // 'reflect'   - reflects damage back when taking damage
+</script>
 
+<!-- js/battle-enemy-ai.js -->
+<script>
 const ENEMY_PERSONALITY_INFO = {
   vampiric:  '🩸 吸血：造成伤害时恢复等量生命',
   frenzy:    '🔥 狂怒：受到伤害时攻击+1',
@@ -6006,6 +6009,10 @@ function setEndTurnButtonState(state) {
 }
 
 // ===================== CARD PLAYING =====================
+</script>
+
+<!-- js/battle-play.js -->
+<script>
 function playCard(card, index) {
   if (!G.battle.isPlayerTurn || G.battle.ended) return;
   if (getCardCost(card) > G.player.mana) return;
@@ -6370,7 +6377,10 @@ function applyRelicToMinion(m) {
   if (hasRelic('taunt_bulk') && m.taunt) { m.maxHp += 2; m.currentHp += 2; }
   if (hasRelic('divine_shield_attack') && m.divineShield) { m.currentAttack += 1; }
 }
+</script>
 
+<!-- js/battle-spell.js -->
+<script>
 function executeSpell(effect, player, enemy, card, target) {
   const sp = getSpellPower(player);
   const isPlayer = player === G.player;
@@ -6860,6 +6870,10 @@ function executeSpell(effect, player, enemy, card, target) {
 }
 
 // ===================== COMBAT =====================
+</script>
+
+<!-- js/battle-combat.js -->
+<script>
 function attack(attacker, target, isEnemyAttacking) {
   const owner = isEnemyAttacking ? G.enemy : G.player;
   const opponent = isEnemyAttacking ? G.player : G.enemy;

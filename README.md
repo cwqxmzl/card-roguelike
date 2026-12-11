@@ -48,7 +48,7 @@ npx serve .
 ## 🛠 技术栈
 
 - 纯 HTML + CSS + 原生 JavaScript，**运行时零依赖、无需打包器**
-- 源码是 `js/` 下 22 个模块 + `css/style.css`，由 `build.js` 内联成单文件 `index.html`
+- 源码是 `js/` 下 26 个模块 + `css/style.css`，由 `build.js` 内联成单文件 `index.html`
 - 内联时每个模块仍是**独立的 `<script>` 块**，脚本边界、函数提升范围与顶层执行顺序
   与多文件版本完全一致，因此构建不改变任何运行时行为
 - Web Audio API（程序化生成音乐与音效）
@@ -80,9 +80,13 @@ card-roguelike/
 │   ├── i18n.js           多语言
 │   ├── state.js          游戏状态与开局、选职业
 │   ├── render-ui.js      界面渲染与屏切换
-│   ├── battle.js         战斗核心
+│   ├── battle-turn.js    战斗开始 / 玩家回合 / 结束回合
+│   ├── battle-enemy-ai.js 敌方性格与出牌决策 / 敌方回合结算
+│   ├── battle-play.js    出牌 / 召唤随从 / 战吼 / 法术强度 / 遗物加成
+│   ├── battle-spell.js   法术效果结算
+│   ├── battle-combat.js  攻击 / 吸血 / 首领阶段 / 伤害 / 亡语 / 清理
 │   ├── mechanics.js      进阶机制（进化 / 回响 / 连锁等）
-│   ├── enemy-ai.js       敌方 AI
+│   ├── enemy-ai.js       敌方出牌执行 / 敌人意图提示 / 英雄技能 / 抽牌与洗牌
 │   ├── render-battle.js  战斗渲染
 │   ├── targeting.js      指向与目标选择
 │   ├── battle-misc.js    战斗杂项
@@ -187,6 +191,12 @@ npm test      # = check:build && validate-data && smoke
   `qa/validate-data.js` 新增「效果字符串是否都有实现」校验（39 → 47 项）——卡牌
   `effect`/`battlecry`/`deathrattle`/`endTurn` 与遗物、宝藏的 `effect` 必须在实现层被引用，
   否则就是「玩家拿到却毫无效果」的静默缺陷。该检查已用注入法验证有效，实测连续 5 次运行一致
+- **S10 战斗模块拆分**：`js/battle.js`（2053 行 / 87 KB）按职责拆为 5 个模块——
+  `battle-turn`（战斗开始 / 玩家回合 / 结束回合）、`battle-enemy-ai`（敌方性格与出牌决策 /
+  敌方回合结算）、`battle-play`（出牌 / 召唤 / 战吼 / 法术强度 / 遗物加成）、
+  `battle-spell`（法术效果结算）、`battle-combat`（攻击 / 吸血 / 首领阶段 / 伤害 / 亡语 / 清理）。
+  拆分按行边界进行，拼接后与原文逐字节一致；产物只多出 4 组 `<script>` 标签与模块注释，
+  剔除这些结构标记后代码内容完全一致（404,860 个非空白字符逐字相同），行为零变化
 
 ## 📄 许可证
 
