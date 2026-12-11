@@ -93,6 +93,30 @@ function startServer() {
     String(ev('JSON.stringify({enemy:!!G.enemy, pt:G.battle&&G.battle.isPlayerTurn, ended:G.battle&&G.battle.ended})')));
   check('过程无运行时错误', errors.length === errBefore, errors.slice(errBefore, errBefore + 2).join(' | '));
 
+  console.log('\n== 3. 教学演示中途重开 ==');
+  const err3 = errors.length;
+  ev('startNewRun(); selectClass("mage"); applyStartingBonus(STARTING_BONUSES[0].id);');
+  await sleep(150);
+  ev('try { startTutorialDemo("tutorial_1"); } catch(e) { window.__e3 = e.message; }');
+  ev('startNewRun(); selectClass("warrior");');
+  await sleep(1600);
+  check('教学演示中途重开无运行时错误', errors.length === err3, errors.slice(err3, err3 + 2).join(' | '));
+  check('重开后新局状态正常',
+    ev('G && G.selectedClass === "warrior" && !G.enemy && !G.tutorialDemo') === true,
+    String(ev('JSON.stringify({cls:G&&G.selectedClass, enemy:!!(G&&G.enemy), demo:!!(G&&G.tutorialDemo)})')));
+
+  console.log('\n== 4. 快进（fastForward）中途重开 ==');
+  console.log('  （快进只是省略动画延迟，回合推进仍走同一套定时器链）');
+  const err4 = errors.length;
+  ev('startNewRun(); selectClass("hunter"); applyStartingBonus(STARTING_BONUSES[0].id); startBattle("normal");');
+  await sleep(250);
+  ev('G.fastForward = true; endTurn(); startNewRun(); selectClass("paladin");');
+  await sleep(1800);
+  check('快进中途重开无运行时错误', errors.length === err4, errors.slice(err4, err4 + 2).join(' | '));
+  check('重开后新局可重新进入战斗',
+    ev('(function(){ startBattle("normal"); return !!(G.enemy && G.battle && G.battle.isPlayerTurn === true); })()') === true,
+    String(ev('JSON.stringify({cls:G&&G.selectedClass, enemy:!!(G&&G.enemy)})')));
+
   server.close();
   try { w.close(); } catch (e) { /* ignore */ }
 
