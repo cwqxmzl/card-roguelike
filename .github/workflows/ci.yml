@@ -30,3 +30,7 @@ jobs:
       # 与冒烟分开跑，失败时定位更清晰；耗时约 30 秒。
       - name: 运行随机走查（fuzz）
         run: npm run fuzz
+
+      # 异步竞态回归：上一局的定时器在新局/新战斗中触发时必须安全返回
+      - name: 运行异步竞态回归（race）
+        run: npm run race

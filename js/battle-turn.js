@@ -3,6 +3,9 @@
    Classic script loaded via <script src>; shares global scope with siblings. */
 
 // ===================== BATTLE =====================
+// 战斗纪元：每次 startBattle 自增，用于让「上一局遗留的定时器」识别自己已过期。
+let battleEpoch = 0;
+
 function startBattle(type) {
   let enemyData;
   const isTut1 = type === 'tutorial_1';
@@ -135,7 +138,7 @@ function startBattle(type) {
     addBattleLog('鱼人领袖召唤了2只鱼人幼崽', 'enemy');
   }
   
-  G.battle = { turn: 1, isPlayerTurn: true, turnPhase: 'player', log: [], targetingMode: null, selectedMinion: null, isHeroAttacker: false, heroCanAttack: false, ended: false, enemyType: type, safetyTimer: null, attackSafetyTimer: null, spellTargeting: null, battlecryTargeting: null, heroPowerTargeting: null, firstCardPlayed: false, tutorialMsg: (isTut1 || isTut2) ? enemyData.tutorialMsg : null };
+  G.battle = { __epoch: ++battleEpoch, turn: 1, isPlayerTurn: true, turnPhase: 'player', log: [], targetingMode: null, selectedMinion: null, isHeroAttacker: false, heroCanAttack: false, ended: false, enemyType: type, safetyTimer: null, attackSafetyTimer: null, spellTargeting: null, battlecryTargeting: null, heroPowerTargeting: null, firstCardPlayed: false, tutorialMsg: (isTut1 || isTut2) ? enemyData.tutorialMsg : null };
   G.battleStats = { dmgDealt: 0, dmgTaken: 0, cardsPlayed: 0, spellsCast: 0, minionsKilled: 0 };
   
   // Start player turn
@@ -365,15 +368,21 @@ function endTurn() {
   if (G.enemy.hp <= 0) { onBattleWon(); return; }
 
   // Safety timer: force enemy turn to end after 10 seconds
+  const myEpoch = G.battle.__epoch;
   G.battle.safetyTimer = setTimeout(() => {
-    if (G.battle && !G.battle.ended && !G.battle.isPlayerTurn) {
+    if (G && G.battle && G.battle.__epoch === myEpoch && !G.battle.ended && !G.battle.isPlayerTurn) {
       /* error handled */
       try { finishEnemyTurn(); } catch(e) { /* error handled */ }
     }
   }, 10000);
 
   setTimeout(() => {
-    try { startEnemyTurn(); }
+    // 战斗纪元校验：若这段时间内玩家重开一局 / 进入新战斗，G.battle 已被替换，
+    // 上一局的定时器不能再操作新战斗（否则会把 isPlayerTurn 等状态改坏）。
+    try {
+      if (!G || !G.battle || !G.enemy || G.battle.__epoch !== myEpoch) return;
+      startEnemyTurn();
+    }
     catch(e) { console.error('[battle]', e); /* error handled */ forceStartPlayerTurn(); }
   }, animDelay(300));
 }

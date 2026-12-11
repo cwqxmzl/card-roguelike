@@ -74,6 +74,9 @@ function applyEnemyPersonalityOnTakeDamage(dmg, source) {
 
 
 function startEnemyTurn() {
+  // 敌方回合由定时器安排；若这期间玩家重开一局/退出，G/G.battle/G.enemy 可能已为空，
+  // 迟到的回调不应继续操作战斗状态。
+  if (!G || !G.battle || !G.enemy || !G.player) return;
   if (G.battle.ended) return;
   G.battle.isPlayerTurn = false;
   G.battle.turnPhase = 'enemy_play';
@@ -368,6 +371,8 @@ function forceFinishEnemyTurn() {
 
 function forceStartPlayerTurn() {
   /* error handled */
+  // 同样可能被上一局的迟到定时器调用，需判空
+  if (!G || !G.battle || !G.enemy) return;
   if (G.battle.safetyTimer) { clearTimeout(G.battle.safetyTimer); G.battle.safetyTimer = null; }
   if (G.battle.attackSafetyTimer) { clearTimeout(G.battle.attackSafetyTimer); G.battle.attackSafetyTimer = null; }
   G.battle.isPlayerTurn = true;
