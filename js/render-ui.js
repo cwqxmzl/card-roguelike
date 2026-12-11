@@ -222,6 +222,8 @@ function completeNode() {
         saveAchievements(data);
       });
       checkAchievements();
+      // P2-8：终局（胜利结算）不经过 saveGame，这里显式把本局统计落盘
+      if (typeof flushStatWrites === 'function') flushStatWrites();
       document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || 8} 裂境碎晶</span>${challengeModDetailHtml()}`;
       playSfx('victory');
       showOverlay('overlay-victory');

@@ -169,6 +169,8 @@ function onBattleWon() {
   G.battle.ended = true;
   if (G.battle.safetyTimer) { clearTimeout(G.battle.safetyTimer); G.battle.safetyTimer = null; }
   if (G.battle.attackSafetyTimer) { clearTimeout(G.battle.attackSafetyTimer); G.battle.attackSafetyTimer = null; }
+  // P2-8：战斗结束是统计的落盘边界——本场击杀累计的内存增量在这里统一写回
+  if (typeof flushStatWrites === 'function') flushStatWrites();
   setEndTurnButtonState('enemy');
   addBattleLog('战斗胜利！敌人已被击败', 'system');
 
@@ -532,6 +534,7 @@ function confirmSurrender() {
   trackEvent('run_end', G.selectedClass, 'defeat');
   if (G.dailyChallenge) { saveDailyResult('defeat', getDailyScore()); }
   checkAchievements();
+  if (typeof flushStatWrites === 'function') flushStatWrites();
   const meta = getMetaProgress();
   document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || shards} 裂境碎晶</span>${challengeModDetailHtml()}`;
   playSfx('defeat');
@@ -561,6 +564,8 @@ function onBattleLost() {
   G.battle.ended = true;
   if (G.battle.safetyTimer) { clearTimeout(G.battle.safetyTimer); G.battle.safetyTimer = null; }
   if (G.battle.attackSafetyTimer) { clearTimeout(G.battle.attackSafetyTimer); G.battle.attackSafetyTimer = null; }
+  // P2-8：战斗结束落盘边界（含教学演示的提前返回分支）
+  if (typeof flushStatWrites === 'function') flushStatWrites();
   setEndTurnButtonState('enemy');
   addBattleLog('你被击败了...', 'system');
   playMusic('menu');
@@ -585,6 +590,7 @@ function onBattleLost() {
     saveDailyResult('defeat', score);
   }
   checkAchievements();
+  if (typeof flushStatWrites === 'function') flushStatWrites();
 
   setTimeout(() => {
     const meta = getMetaProgress();

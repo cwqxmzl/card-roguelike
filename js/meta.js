@@ -182,6 +182,8 @@ function toggleSetting(key) {
 function resetMetaProgress() {
   if (!confirm('确定要重置所有局外进度吗？所有裂境碎晶和永久升级将被清除！')) return;
   try { localStorage.removeItem(META_KEY); } catch(e) {}
+  _metaCache = null;
+  _metaCacheRaw = null;
   updateMainMenu();
   closeSettings();
   alert('进度已重置');
@@ -306,9 +308,18 @@ function log(msg) {
 const SAVE_KEY = 'shadow_rift_save';
 const META_KEY = 'shadow_rift_meta';
 
+// P2-8：上一次写入存档的完整序列化串，用来识别「内容没变」的重复 saveGame。
+// 只做写盘去重：内容相同且存储里仍是同一份时跳过 setItem（同步写是主开销）；
+// 不做「廉价哈希跳过 stringify」——任何比全量序列化便宜的指纹都无法证明卡牌/地图图
+// 完全没变，漏判会写出过期存档（丢进度），风险远大于那点 CPU。
+let _lastSaveRaw = null;
+
 function saveGame() {
   if (!G || !G.map) return;
   try {
+    // saveGame 是所有进度保存的唯一入口（节点切换 / 地图推进 / 开新局），
+    // 顺手把批量统计落盘，保证「节点切换时统计已持久化」。
+    if (typeof flushStatWrites === 'function') flushStatWrites();
     const state = {
       act: G.act,
       mode: G.mode,
@@ -338,7 +349,16 @@ function saveGame() {
       numericSnapshot: getNumericSnapshot(),
       saveVersion: NumericConfig.SAVE_VERSION,
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    const raw = JSON.stringify(state);
+    if (raw === _lastSaveRaw) {
+      // 内容与上次写入完全一致：只确认存储里仍是这一份，是则跳过写盘。
+      // （clearSave / 外部直接改写后这里会检测到差异并照常重写，不会留下空档）
+      let current = null;
+      try { current = localStorage.getItem(SAVE_KEY); } catch (e) { current = null; }
+      if (current === raw) return;
+    }
+    localStorage.setItem(SAVE_KEY, raw);
+    _lastSaveRaw = raw;
   } catch(e) { /* error handled */ }
 }
 
@@ -346,7 +366,10 @@ function loadGame() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw);
+    const state = JSON.parse(raw);
+    // 刚读到的存档就是「已落盘内容」，后续内容不变的 saveGame 可以直接跳过
+    _lastSaveRaw = raw;
+    return state;
   } catch(e) { return null; }
 }
 
@@ -356,6 +379,7 @@ function hasSave() {
 
 function clearSave() {
   localStorage.removeItem(SAVE_KEY);
+  _lastSaveRaw = null;
 }
 
 function continueRun() {
@@ -418,6 +442,18 @@ function challengeModDetailHtml() {
   return `<br><span style="color:#8ab4ff;font-size:12px;">词条倍率：${parts.join(' · ')} = +${bonus.toFixed(1)}，总倍率 ×${(1 + bonus).toFixed(2)}${endlessNote}</span>`;
 }
 
+// P2-8：局外进度（META_KEY）也做一层轻量缓存。
+// checkAchievements 每次都会读 meta 判断「究极强化」；旧实现每个击杀都 parse 一次。
+// 这里用「原始串比对」保持语义：内容没变就直接复用已解析对象（省 parse），
+// 写入路径（saveMetaProgress / buyMetaUpgrade / resetMetaProgress）负责失效，
+// 外部直接改写 META_KEY（存档迁移 / 测试）会被 raw 差异检测到并重新解析。
+let _metaCache = null;
+let _metaCacheRaw = null;
+
+function _defaultMetaProgress() {
+  return { totalRuns: 0, victories: 0, classWins: {}, shards: 0, upgrades: {} };
+}
+
 function saveMetaProgress(result) {
   try {
     let meta = {};
@@ -455,16 +491,23 @@ function saveMetaProgress(result) {
     if (G && G.dailyChallenge) shards = Math.floor(shards * 2);
     meta.shards = (meta.shards || 0) + shards;
     meta.lastShards = shards;
-    localStorage.setItem(META_KEY, JSON.stringify(meta));
+    const out = JSON.stringify(meta);
+    localStorage.setItem(META_KEY, out);
+    _metaCache = meta;
+    _metaCacheRaw = out;
   } catch(e) { /* error handled */ }
 }
 
 function getMetaProgress() {
+  const raw = (function () { try { return localStorage.getItem(META_KEY); } catch (e) { return null; } })();
+  if (_metaCache && raw === _metaCacheRaw) return _metaCache;
+  let data;
   try {
-    const raw = localStorage.getItem(META_KEY);
-    if (!raw) return { totalRuns: 0, victories: 0, classWins: {}, shards: 0, upgrades: {} };
-    return JSON.parse(raw);
-  } catch(e) { return { totalRuns: 0, victories: 0, classWins: {}, shards: 0, upgrades: {} }; }
+    data = raw ? JSON.parse(raw) : _defaultMetaProgress();
+  } catch(e) { data = _defaultMetaProgress(); }
+  _metaCache = data;
+  _metaCacheRaw = raw;
+  return data;
 }
 
 // 第9轮：读取某项局外强化的当前等级（供战斗/事件按等级生效）
@@ -520,7 +563,10 @@ function buyMetaUpgrade(upgradeId) {
   meta.shards -= cost;
   upgrades[upgradeId] = level + 1;
   meta.upgrades = upgrades;
-  localStorage.setItem(META_KEY, JSON.stringify(meta));
+  const out = JSON.stringify(meta);
+  localStorage.setItem(META_KEY, out);
+  _metaCache = meta;
+  _metaCacheRaw = out;
   showMetaShop();
 }
 

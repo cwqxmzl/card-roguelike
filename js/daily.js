@@ -281,6 +281,34 @@ const ACHIEVEMENT_KEY = 'shadow_rift_achievements';
 let _achievementQueue = [];
 let _achievementShowing = false;
 
+// P2-8：成就 / 统计的「内存态 + 批量落盘」
+// 旧实现里每次击杀都会 getAchievements(parse) → 修改 → stringify+setItem → checkAchievements(再 parse)
+// → getMetaProgress(再 parse)，一场战斗 10~30 次同步写；每个击杀都会阻塞主线程。
+// 现在：高频统计只改内存（_achPending 标记脏），在战斗结束 / 节点切换(saveGame) / 页面隐藏时
+// 统一 flush。读取始终以内存态为准（内存态 = 已落盘内容 + 未落盘增量），所以任何 getStat/
+// getAchievements 立刻能读到最新值，语义不变。
+// 若外部直接改写 ACHIEVEMENT_KEY（存档迁移 / 测试），raw 对比会发现并把外部内容重新载入，
+// 避免缓存陈旧（不做「内存无条件覆盖磁盘」，否则会盖掉外部写入）。
+let _achCache = null;    // 内存态成就数据（含未落盘增量）
+let _achCacheRaw = null; // 与内存态对应的 localStorage 原始串（null = 无存档）
+let _achPending = false; // 内存态是否有未落盘的改动
+
+function _readStorageRaw(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+
+// 把未落盘的统计写回 localStorage（批量落盘入口：战斗结束 / 节点切换 / 页面隐藏）
+// 返回是否真的写了一次；无脏数据时零开销（不 stringify、不 setItem）。
+function flushStatWrites() {
+  if (!_achPending || !_achCache) return false;
+  let raw;
+  try { raw = JSON.stringify(_achCache); } catch (e) { return false; }
+  try { localStorage.setItem(ACHIEVEMENT_KEY, raw); } catch (e) { return false; }
+  _achCacheRaw = raw;
+  _achPending = false;
+  return true;
+}
+
 const ACHIEVEMENTS = [
   // 通关类
   { id: 'first_victory', name: '初次通关', icon: '🏆', desc: '首次通关标准模式', hidden: false },
@@ -332,16 +360,34 @@ const ACHIEVEMENTS = [
   { id: 'first_event', name: '好奇心', icon: '❓', desc: '触发第一个事件', hidden: false },
 ];
 
+// 读路径统一入口：先对一下 localStorage 原始串，识别外部改写；内容没变时直接复用内存态
+// （不再重复 JSON.parse）。返回的就是内存态对象本身，与旧行为一致：调用方取得后可修改再
+// saveAchievements 落盘。
 function getAchievements() {
+  const raw = _readStorageRaw(ACHIEVEMENT_KEY);
+  if (_achCache && raw === _achCacheRaw) return _achCache;
+  let data;
   try {
-    const raw = localStorage.getItem(ACHIEVEMENT_KEY);
-    if (!raw) return { unlocked: {}, stats: {} };
-    return JSON.parse(raw);
-  } catch(e) { return { unlocked: {}, stats: {} }; }
+    data = raw ? JSON.parse(raw) : { unlocked: {}, stats: {} };
+  } catch (e) {
+    data = { unlocked: {}, stats: {} };
+  }
+  _achCache = data;
+  _achCacheRaw = raw;
+  // 外部内容替换了内存态：以磁盘为准（未落盘增量作废，避免把外部写入覆盖掉）
+  _achPending = false;
+  return data;
 }
 
+// 立即落盘（成就解锁 / setStat 等低频、要求立刻持久化的路径）
 function saveAchievements(data) {
-  try { localStorage.setItem(ACHIEVEMENT_KEY, JSON.stringify(data)); } catch(e) {}
+  if (data) _achCache = data;
+  if (!_achCache) _achCache = { unlocked: {}, stats: {} };
+  let raw;
+  try { raw = JSON.stringify(_achCache); } catch (e) { _achPending = true; return; }
+  try { localStorage.setItem(ACHIEVEMENT_KEY, raw); } catch (e) { _achPending = true; return; }
+  _achCacheRaw = raw;
+  _achPending = false;
 }
 
 function unlockAchievement(id) {
@@ -391,6 +437,8 @@ function _showNextAchievement() {
 }
 
 // Achievement stat tracking helpers
+// 高频路径（每次击杀）：只改内存 + 就地做成就检查，不写盘；
+// 落盘由 flushStatWrites() 在战斗结束 / 节点切换 / 页面隐藏时统一完成。
 function trackStat(key, value) {
   const data = getAchievements();
   data.stats = data.stats || {};
@@ -399,25 +447,36 @@ function trackStat(key, value) {
   } else {
     data.stats[key] = (data.stats[key] || 0) + 1;
   }
-  saveAchievements(data);
-  checkAchievements();
+  _achPending = true;
+  // 复用同一份内存态做检查，避免 checkAchievements 再 parse 一次
+  checkAchievements(data);
 }
 
 function setStat(key, value) {
   const data = getAchievements();
   data.stats = data.stats || {};
   data.stats[key] = value;
+  // setStat 低频且语义是「精确设置」，保持立即落盘
   saveAchievements(data);
-  checkAchievements();
+  checkAchievements(data);
+}
+
+// 读路径：统计 = 「已落盘内容 + 尚未落盘的内存增量」，合并结果在 getAchievements 里天然成立，
+// 因此批量落盘不影响读取可见性（击杀后立刻 getStat 就能读到最新值）。
+function getStats() {
+  const data = getAchievements();
+  return Object.assign({}, data.stats || {});
 }
 
 function getStat(key) {
-  const data = getAchievements();
-  return (data.stats && data.stats[key]) || 0;
+  const stats = getStats();
+  return stats[key] || 0;
 }
 
-function checkAchievements() {
-  const data = getAchievements();
+// dataArg 可选：高频路径把已解析/已更新的内存态直接传进来，省掉一次 getAchievements；
+// 不传时行为与旧版完全一致（从存储/缓存读取）。
+function checkAchievements(dataArg) {
+  const data = dataArg || getAchievements();
   const stats = data.stats || {};
   const unlocked = data.unlocked || {};
 
@@ -572,6 +631,19 @@ function _getTopKey(obj) {
     if (v > max) { max = v; top = k; }
   }
   return `${top} (${max})`;
+}
+
+// 页面隐藏 / 卸载时把未落盘的统计写回：
+// - visibilitychange → document.hidden：PC 切标签 / 最小化、移动端切后台都会触发；
+// - pagehide：刷新 / 关闭 / 前进后退（比 beforeunload 更可靠，移动端也不被忽略）。
+// 这样批量窗口不会超过「一次战斗 / 一次节点切换 / 一次页面离开」，不改变持久化语义。
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushStatWrites();
+  });
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('pagehide', () => { flushStatWrites(); });
 }
 
 // Initialize on load

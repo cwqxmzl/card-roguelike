@@ -5350,6 +5350,8 @@ function completeNode() {
         saveAchievements(data);
       });
       checkAchievements();
+      // P2-8：终局（胜利结算）不经过 saveGame，这里显式把本局统计落盘
+      if (typeof flushStatWrites === 'function') flushStatWrites();
       document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || 8} 裂境碎晶</span>${challengeModDetailHtml()}`;
       playSfx('victory');
       showOverlay('overlay-victory');
@@ -9067,6 +9069,8 @@ function onBattleWon() {
   G.battle.ended = true;
   if (G.battle.safetyTimer) { clearTimeout(G.battle.safetyTimer); G.battle.safetyTimer = null; }
   if (G.battle.attackSafetyTimer) { clearTimeout(G.battle.attackSafetyTimer); G.battle.attackSafetyTimer = null; }
+  // P2-8：战斗结束是统计的落盘边界——本场击杀累计的内存增量在这里统一写回
+  if (typeof flushStatWrites === 'function') flushStatWrites();
   setEndTurnButtonState('enemy');
   addBattleLog('战斗胜利！敌人已被击败', 'system');
 
@@ -9430,6 +9434,7 @@ function confirmSurrender() {
   trackEvent('run_end', G.selectedClass, 'defeat');
   if (G.dailyChallenge) { saveDailyResult('defeat', getDailyScore()); }
   checkAchievements();
+  if (typeof flushStatWrites === 'function') flushStatWrites();
   const meta = getMetaProgress();
   document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || shards} 裂境碎晶</span>${challengeModDetailHtml()}`;
   playSfx('defeat');
@@ -9459,6 +9464,8 @@ function onBattleLost() {
   G.battle.ended = true;
   if (G.battle.safetyTimer) { clearTimeout(G.battle.safetyTimer); G.battle.safetyTimer = null; }
   if (G.battle.attackSafetyTimer) { clearTimeout(G.battle.attackSafetyTimer); G.battle.attackSafetyTimer = null; }
+  // P2-8：战斗结束落盘边界（含教学演示的提前返回分支）
+  if (typeof flushStatWrites === 'function') flushStatWrites();
   setEndTurnButtonState('enemy');
   addBattleLog('你被击败了...', 'system');
   playMusic('menu');
@@ -9483,6 +9490,7 @@ function onBattleLost() {
     saveDailyResult('defeat', score);
   }
   checkAchievements();
+  if (typeof flushStatWrites === 'function') flushStatWrites();
 
   setTimeout(() => {
     const meta = getMetaProgress();
@@ -10634,6 +10642,8 @@ function toggleSetting(key) {
 function resetMetaProgress() {
   if (!confirm('确定要重置所有局外进度吗？所有裂境碎晶和永久升级将被清除！')) return;
   try { localStorage.removeItem(META_KEY); } catch(e) {}
+  _metaCache = null;
+  _metaCacheRaw = null;
   updateMainMenu();
   closeSettings();
   alert('进度已重置');
@@ -10758,9 +10768,18 @@ function log(msg) {
 const SAVE_KEY = 'shadow_rift_save';
 const META_KEY = 'shadow_rift_meta';
 
+// P2-8：上一次写入存档的完整序列化串，用来识别「内容没变」的重复 saveGame。
+// 只做写盘去重：内容相同且存储里仍是同一份时跳过 setItem（同步写是主开销）；
+// 不做「廉价哈希跳过 stringify」——任何比全量序列化便宜的指纹都无法证明卡牌/地图图
+// 完全没变，漏判会写出过期存档（丢进度），风险远大于那点 CPU。
+let _lastSaveRaw = null;
+
 function saveGame() {
   if (!G || !G.map) return;
   try {
+    // saveGame 是所有进度保存的唯一入口（节点切换 / 地图推进 / 开新局），
+    // 顺手把批量统计落盘，保证「节点切换时统计已持久化」。
+    if (typeof flushStatWrites === 'function') flushStatWrites();
     const state = {
       act: G.act,
       mode: G.mode,
@@ -10790,7 +10809,16 @@ function saveGame() {
       numericSnapshot: getNumericSnapshot(),
       saveVersion: NumericConfig.SAVE_VERSION,
     };
-    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+    const raw = JSON.stringify(state);
+    if (raw === _lastSaveRaw) {
+      // 内容与上次写入完全一致：只确认存储里仍是这一份，是则跳过写盘。
+      // （clearSave / 外部直接改写后这里会检测到差异并照常重写，不会留下空档）
+      let current = null;
+      try { current = localStorage.getItem(SAVE_KEY); } catch (e) { current = null; }
+      if (current === raw) return;
+    }
+    localStorage.setItem(SAVE_KEY, raw);
+    _lastSaveRaw = raw;
   } catch(e) { /* error handled */ }
 }
 
@@ -10798,7 +10826,10 @@ function loadGame() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return null;
-    return JSON.parse(raw);
+    const state = JSON.parse(raw);
+    // 刚读到的存档就是「已落盘内容」，后续内容不变的 saveGame 可以直接跳过
+    _lastSaveRaw = raw;
+    return state;
   } catch(e) { return null; }
 }
 
@@ -10808,6 +10839,7 @@ function hasSave() {
 
 function clearSave() {
   localStorage.removeItem(SAVE_KEY);
+  _lastSaveRaw = null;
 }
 
 function continueRun() {
@@ -10870,6 +10902,18 @@ function challengeModDetailHtml() {
   return `<br><span style="color:#8ab4ff;font-size:12px;">词条倍率：${parts.join(' · ')} = +${bonus.toFixed(1)}，总倍率 ×${(1 + bonus).toFixed(2)}${endlessNote}</span>`;
 }
 
+// P2-8：局外进度（META_KEY）也做一层轻量缓存。
+// checkAchievements 每次都会读 meta 判断「究极强化」；旧实现每个击杀都 parse 一次。
+// 这里用「原始串比对」保持语义：内容没变就直接复用已解析对象（省 parse），
+// 写入路径（saveMetaProgress / buyMetaUpgrade / resetMetaProgress）负责失效，
+// 外部直接改写 META_KEY（存档迁移 / 测试）会被 raw 差异检测到并重新解析。
+let _metaCache = null;
+let _metaCacheRaw = null;
+
+function _defaultMetaProgress() {
+  return { totalRuns: 0, victories: 0, classWins: {}, shards: 0, upgrades: {} };
+}
+
 function saveMetaProgress(result) {
   try {
     let meta = {};
@@ -10907,16 +10951,23 @@ function saveMetaProgress(result) {
     if (G && G.dailyChallenge) shards = Math.floor(shards * 2);
     meta.shards = (meta.shards || 0) + shards;
     meta.lastShards = shards;
-    localStorage.setItem(META_KEY, JSON.stringify(meta));
+    const out = JSON.stringify(meta);
+    localStorage.setItem(META_KEY, out);
+    _metaCache = meta;
+    _metaCacheRaw = out;
   } catch(e) { /* error handled */ }
 }
 
 function getMetaProgress() {
+  const raw = (function () { try { return localStorage.getItem(META_KEY); } catch (e) { return null; } })();
+  if (_metaCache && raw === _metaCacheRaw) return _metaCache;
+  let data;
   try {
-    const raw = localStorage.getItem(META_KEY);
-    if (!raw) return { totalRuns: 0, victories: 0, classWins: {}, shards: 0, upgrades: {} };
-    return JSON.parse(raw);
-  } catch(e) { return { totalRuns: 0, victories: 0, classWins: {}, shards: 0, upgrades: {} }; }
+    data = raw ? JSON.parse(raw) : _defaultMetaProgress();
+  } catch(e) { data = _defaultMetaProgress(); }
+  _metaCache = data;
+  _metaCacheRaw = raw;
+  return data;
 }
 
 // 第9轮：读取某项局外强化的当前等级（供战斗/事件按等级生效）
@@ -10972,7 +11023,10 @@ function buyMetaUpgrade(upgradeId) {
   meta.shards -= cost;
   upgrades[upgradeId] = level + 1;
   meta.upgrades = upgrades;
-  localStorage.setItem(META_KEY, JSON.stringify(meta));
+  const out = JSON.stringify(meta);
+  localStorage.setItem(META_KEY, out);
+  _metaCache = meta;
+  _metaCacheRaw = out;
   showMetaShop();
 }
 
@@ -11477,6 +11531,34 @@ const ACHIEVEMENT_KEY = 'shadow_rift_achievements';
 let _achievementQueue = [];
 let _achievementShowing = false;
 
+// P2-8：成就 / 统计的「内存态 + 批量落盘」
+// 旧实现里每次击杀都会 getAchievements(parse) → 修改 → stringify+setItem → checkAchievements(再 parse)
+// → getMetaProgress(再 parse)，一场战斗 10~30 次同步写；每个击杀都会阻塞主线程。
+// 现在：高频统计只改内存（_achPending 标记脏），在战斗结束 / 节点切换(saveGame) / 页面隐藏时
+// 统一 flush。读取始终以内存态为准（内存态 = 已落盘内容 + 未落盘增量），所以任何 getStat/
+// getAchievements 立刻能读到最新值，语义不变。
+// 若外部直接改写 ACHIEVEMENT_KEY（存档迁移 / 测试），raw 对比会发现并把外部内容重新载入，
+// 避免缓存陈旧（不做「内存无条件覆盖磁盘」，否则会盖掉外部写入）。
+let _achCache = null;    // 内存态成就数据（含未落盘增量）
+let _achCacheRaw = null; // 与内存态对应的 localStorage 原始串（null = 无存档）
+let _achPending = false; // 内存态是否有未落盘的改动
+
+function _readStorageRaw(key) {
+  try { return localStorage.getItem(key); } catch (e) { return null; }
+}
+
+// 把未落盘的统计写回 localStorage（批量落盘入口：战斗结束 / 节点切换 / 页面隐藏）
+// 返回是否真的写了一次；无脏数据时零开销（不 stringify、不 setItem）。
+function flushStatWrites() {
+  if (!_achPending || !_achCache) return false;
+  let raw;
+  try { raw = JSON.stringify(_achCache); } catch (e) { return false; }
+  try { localStorage.setItem(ACHIEVEMENT_KEY, raw); } catch (e) { return false; }
+  _achCacheRaw = raw;
+  _achPending = false;
+  return true;
+}
+
 const ACHIEVEMENTS = [
   // 通关类
   { id: 'first_victory', name: '初次通关', icon: '🏆', desc: '首次通关标准模式', hidden: false },
@@ -11528,16 +11610,34 @@ const ACHIEVEMENTS = [
   { id: 'first_event', name: '好奇心', icon: '❓', desc: '触发第一个事件', hidden: false },
 ];
 
+// 读路径统一入口：先对一下 localStorage 原始串，识别外部改写；内容没变时直接复用内存态
+// （不再重复 JSON.parse）。返回的就是内存态对象本身，与旧行为一致：调用方取得后可修改再
+// saveAchievements 落盘。
 function getAchievements() {
+  const raw = _readStorageRaw(ACHIEVEMENT_KEY);
+  if (_achCache && raw === _achCacheRaw) return _achCache;
+  let data;
   try {
-    const raw = localStorage.getItem(ACHIEVEMENT_KEY);
-    if (!raw) return { unlocked: {}, stats: {} };
-    return JSON.parse(raw);
-  } catch(e) { return { unlocked: {}, stats: {} }; }
+    data = raw ? JSON.parse(raw) : { unlocked: {}, stats: {} };
+  } catch (e) {
+    data = { unlocked: {}, stats: {} };
+  }
+  _achCache = data;
+  _achCacheRaw = raw;
+  // 外部内容替换了内存态：以磁盘为准（未落盘增量作废，避免把外部写入覆盖掉）
+  _achPending = false;
+  return data;
 }
 
+// 立即落盘（成就解锁 / setStat 等低频、要求立刻持久化的路径）
 function saveAchievements(data) {
-  try { localStorage.setItem(ACHIEVEMENT_KEY, JSON.stringify(data)); } catch(e) {}
+  if (data) _achCache = data;
+  if (!_achCache) _achCache = { unlocked: {}, stats: {} };
+  let raw;
+  try { raw = JSON.stringify(_achCache); } catch (e) { _achPending = true; return; }
+  try { localStorage.setItem(ACHIEVEMENT_KEY, raw); } catch (e) { _achPending = true; return; }
+  _achCacheRaw = raw;
+  _achPending = false;
 }
 
 function unlockAchievement(id) {
@@ -11587,6 +11687,8 @@ function _showNextAchievement() {
 }
 
 // Achievement stat tracking helpers
+// 高频路径（每次击杀）：只改内存 + 就地做成就检查，不写盘；
+// 落盘由 flushStatWrites() 在战斗结束 / 节点切换 / 页面隐藏时统一完成。
 function trackStat(key, value) {
   const data = getAchievements();
   data.stats = data.stats || {};
@@ -11595,25 +11697,36 @@ function trackStat(key, value) {
   } else {
     data.stats[key] = (data.stats[key] || 0) + 1;
   }
-  saveAchievements(data);
-  checkAchievements();
+  _achPending = true;
+  // 复用同一份内存态做检查，避免 checkAchievements 再 parse 一次
+  checkAchievements(data);
 }
 
 function setStat(key, value) {
   const data = getAchievements();
   data.stats = data.stats || {};
   data.stats[key] = value;
+  // setStat 低频且语义是「精确设置」，保持立即落盘
   saveAchievements(data);
-  checkAchievements();
+  checkAchievements(data);
+}
+
+// 读路径：统计 = 「已落盘内容 + 尚未落盘的内存增量」，合并结果在 getAchievements 里天然成立，
+// 因此批量落盘不影响读取可见性（击杀后立刻 getStat 就能读到最新值）。
+function getStats() {
+  const data = getAchievements();
+  return Object.assign({}, data.stats || {});
 }
 
 function getStat(key) {
-  const data = getAchievements();
-  return (data.stats && data.stats[key]) || 0;
+  const stats = getStats();
+  return stats[key] || 0;
 }
 
-function checkAchievements() {
-  const data = getAchievements();
+// dataArg 可选：高频路径把已解析/已更新的内存态直接传进来，省掉一次 getAchievements；
+// 不传时行为与旧版完全一致（从存储/缓存读取）。
+function checkAchievements(dataArg) {
+  const data = dataArg || getAchievements();
   const stats = data.stats || {};
   const unlocked = data.unlocked || {};
 
@@ -11768,6 +11881,19 @@ function _getTopKey(obj) {
     if (v > max) { max = v; top = k; }
   }
   return `${top} (${max})`;
+}
+
+// 页面隐藏 / 卸载时把未落盘的统计写回：
+// - visibilitychange → document.hidden：PC 切标签 / 最小化、移动端切后台都会触发；
+// - pagehide：刷新 / 关闭 / 前进后退（比 beforeunload 更可靠，移动端也不被忽略）。
+// 这样批量窗口不会超过「一次战斗 / 一次节点切换 / 一次页面离开」，不改变持久化语义。
+if (typeof document !== 'undefined' && document.addEventListener) {
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) flushStatWrites();
+  });
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('pagehide', () => { flushStatWrites(); });
 }
 
 // Initialize on load

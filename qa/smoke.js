@@ -1114,6 +1114,157 @@ async function main() {
     ok('卡牌提示转义回归', false, e.message);
   }
 
+  // ---------- 15. 击杀 / 存档路径的同步存储抖动 ----------
+  section('15. 统计批量落盘与存档写盘去重（P2-8）');
+
+  // 背景：击杀 trackStat 旧实现每次都 parse → stringify → setItem，且 checkAchievements 再 parse
+  // 一次成就与一次局外进度；saveGame 在每次节点切换都无条件 stringify + setItem。
+  // 这里用「包装 Storage.prototype 计数」的方式验证：统计改为内存累加 + 边界落盘，存档写盘去重。
+  // 计数只包裹页面里的 Storage 原型（页面 localStorage 与测试共享同一实例），不改变任何行为。
+  ev('(function(){' +
+    'if (window.__p28) return;' +
+    'window.__p28 = { set: 0, get: 0 };' +
+    'var proto = window.Storage.prototype;' +
+    'var os = proto.setItem, og = proto.getItem;' +
+    'proto.setItem = function(k, v){ window.__p28.set++; return os.call(this, k, v); };' +
+    'proto.getItem = function(k){ window.__p28.get++; return og.call(this, k); };' +
+  '})()');
+  const p28Reset = () => ev('window.__p28.set = 0; window.__p28.get = 0;');
+  const p28Set = () => ev('window.__p28.set');
+  const origP28 = ev('JSON.stringify({' +
+    'ach: localStorage.getItem(ACHIEVEMENT_KEY),' +
+    'save: localStorage.getItem(SAVE_KEY),' +
+    'meta: localStorage.getItem(META_KEY)})');
+
+  // 15.1 击杀统计：内存立即可读，但未到落盘边界时不写盘（批量确实发生）
+  let killStat = null;
+  try {
+    ev('startNewRun(); selectClass("mage");');
+    await sleep(120);
+    ev('startBattle("normal")');
+    await sleep(320);
+    // 清空成就存档：让首个击杀必然解锁「初次战斗」并顺带写盘，其余 19 次击杀应保持批量待落盘
+    ev('flushStatWrites(); localStorage.removeItem(ACHIEVEMENT_KEY);' +
+      'G.relics = []; G.player.hp = 100; G.player.maxHp = 100; G.enemy.minions = [];');
+    killStat = JSON.parse(ev(
+      '(function(){' +
+        'var before = getStat("totalKills");' +
+        'window.__p28.set = 0;' +
+        'var killed = 0;' +
+        'for (var i = 0; i < 20; i++) {' +
+          'var m = createMinion(getCardData("wisp"), false);' +
+          'G.enemy.minions.push(m);' +
+          'dealDamage(m, 999, G.player);' +
+          'if (m.dead) killed++;' +
+        '}' +
+        'var raw = localStorage.getItem(ACHIEVEMENT_KEY);' +
+        'var persisted = raw ? ((JSON.parse(raw).stats || {}).totalKills || 0) : 0;' +
+        'return JSON.stringify({ before: before, killed: killed, mem: getStat("totalKills"),' +
+          'persisted: persisted, writes: window.__p28.set });' +
+      '})()'
+    ));
+    ok('击杀统计在内存中立即可读且正确',
+      killStat.killed === 20 && killStat.mem === killStat.before + 20,
+      JSON.stringify(killStat));
+    // 阈值依据：优化前每次击杀都会同步写一次统计（20 次）+ 首杀成就解锁 1 次 = 21 次；
+    // 优化后 20 次击杀里只有「首杀成就解锁」这 1 次顺带写盘，其余 19 次停在内存。
+    ok('批量确实发生：20 次击杀未触发落盘边界，持久化值仍停在首杀而非 20',
+      killStat.persisted < killStat.before + 20 && killStat.persisted >= killStat.before + 1 &&
+        killStat.writes <= 2,
+      'persisted=' + killStat.persisted + ' mem=' + killStat.mem + ' writes=' + killStat.writes);
+  } catch (e) {
+    ok('击杀统计批量落盘', false, e.message);
+  }
+
+  // 15.2 战斗结束：onBattleWon 是真实落盘边界，未落盘增量应一次写回
+  let afterWin = null;
+  try {
+    p28Reset();
+    ev('onBattleWon()');
+    afterWin = JSON.parse(ev(
+      '(function(){' +
+        'var raw = localStorage.getItem(ACHIEVEMENT_KEY);' +
+        'var persisted = raw ? ((JSON.parse(raw).stats || {}).totalKills || 0) : 0;' +
+        'return JSON.stringify({ persisted: persisted, mem: getStat("totalKills"), writes: window.__p28.set });' +
+      '})()'
+    ));
+    ok('战斗结束（onBattleWon）自动把统计批量落盘',
+      afterWin.persisted === afterWin.mem && afterWin.writes <= 2,
+      JSON.stringify(afterWin));
+    // 模拟刷新页面：丢弃内存缓存，完全从 localStorage 重新解析
+    ev('_achCache = null; _achCacheRaw = null;');
+    const reloadedStat = ev('getStat("totalKills")');
+    ok('模拟重新 load 后统计与落盘值一致（持久化语义不变）',
+      reloadedStat === afterWin.persisted,
+      'reloaded=' + reloadedStat + ' persisted=' + afterWin.persisted);
+    ok('一场战斗的同步写盘次数显著下降（20 次击杀 + 战斗结束 flush）',
+      (killStat ? killStat.writes : 99) + afterWin.writes <= 4,
+      'kills=' + (killStat && killStat.writes) + ' flush=' + afterWin.writes +
+        '（优化前：20 次统计写 + 首杀成就 1 次 = 21）');
+  } catch (e) {
+    ok('战斗结束落盘统计', false, e.message);
+  }
+  // 等 onBattleWon 的奖励界面定时器走完，避免干扰后续段落
+  await sleep(900);
+
+  // 15.3 存档字段与 saveGame → continueRun 往返（不得改变存档格式与字段）
+  let saveRoundTrip = null;
+  try {
+    saveRoundTrip = JSON.parse(ev(
+      '(function(){' +
+        'G.gold = 123; G.player.hp = 42; G.player.maxHp = 77; G.act = 1;' +
+        'var deckBefore = G.player.deck.length, relicsBefore = G.relics.length;' +
+        'saveGame();' +
+        'var saved = JSON.parse(localStorage.getItem(SAVE_KEY));' +
+        'continueRun();' +
+        'return JSON.stringify({' +
+          'keys: Object.keys(saved),' +
+          'roundtrip: { gold: G.gold, hp: G.player.hp, maxHp: G.player.maxHp, act: G.act,' +
+            'deck: G.player.deck.length, relics: G.relics.length, hasMap: !!G.map },' +
+          'deckBefore: deckBefore, relicsBefore: relicsBefore' +
+        '});' +
+      '})()'
+    ));
+    const EXPECTED_SAVE_KEYS = [
+      'act', 'attackBonus', 'challengeMods', 'customSeed', 'dailyChallenge', 'difficulty', 'gold',
+      'goldMult', 'manaBoost', 'map', 'mode', 'noRelics', 'numericSnapshot', 'player', 'relics',
+      'saveVersion', 'selectedClass',
+    ];
+    const savedKeys = Array.isArray(saveRoundTrip.keys) ? saveRoundTrip.keys.slice().sort() : [];
+    ok('存档字段集合与优化前一致（白名单未增删）',
+      savedKeys.join(',') === EXPECTED_SAVE_KEYS.join(','),
+      savedKeys.join(','));
+    ok('saveGame → continueRun 往返保持进度（金币 / 生命 / 幕 / 牌组 / 遗物）',
+      saveRoundTrip.roundtrip.gold === 123 && saveRoundTrip.roundtrip.hp === 42 &&
+        saveRoundTrip.roundtrip.maxHp === 77 && saveRoundTrip.roundtrip.act === 1 &&
+        saveRoundTrip.roundtrip.hasMap === true &&
+        saveRoundTrip.roundtrip.deck === saveRoundTrip.deckBefore &&
+        saveRoundTrip.roundtrip.relics === saveRoundTrip.relicsBefore,
+      JSON.stringify(saveRoundTrip));
+  } catch (e) {
+    ok('存档字段与往返', false, e.message);
+  }
+
+  // 15.4 内容未变化时重复 saveGame 不得产生额外写盘（写盘去重）
+  try {
+    ev('saveGame();'); // 先让当前状态与存档对齐
+    p28Reset();
+    const saveRawBefore = ev('localStorage.getItem(SAVE_KEY)');
+    ev('saveGame(); saveGame(); saveGame();');
+    const saveRawAfter = ev('localStorage.getItem(SAVE_KEY)');
+    ok('内容未变化的重复 saveGame 不产生额外写盘',
+      p28Set() === 0, 'setItem=' + p28Set());
+    ok('重复 saveGame 后存档内容逐字节不变',
+      saveRawBefore !== null && saveRawBefore === saveRawAfter);
+  } catch (e) {
+    ok('存档写盘去重', false, e.message);
+  }
+
+  // 还原成就 / 存档 / 局外进度，避免影响最终断言与其他测试
+  ev('(function(o){ var set = function(k, v){ if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); };' +
+    'set(ACHIEVEMENT_KEY, o.ach); set(SAVE_KEY, o.save); set(META_KEY, o.meta);' +
+    'window.__p28.set = 0; window.__p28.get = 0; })(' + origP28 + ')');
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));
