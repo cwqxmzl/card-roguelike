@@ -505,10 +505,19 @@ async function main() {
     const playResult = JSON.parse(
       ev(
         '(function(){' +
-          'function snap(){ return {mana:G.player.mana,hand:G.player.hand.length,' +
-            'minions:G.player.minions.length,enemyHp:G.enemy.hp}; }' +
-          'function changed(b,a){ return a.mana!==b.mana || a.hand!==b.hand ||' +
-            'a.minions!==b.minions || a.enemyHp!==b.enemyHp; }' +
+          'function snap(){ var es=0, ps=0;' +
+            'if (G.enemy && G.enemy.states) { for (var k in G.enemy.states) es += G.enemy.states[k] ? 1 : 0; }' +
+            'if (G.player && G.player.states) { for (var q in G.player.states) ps += G.player.states[q] ? 1 : 0; }' +
+            'return {mana:G.player.mana,hand:G.player.hand.length,' +
+            'minions:G.player.minions.length,enemyHp:G.enemy.hp,' +
+            'enemyMinions:(G.enemy.minions||[]).length,' +
+            'armor:G.player.armor,hp:G.player.hp,weapon:G.player.weapon?1:0,' +
+            'states:es+ps}; }' +
+          // 只看法力不算「有效果」：出牌必然扣费，必须能观察到其它资源 / 盘面 / 状态变化。
+          // 覆盖随从、手牌、敌方英雄、敌方随从、护甲、生命、武器、双方状态层数。
+          'function changed(b,a){ return a.hand!==b.hand || a.minions!==b.minions ||' +
+            'a.enemyHp!==b.enemyHp || a.enemyMinions!==b.enemyMinions ||' +
+            'a.armor!==b.armor || a.hp!==b.hp || a.weapon!==b.weapon || a.states!==b.states; }' +
           'function clearTargeting(){ if (G.battle && G.battle.targetingMode){' +
             'G.battle.targetingMode=null; G.battle.selectedMinion=null; } }' +
           'var tried=[];' +
@@ -540,10 +549,17 @@ async function main() {
     if (playResult.played) {
       const cost = playResult.before.mana - playResult.after.mana;
       ok('出牌消耗法力', cost > 0, '减少 ' + cost);
+      const pb = playResult.before;
+      const pa = playResult.after;
       const effected =
-        playResult.after.minions > playResult.before.minions || // 随从上场
-        playResult.after.hand !== playResult.before.hand ||     // 抽牌 / 弃牌类效果
-        playResult.after.enemyHp < playResult.before.enemyHp;   // 直接伤害
+        pa.minions > pb.minions ||                 // 随从上场
+        pa.hand !== pb.hand ||                     // 抽牌 / 弃牌类效果
+        pa.enemyHp !== pb.enemyHp ||               // 直接伤害 / 治疗敌方（含敌方自伤）
+        pa.enemyMinions !== pb.enemyMinions ||     // 解场 / 敌方召唤
+        pa.armor !== pb.armor ||                   // 护甲
+        pa.hp !== pb.hp ||                         // 治疗 / 自伤
+        pa.weapon !== pb.weapon ||                 // 装备武器
+        pa.states !== pb.states;                   // 施加/移除状态（冻结、易伤等）
       ok('出牌产生了实际效果', effected,
         JSON.stringify(playResult.before) + ' -> ' + JSON.stringify(playResult.after));
     }
