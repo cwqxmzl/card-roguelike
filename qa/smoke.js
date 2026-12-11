@@ -155,6 +155,8 @@ async function main() {
   }
   ok('所有脚本源码语法可解析', syntaxErrors === 0, syntaxErrors + ' 个文件解析失败');
   ok('样式源文件存在', fs.existsSync(path.join(ROOT, 'css', 'style.css')));
+  // 旧版入口曾与主入口并存且只加载部分模块，容易误改；已移除，防止回潮
+  ok('旧版入口 card_roguelike.html 已移除', !fs.existsSync(path.join(ROOT, 'card_roguelike.html')));
 
   // ---------- 2. 加载层 ----------
   section('2. 页面加载（jsdom + 真实 HTTP）');

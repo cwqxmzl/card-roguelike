@@ -94,7 +94,6 @@ card-roguelike/
 │   ├── events.js         随机事件
 │   ├── meta.js           局外进度 / 设置 / 音频
 │   └── daily.js          每日挑战 / 成就
-├── card_roguelike.html   ← 旧版单页快照（仅加载 11 个模块，缺 mechanics/daily/i18n/numeric-config）
 ├── qa/smoke.js           ← 冒烟测试（页面可启动 / 可开局）
 ├── qa/validate-data.js   ← 数据完整性校验（卡牌 / 卡组 / 遗物等引用自洽）
 ├── .github/workflows/ci.yml
@@ -108,10 +107,7 @@ npm run build        # 重新生成 index.html
 npm run check:build  # 只检查产物是否与源码同步，不写文件
 ```
 
-> ⚠️ 两个易踩点：
-> 1. `index.html` 是**生成产物**，直接改它会在下次构建时被覆盖。
-> 2. `card_roguelike.html` 是模块化拆分之前的旧版快照，**功能落后于 `index.html`**
->    （缺进阶机制、每日挑战、多语言等），请以 `index.html` 为准。
+> ⚠️ `index.html` 是**生成产物**，直接改它会在下次构建时被覆盖。
 
 ## ✅ 测试
 
