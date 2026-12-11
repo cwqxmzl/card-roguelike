@@ -5,6 +5,11 @@
 // ===================== GAME STATE =====================
 let G = null;
 
+// 手牌上限的基础值。局外强化 max_hand 是「每局生效」的效果，而 GAME_CONFIG 是全局单例，
+// 若直接 += 会在同一页面内每开一局就累加一次（死亡 → 轮回再启 很常见），
+// 使强化等级被无限放大直到上限。因此记录基础值，每局都从基础值重算。
+const BASE_MAX_HAND_SIZE = GAME_CONFIG.battle.maxHandSize;
+
 function initGame(classId) {
   const cls = CLASSES[classId] || CLASSES.mage;
   G = {
@@ -68,9 +73,8 @@ function initGame(classId) {
     }
   }
   // 第9轮：手牌扩容（最大手牌+等级，上限15）
-  if (upgrades.max_hand) {
-    GAME_CONFIG.battle.maxHandSize = Math.min(15, GAME_CONFIG.battle.maxHandSize + upgrades.max_hand);
-  }
+  // 每局从基础值重算，避免在同一页面内多次开局时把强化效果反复累加。
+  GAME_CONFIG.battle.maxHandSize = Math.min(15, BASE_MAX_HAND_SIZE + (upgrades.max_hand || 0));
 
   // Meta upgrade: card_upgrade - upgrade 2 random starting cards per level
   if (upgrades.card_upgrade) {

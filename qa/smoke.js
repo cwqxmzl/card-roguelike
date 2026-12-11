@@ -633,6 +633,109 @@ async function main() {
     ok('英雄技能边界', false, e.message);
   }
 
+  // ---------- 9. 局外强化与抽牌 / 亡语边界 ----------
+  section('9. 局外强化与抽牌 / 亡语边界');
+
+  // 9.1 手牌扩容是「每局生效」的效果，不能在同一页面内跨局累加
+  try {
+    const origMeta = ev('localStorage.getItem(META_KEY)');
+    ev('localStorage.setItem(META_KEY, JSON.stringify({shards: 999, upgrades: {max_hand: 1}}))');
+    const sizes = [];
+    for (let i = 0; i < 5; i++) {
+      ev('selectClass("mage")');
+      sizes.push(ev('GAME_CONFIG.battle.maxHandSize'));
+    }
+    ok('手牌扩容不因重复开局累加', sizes.every((v) => v === 11), JSON.stringify(sizes));
+
+    ev('localStorage.setItem(META_KEY, JSON.stringify({shards: 999, upgrades: {max_hand: 3}}))');
+    ev('selectClass("mage")');
+    ok('手牌扩容按等级重算', ev('GAME_CONFIG.battle.maxHandSize') === 13,
+      String(ev('GAME_CONFIG.battle.maxHandSize')));
+
+    ev('localStorage.setItem(META_KEY, JSON.stringify({shards: 0, upgrades: {}}))');
+    ev('selectClass("mage")');
+    ok('无强化时手牌上限回到基础值', ev('GAME_CONFIG.battle.maxHandSize') === 10,
+      String(ev('GAME_CONFIG.battle.maxHandSize')));
+
+    // 还原原有 meta，避免影响其他环境
+    if (origMeta === null) ev('localStorage.removeItem(META_KEY)');
+    else ev('localStorage.setItem(META_KEY, ' + JSON.stringify(origMeta) + ')');
+  } catch (e) {
+    ok('手牌扩容跨局不累加', false, e.message);
+  }
+
+  // 9.2 手牌已满时抽牌：进弃牌堆（burn），手牌不超上限
+  try {
+    ev('startBattle("normal")');
+    await sleep(320);
+    ev('G.player.hp = 100; G.player.maxHp = 100; G.relics = [];');
+    ev('(function(){ G.player.hand = []; for (var i=0;i<GAME_CONFIG.battle.maxHandSize;i++)' +
+      'G.player.hand.push(Object.assign({}, getCardData("wisp"), {uid: uid()}));' +
+      'G.player.drawPile = [Object.assign({}, getCardData("murloc"), {uid: uid()})];' +
+      'G.player.discardPile = []; drawCard(G.player, true); })()');
+    ok('手牌满时抽牌不超上限', ev('G.player.hand.length') === ev('GAME_CONFIG.battle.maxHandSize'),
+      String(ev('G.player.hand.length')));
+    ok('手牌满时抽到的牌进入弃牌堆', ev('G.player.discardPile.length') === 1,
+      String(ev('G.player.discardPile.length')));
+  } catch (e) {
+    ok('手牌满抽牌边界', false, e.message);
+  }
+
+  // 9.3 牌库抽空后进入疲劳，伤害逐次递增
+  try {
+    ev('G.player.hand = []; G.player.drawPile = []; G.player.fatigue = 0; G.player.hp = 100;');
+    ev('for (var i = 0; i < 5; i++) drawCard(G.player, true);');
+    ok('牌库空时疲劳层数递增', ev('G.player.fatigue') === 5, String(ev('G.player.fatigue')));
+    ok('疲劳伤害累计生效', ev('G.player.hp') === 85, String(ev('G.player.hp')));
+  } catch (e) {
+    ok('疲劳边界', false, e.message);
+  }
+
+  // 9.4 亡语：召唤型随从死亡后召唤新随从
+  try {
+    ev('G.player.minions = [createMinion(getCardData("undead_knight"), true)];');
+    ev('dealDamage(G.player.minions[0], 999, G.enemy); cleanupDeadMinions();');
+    const names = JSON.parse(ev('JSON.stringify(G.player.minions.map(function(m){return m.name;}))'));
+    ok('亡语召唤出随从', names.length === 1 && names[0] !== '亡灵骑士', JSON.stringify(names));
+  } catch (e) {
+    ok('亡语召唤', false, e.message);
+  }
+
+  // 9.5 亡语：对敌方英雄造成伤害（blood_imp 亡语打脸 1 点）
+  try {
+    ev('G.player.hp = 100; G.enemy.minions = [createMinion(getCardData("blood_imp"), false)];');
+    ev('dealDamage(G.enemy.minions[0], 999, G.player); cleanupDeadMinions();');
+    ok('亡语对英雄造成伤害', ev('G.player.hp') === 99, String(ev('G.player.hp')));
+  } catch (e) {
+    ok('亡语伤害', false, e.message);
+  }
+
+  // 9.6 无限模式：幕数超出常规范围时仍能正常开始首领战
+  try {
+    ev('G.mode = "endless"; G.act = 10; startBattle("boss");');
+    ok('无限模式可开始首领战',
+      ev('!!(G.enemy && G.enemy.hp > 0 && G.battle.isPlayerTurn)') === true,
+      String(ev('G.enemy && G.enemy.name')));
+    ok('无限模式幕数保持', ev('G.act') === 10, String(ev('G.act')));
+  } catch (e) {
+    ok('无限模式边界', false, e.message);
+  }
+
+  // 9.7 满场时打出「需要选目标的战吼随从」不应进入指向模式
+  try {
+    ev('G.act = 0; startBattle("normal"); G.player.hp = 100;');
+    await sleep(300);
+    ev('(function(){ G.player.minions = []; for (var i=0;i<GAME_CONFIG.battle.maxMinions;i++)' +
+      'G.player.minions.push(createMinion(getCardData("wisp"), true)); })()');
+    ev('G.enemy.minions = [createMinion(getCardData("wisp"), false)];');
+    ev('G.player.hand = [Object.assign({}, getCardData("fire_elemental"), {uid: uid()})]; G.player.mana = 10;');
+    ev('playCard(G.player.hand[0], 0)');
+    ok('满场时战吼目标牌不进入指向模式', ev('!G.battle.targetingMode') === true, String(ev('G.battle.targetingMode')));
+    ok('满场时战吼目标牌手牌保留', ev('G.player.hand.length') === 1, String(ev('G.player.hand.length')));
+  } catch (e) {
+    ok('满场战吼目标', false, e.message);
+  }
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));
