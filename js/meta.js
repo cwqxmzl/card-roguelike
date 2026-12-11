@@ -653,7 +653,9 @@ showScreen('menu');
 
 // Keyboard shortcuts (desktop)
 document.addEventListener('keydown', (e) => {
-  if (!G || !G.battle || G.battle.ended) return;
+  // 必须处于真实战斗：地图界面的占位 G.battle 存在但 G.enemy 为空，
+  // 直接放行会导致 Enter/空格 触发 endTurn 访问 null.hp 报错。
+  if (!G || !G.battle || G.battle.ended || !G.enemy) return;
   // 第15轮：数字键快速打出手牌（避开输入框）
   const tag = (e.target && e.target.tagName) || '';
   if (tag !== 'INPUT' && tag !== 'TEXTAREA' && G.battle.isPlayerTurn && !G.battle.targetingMode) {

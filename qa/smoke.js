@@ -525,6 +525,31 @@ async function main() {
       ev('G.player.hp + "/" + G.player.maxHp'));
   }
 
+  // ---------- 7. 地图界面键盘快捷键不应触发战斗逻辑 ----------
+  section('7. 地图界面按 Enter/空格 不应报错');
+
+  try {
+    // 复现 initGame 之后的真实状态：占位 G.battle 存在（ended 为 false），但尚未进入战斗
+    ev('G.enemy = null; G.battle.ended = false; G.battle.isPlayerTurn = true;' +
+      'G.battle.turnPhase = "player";');
+    const turnPhaseBefore = ev('G.battle.turnPhase');
+    const errorsBefore = runtimeErrors.length;
+
+    // 这两个键在战斗中被映射为「结束回合」，在地图上必须被安全忽略
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    await sleep(120);
+
+    ok('地图界面按 Enter/空格 无运行时错误',
+      runtimeErrors.length === errorsBefore,
+      runtimeErrors.slice(errorsBefore).slice(0, 2).join(' | '));
+    ok('地图界面按键未改动战斗状态',
+      ev('G.battle.turnPhase') === turnPhaseBefore && ev('G.battle.isPlayerTurn') === true,
+      String(ev('G.battle.turnPhase')) + '/' + String(ev('G.battle.isPlayerTurn')));
+  } catch (e) {
+    ok('地图界面键盘安全', false, e.message);
+  }
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));

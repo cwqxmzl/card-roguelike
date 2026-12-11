@@ -1,4 +1,4 @@
-﻿/* card-roguelike — battle module
+/* card-roguelike — battle module
    Split from card_roguelike.html inline <script> for maintainability.
    Classic script loaded via <script src>; shares global scope with siblings. */
 
@@ -294,7 +294,10 @@ function startPlayerTurn() {
 }
 
 function endTurn() {
-  if (G.battle.ended || !G.battle.isPlayerTurn) return;
+  if (!G.battle || G.battle.ended || !G.battle.isPlayerTurn) return;
+  // 地图界面也会存在一个占位 G.battle（ended:false），但此时 G.enemy 为 null；
+  // 若不加此守卫，在地图上按 Enter/空格 结束回合会抛 TypeError（读取 null.hp）。
+  if (!G.enemy) return;
   // 第10轮：时空穿梭额外回合（连续玩家回合，敌方不动）
   if (G.battle.extraTurn) {
     G.battle.extraTurn = false;
