@@ -710,11 +710,16 @@ document.addEventListener('keydown', (e) => {
 function buildCardTooltipHtml(card) {
   const typeNames = { minion: '随从', spell: '法术', weapon: '武器' };
   const rarityNames = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
-  let h = `<div style="font-size:14px;font-weight:bold;color:var(--gold);">${card.name || '未知'}${card.upgraded ? ' ✨' : ''}</div>`;
-  h += `<div style="font-size:11px;color:#888;margin-top:2px;">${typeNames[card.type] || ''}${card.rarity ? ' · ' + (rarityNames[card.rarity] || card.rarity) : ''} · 费用${card.cost || 0}</div>`;
+  // 卡牌名 / 描述 / 稀有度文案可能来自 localStorage 读档快照，拼 innerHTML 前必须转义
+  // （本函数的返回值最终由 render-battle.js 写入 #card-tooltip）。颜色 / class 等结构值不转义。
+  const name = escapeHtml(card.name || '未知');
+  const text = card.text ? escapeHtml(card.text) : '';
+  const rarity = card.rarity ? escapeHtml(rarityNames[card.rarity] || card.rarity) : '';
+  let h = `<div style="font-size:14px;font-weight:bold;color:var(--gold);">${name}${card.upgraded ? ' ✨' : ''}</div>`;
+  h += `<div style="font-size:11px;color:#888;margin-top:2px;">${typeNames[card.type] || ''}${card.rarity ? ' · ' + rarity : ''} · 费用${card.cost || 0}</div>`;
   if (card.type === 'minion') h += `<div style="font-size:12px;color:#aaa;">攻击${card.attack} / 生命${card.hp}</div>`;
   else if (card.type === 'weapon') h += `<div style="font-size:12px;color:#aaa;">攻击${card.attack} / 耐久${card.durability}</div>`;
-  if (card.text) h += `<div style="font-size:12px;color:#ccc;margin-top:4px;line-height:1.5;">${card.text}</div>`;
+  if (text) h += `<div style="font-size:12px;color:#ccc;margin-top:4px;line-height:1.5;">${text}</div>`;
   if (card.lifesteal) h += '<div style="font-size:11px;color:#ff6464;">🩸 吸血</div>';
   if (card.poisonous) h += '<div style="font-size:11px;color:#66ff66;">☠ 剧毒</div>';
   if (card.taunt) h += '<div style="font-size:11px;color:#ffd700;">🛡 嘲讽</div>';

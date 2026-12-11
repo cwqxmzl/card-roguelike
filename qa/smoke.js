@@ -1013,6 +1013,107 @@ async function main() {
     ok('存档 → 继续游戏状态恢复', false, e.message);
   }
 
+  // ---------- 14. P2 收尾回归：成就可达性 / 多语言入口 / 卡牌提示转义 ----------
+  section('14. 无尽成就 / 多语言入口 / 卡牌提示转义（P2 收尾）');
+
+  // 历史缺陷：first_victory_endless 被写在 `mode !== 'endless'` 分支内部，条件与分支互斥，
+  // 无尽模式永远进不了该分支 → 成就永久不可达。这里真实调用 completeNode() 走两条路径。
+  const origPersist = ev('JSON.stringify({' +
+    'ach: localStorage.getItem(ACHIEVEMENT_KEY),' +
+    'meta: localStorage.getItem(META_KEY),' +
+    'save: localStorage.getItem(SAVE_KEY),' +
+    'analytics: localStorage.getItem(ANALYTICS_KEY)})');
+  try {
+    const endlessResult = JSON.parse(ev(
+      '(function(){' +
+        'localStorage.removeItem(ACHIEVEMENT_KEY);' +
+        'G.mode = "endless"; G.act = 2; G.difficulty = "normal"; G.selectedClass = "mage";' +
+        'G.dailyChallenge = false; G.challengeMods = []; G.gold = 0; G.relics = [];' +
+        'G.player.hp = 60; G.player.maxHp = 70;' +
+        'G.map = { act: 2, rows: [[], []] };' +
+        'G.currentNode = { id: "boss-test", type: "boss", completed: false, available: true, row: 0, connections: [] };' +
+        'completeNode();' +
+        'return JSON.stringify({ act: G.act, hasMap: !!G.map,' +
+          'endless: isAchievementUnlocked("first_victory_endless"),' +
+          'standard: isAchievementUnlocked("first_victory") });' +
+      '})()'
+    ));
+    ok('无尽模式打完第 3 幕 Boss 后解锁「无尽征途」', endlessResult.endless === true,
+      JSON.stringify(endlessResult));
+    ok('无尽模式不会误发标准模式成就「初次通关」', endlessResult.standard === false,
+      JSON.stringify(endlessResult));
+    ok('无尽模式通关后继续生成下一幕地图（不被当成终局）',
+      endlessResult.act === 3 && endlessResult.hasMap === true,
+      JSON.stringify({ act: endlessResult.act, hasMap: endlessResult.hasMap }));
+
+    const standardResult = JSON.parse(ev(
+      '(function(){' +
+        'localStorage.removeItem(ACHIEVEMENT_KEY);' +
+        'G.mode = "standard"; G.act = 2; G.difficulty = "normal"; G.selectedClass = "mage";' +
+        'G.dailyChallenge = false; G.challengeMods = []; G.gold = 0; G.relics = [];' +
+        'G.player.hp = 60; G.player.maxHp = 70;' +
+        'G.map = { act: 2, rows: [[], []] };' +
+        'G.currentNode = { id: "boss-test", type: "boss", completed: false, available: true, row: 0, connections: [] };' +
+        'completeNode();' +
+        'return JSON.stringify({ standard: isAchievementUnlocked("first_victory"),' +
+          'endless: isAchievementUnlocked("first_victory_endless") });' +
+      '})()'
+    ));
+    ok('普通模式通关仍解锁「初次通关」', standardResult.standard === true, JSON.stringify(standardResult));
+    ok('普通模式通关不误发「无尽征途」', standardResult.endless === false, JSON.stringify(standardResult));
+  } catch (e) {
+    ok('无尽模式成就可达性', false, e.message);
+  }
+  // 还原成就 / 局外进度 / 存档 / 埋点，避免影响后续断言与其他测试
+  ev('(function(o){ var set = function(k, v){ if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); };' +
+    'set(ACHIEVEMENT_KEY, o.ach); set(META_KEY, o.meta); set(SAVE_KEY, o.save); set(ANALYTICS_KEY, o.analytics); })(' +
+    origPersist + ')');
+
+  // 历史缺陷：applyI18n() 只处理 [data-i18n]，但模板里一个都没有，设置面板的
+  // 「语言 / Language」按钮点了没有任何变化。完整本地化超出本次范围，按“明确移除空转入口”
+  // 处理：模板与产物都不再出现该按钮 / 设置行；i18n.js 脚手架保留供将来扩展（README 已注明）。
+  const templateSrc = fs.readFileSync(path.join(ROOT, 'index.template.html'), 'utf8');
+  ok('模板中不再出现空转的语言切换按钮',
+    !/toggleLanguage\s*\(/.test(templateSrc) && !/语言\s*\/\s*Language/.test(templateSrc));
+  ok('构建产物中不再出现空转的语言切换按钮',
+    !/onclick="toggleLanguage\(\)"/.test(html) && !/语言\s*\/\s*Language/.test(html));
+  ok('i18n 脚手架仍保留（将来扩展用）', defined('I18N_TEXTS') === 'object');
+
+  // 历史缺陷：buildCardTooltipHtml 把 card.name / card.text 直接拼进 HTML，最终写 innerHTML；
+  // 卡牌可由 continueRun 从 localStorage 快照恢复，因此这是可从存档注入的 HTML 自注入面。
+  try {
+    const tipResult = JSON.parse(ev(
+      '(function(){' +
+        'var evil = { name: "<img src=x onerror=window.__tooltipXss=1>", type: "minion",' +
+          ' attack: 2, hp: 3, cost: 1, rarity: "common",' +
+          ' text: "<b>坏描述</b><img src=y onerror=window.__tooltipXss=2>" };' +
+        'var html = buildCardTooltipHtml(evil);' +
+        'var probe = document.createElement("div"); probe.innerHTML = html;' +
+        'var normalCard = getCardData("wisp");' +
+        'var normal = buildCardTooltipHtml(normalCard);' +
+        'return JSON.stringify({' +
+          'rawImg: /<img/i.test(html),' +
+          'escapedImg: html.indexOf("&lt;img") >= 0,' +
+          'escapedText: html.indexOf("&lt;b&gt;") >= 0,' +
+          'domImgs: probe.querySelectorAll("img").length,' +
+          'domScripts: probe.querySelectorAll("script").length,' +
+          'xssFlag: typeof window.__tooltipXss,' +
+          'normalOk: normal.indexOf(normalCard.name) >= 0 &&' +
+            ' (!normalCard.text || normal.indexOf(normalCard.text) >= 0)' +
+        '});' +
+      '})()'
+    ));
+    ok('恶意卡牌名 / 描述被转义（提示 HTML 中无未转义 <img）',
+      tipResult.rawImg === false && tipResult.escapedImg === true && tipResult.escapedText === true,
+      JSON.stringify(tipResult));
+    ok('恶意提示内容不会在 DOM 中产生元素 / 脚本 / 全局副作用',
+      tipResult.domImgs === 0 && tipResult.domScripts === 0 && tipResult.xssFlag === 'undefined',
+      JSON.stringify({ imgs: tipResult.domImgs, scripts: tipResult.domScripts, flag: tipResult.xssFlag }));
+    ok('正常卡牌的提示仍展示名称与描述（转义不影响显示）', tipResult.normalOk === true);
+  } catch (e) {
+    ok('卡牌提示转义回归', false, e.message);
+  }
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));

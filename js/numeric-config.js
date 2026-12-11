@@ -52,15 +52,6 @@ const NumericConfig = {
 
 // ===================== 统一计算函数 =====================
 
-// 敌人属性按幕/层缩放：hp = baseHp * ENEMY_HP_SCALE^act，atk = baseAtk * ENEMY_ATK_SCALE^act
-// 新敌人只写基础面板，运行时调用本函数生成实例，避免业务里写死倍率。
-function scaleEnemyStats(baseHp, baseAtk, act) {
-  return {
-    hp: Math.round(baseHp * Math.pow(NumericConfig.ENEMY_HP_SCALE, act)),
-    atk: Math.round(baseAtk * Math.pow(NumericConfig.ENEMY_ATK_SCALE, act)),
-  };
-}
-
 // 状态层数钳位：防无限叠加（力量/中毒/易伤等统一走此上限）
 function clampStatusStack(stacks) {
   return Math.min(Math.max(0, stacks | 0), NumericConfig.MAX_STATUS_STACK);
@@ -89,16 +80,4 @@ function restoreNumericSnapshot(snap) {
       }
     }
   }
-}
-
-// 统一攻击伤害计算（与 dealDamage 配合的可选入口）
-// 返回经力量/虚弱/易伤修正后的数值；实际扣血仍走 dealDamage（统一处理护甲与死亡中断）
-function calcAttackDamage(attacker, target, baseDmg) {
-  let dmg = baseDmg;
-  if (typeof hasStatus === 'function') {
-    if (hasStatus(attacker, 'strength')) dmg += attacker.states.strength.stacks;
-    if (hasStatus(attacker, 'weak')) dmg = dmg * NumericConfig.WEAK_MULTI;
-    if (hasStatus(target, 'vulnerable')) dmg = dmg * NumericConfig.VULNERABLE_MULTI;
-  }
-  return clampDamage(dmg);
 }

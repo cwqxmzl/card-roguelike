@@ -2758,20 +2758,6 @@ html.fast-forward *::after {
 
       </div>
 
-      <div class="settings-row">
-
-        <div>
-
-          <div class="settings-label">🌐 语言 / Language</div>
-
-          <div class="settings-desc">切换中英文界面</div>
-
-        </div>
-
-        <button class="overlay-btn" style="padding:4px 12px;font-size:12px;min-height:28px;" onclick="toggleLanguage()">中文 / EN</button>
-
-      </div>
-
       <div style="margin-top:16px;padding:10px;background:rgba(0,0,0,0.3);border-radius:8px;font-size:12px;color:#888;line-height:1.6;">
 
         <div style="color:var(--gold);margin-bottom:4px;">操作提示</div>
@@ -4559,6 +4545,18 @@ function getCardCost(card) {
 }
 
 function uid() { return rng().toString(36).substr(2, 9); }
+
+// 通用 HTML 文本转义：任何来自存档 / 卡牌数据（可能被 localStorage 快照改写）的字符串，
+// 在拼进 innerHTML 之前都必须先经过这里，否则会被当成标签解析（自注入面）。
+// 只转义文本内容，不要用它处理颜色 / class 等结构值。
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 </script>
 
 <!-- js/numeric-config.js -->
@@ -4617,15 +4615,6 @@ const NumericConfig = {
 
 // ===================== 统一计算函数 =====================
 
-// 敌人属性按幕/层缩放：hp = baseHp * ENEMY_HP_SCALE^act，atk = baseAtk * ENEMY_ATK_SCALE^act
-// 新敌人只写基础面板，运行时调用本函数生成实例，避免业务里写死倍率。
-function scaleEnemyStats(baseHp, baseAtk, act) {
-  return {
-    hp: Math.round(baseHp * Math.pow(NumericConfig.ENEMY_HP_SCALE, act)),
-    atk: Math.round(baseAtk * Math.pow(NumericConfig.ENEMY_ATK_SCALE, act)),
-  };
-}
-
 // 状态层数钳位：防无限叠加（力量/中毒/易伤等统一走此上限）
 function clampStatusStack(stacks) {
   return Math.min(Math.max(0, stacks | 0), NumericConfig.MAX_STATUS_STACK);
@@ -4655,24 +4644,15 @@ function restoreNumericSnapshot(snap) {
     }
   }
 }
-
-// 统一攻击伤害计算（与 dealDamage 配合的可选入口）
-// 返回经力量/虚弱/易伤修正后的数值；实际扣血仍走 dealDamage（统一处理护甲与死亡中断）
-function calcAttackDamage(attacker, target, baseDmg) {
-  let dmg = baseDmg;
-  if (typeof hasStatus === 'function') {
-    if (hasStatus(attacker, 'strength')) dmg += attacker.states.strength.stacks;
-    if (hasStatus(attacker, 'weak')) dmg = dmg * NumericConfig.WEAK_MULTI;
-    if (hasStatus(target, 'vulnerable')) dmg = dmg * NumericConfig.VULNERABLE_MULTI;
-  }
-  return clampDamage(dmg);
-}
 </script>
 
 <!-- js/i18n.js -->
 <script>
-/* card-roguelike — i18n (internationalization) framework
+/* card-roguelike — i18n (internationalization) framework — 脚手架，尚未接入界面
    Lightweight text key system with Chinese (default) and English support.
+   注意：当前 UI 中没有任何 [data-i18n] 消费者，设置面板也不提供语言切换入口。
+   与其留一个点了没反应的按钮，不如明确移除入口（半翻译的界面比不翻译更糟）；
+   本文件仅为将来完整本地化保留。见 README「多语言」说明。
    Classic script loaded via <script src>; shares global scope with siblings. */
 
 const I18N_KEY = 'shadow_rift_lang';
@@ -4813,10 +4793,6 @@ function setLanguage(lang) {
     try { localStorage.setItem(I18N_KEY, lang); } catch(e) {}
     applyI18n();
   }
-}
-
-function getLanguage() {
-  return currentLang;
 }
 
 function loadLanguage() {
@@ -5330,6 +5306,14 @@ function completeNode() {
     const mode = G.mode || 'endless';
     G.act++;
     const victoryAt = mode === 'sprint' ? 1 : 3;
+    // 无尽模式没有“终局”：打完 3 幕 Boss 后继续生成更强的地图，永远进不了下面的
+    // 通关分支。此前 first_victory_endless 的判断被写在 `mode !== 'endless'` 分支内部，
+    // 条件与分支互斥、成就没有任何可达路径。按成就定义「通关无限模式（3幕后继续）」，
+    // 在无尽模式首次打完第 3 幕 Boss 时单独解锁；标准/极速模式的成就逻辑不变。
+    if (mode === 'endless' && G.act >= victoryAt &&
+        !isAchievementUnlocked('first_victory_endless')) {
+      unlockAchievement('first_victory_endless');
+    }
     if (mode !== 'endless' && G.act >= victoryAt) {
       clearSave();
       saveMetaProgress('victory');
@@ -5341,7 +5325,6 @@ function completeNode() {
       trackEvent('difficulty_pick', G.difficulty || 'normal');
       if (!isAchievementUnlocked('first_victory')) unlockAchievement('first_victory');
       if (G.difficulty === 'hard' && !isAchievementUnlocked('first_victory_hard')) unlockAchievement('first_victory_hard');
-      if (G.mode === 'endless' && !isAchievementUnlocked('first_victory_endless')) unlockAchievement('first_victory_endless');
       if (G.mode === 'sprint' && !isAchievementUnlocked('first_victory_sprint')) unlockAchievement('first_victory_sprint');
       if (G.player.hp <= 1 && !isAchievementUnlocked('low_hp_victory')) unlockAchievement('low_hp_victory');
       if (G.relics.length === 1 && !isAchievementUnlocked('no_relic_run')) unlockAchievement('no_relic_run');
@@ -11179,11 +11162,16 @@ document.addEventListener('keydown', (e) => {
 function buildCardTooltipHtml(card) {
   const typeNames = { minion: '随从', spell: '法术', weapon: '武器' };
   const rarityNames = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
-  let h = `<div style="font-size:14px;font-weight:bold;color:var(--gold);">${card.name || '未知'}${card.upgraded ? ' ✨' : ''}</div>`;
-  h += `<div style="font-size:11px;color:#888;margin-top:2px;">${typeNames[card.type] || ''}${card.rarity ? ' · ' + (rarityNames[card.rarity] || card.rarity) : ''} · 费用${card.cost || 0}</div>`;
+  // 卡牌名 / 描述 / 稀有度文案可能来自 localStorage 读档快照，拼 innerHTML 前必须转义
+  // （本函数的返回值最终由 render-battle.js 写入 #card-tooltip）。颜色 / class 等结构值不转义。
+  const name = escapeHtml(card.name || '未知');
+  const text = card.text ? escapeHtml(card.text) : '';
+  const rarity = card.rarity ? escapeHtml(rarityNames[card.rarity] || card.rarity) : '';
+  let h = `<div style="font-size:14px;font-weight:bold;color:var(--gold);">${name}${card.upgraded ? ' ✨' : ''}</div>`;
+  h += `<div style="font-size:11px;color:#888;margin-top:2px;">${typeNames[card.type] || ''}${card.rarity ? ' · ' + rarity : ''} · 费用${card.cost || 0}</div>`;
   if (card.type === 'minion') h += `<div style="font-size:12px;color:#aaa;">攻击${card.attack} / 生命${card.hp}</div>`;
   else if (card.type === 'weapon') h += `<div style="font-size:12px;color:#aaa;">攻击${card.attack} / 耐久${card.durability}</div>`;
-  if (card.text) h += `<div style="font-size:12px;color:#ccc;margin-top:4px;line-height:1.5;">${card.text}</div>`;
+  if (text) h += `<div style="font-size:12px;color:#ccc;margin-top:4px;line-height:1.5;">${text}</div>`;
   if (card.lifesteal) h += '<div style="font-size:11px;color:#ff6464;">🩸 吸血</div>';
   if (card.poisonous) h += '<div style="font-size:11px;color:#66ff66;">☠ 剧毒</div>';
   if (card.taunt) h += '<div style="font-size:11px;color:#ffd700;">🛡 嘲讽</div>';

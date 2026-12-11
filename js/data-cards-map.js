@@ -48,3 +48,14 @@ function getCardCost(card) {
 
 function uid() { return rng().toString(36).substr(2, 9); }
 
+// 通用 HTML 文本转义：任何来自存档 / 卡牌数据（可能被 localStorage 快照改写）的字符串，
+// 在拼进 innerHTML 之前都必须先经过这里，否则会被当成标签解析（自注入面）。
+// 只转义文本内容，不要用它处理颜色 / class 等结构值。
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}

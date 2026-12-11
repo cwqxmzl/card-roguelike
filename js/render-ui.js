@@ -178,6 +178,14 @@ function completeNode() {
     const mode = G.mode || 'endless';
     G.act++;
     const victoryAt = mode === 'sprint' ? 1 : 3;
+    // 无尽模式没有“终局”：打完 3 幕 Boss 后继续生成更强的地图，永远进不了下面的
+    // 通关分支。此前 first_victory_endless 的判断被写在 `mode !== 'endless'` 分支内部，
+    // 条件与分支互斥、成就没有任何可达路径。按成就定义「通关无限模式（3幕后继续）」，
+    // 在无尽模式首次打完第 3 幕 Boss 时单独解锁；标准/极速模式的成就逻辑不变。
+    if (mode === 'endless' && G.act >= victoryAt &&
+        !isAchievementUnlocked('first_victory_endless')) {
+      unlockAchievement('first_victory_endless');
+    }
     if (mode !== 'endless' && G.act >= victoryAt) {
       clearSave();
       saveMetaProgress('victory');
@@ -189,7 +197,6 @@ function completeNode() {
       trackEvent('difficulty_pick', G.difficulty || 'normal');
       if (!isAchievementUnlocked('first_victory')) unlockAchievement('first_victory');
       if (G.difficulty === 'hard' && !isAchievementUnlocked('first_victory_hard')) unlockAchievement('first_victory_hard');
-      if (G.mode === 'endless' && !isAchievementUnlocked('first_victory_endless')) unlockAchievement('first_victory_endless');
       if (G.mode === 'sprint' && !isAchievementUnlocked('first_victory_sprint')) unlockAchievement('first_victory_sprint');
       if (G.player.hp <= 1 && !isAchievementUnlocked('low_hp_victory')) unlockAchievement('low_hp_victory');
       if (G.relics.length === 1 && !isAchievementUnlocked('no_relic_run')) unlockAchievement('no_relic_run');

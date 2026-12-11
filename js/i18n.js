@@ -1,5 +1,8 @@
-/* card-roguelike — i18n (internationalization) framework
+/* card-roguelike — i18n (internationalization) framework — 脚手架，尚未接入界面
    Lightweight text key system with Chinese (default) and English support.
+   注意：当前 UI 中没有任何 [data-i18n] 消费者，设置面板也不提供语言切换入口。
+   与其留一个点了没反应的按钮，不如明确移除入口（半翻译的界面比不翻译更糟）；
+   本文件仅为将来完整本地化保留。见 README「多语言」说明。
    Classic script loaded via <script src>; shares global scope with siblings. */
 
 const I18N_KEY = 'shadow_rift_lang';
@@ -140,10 +143,6 @@ function setLanguage(lang) {
     try { localStorage.setItem(I18N_KEY, lang); } catch(e) {}
     applyI18n();
   }
-}
-
-function getLanguage() {
-  return currentLang;
 }
 
 function loadLanguage() {
