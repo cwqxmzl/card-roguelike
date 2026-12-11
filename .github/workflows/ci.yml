@@ -8,7 +8,7 @@ on:
 
 jobs:
   smoke:
-    name: 冒烟测试
+    name: 冒烟测试与随机走查
     runs-on: ubuntu-latest
     steps:
       - name: 检出代码
@@ -23,5 +23,10 @@ jobs:
       - name: 安装依赖
         run: npm install --no-audit --no-fund
 
-      - name: 运行冒烟测试
+      - name: 运行构建校验 / 数据校验 / 冒烟测试
         run: npm test
+
+      # 固定种子的随机走查：只断言全程无未捕获运行时错误。
+      # 与冒烟分开跑，失败时定位更清晰；耗时约 30 秒。
+      - name: 运行随机走查（fuzz）
+        run: npm run fuzz

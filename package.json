@@ -8,7 +8,8 @@
     "check:build": "node build.js --check",
     "test": "npm run check:build && npm run validate-data && npm run smoke",
     "validate-data": "node qa/validate-data.js",
-    "smoke": "node qa/smoke.js"
+    "smoke": "node qa/smoke.js",
+    "fuzz": "node qa/fuzz.js"
   },
   "devDependencies": {
     "jsdom": "^30.0.1"
