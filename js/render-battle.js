@@ -2,9 +2,436 @@
    Split from card_roguelike.html inline <script> for maintainability.
    Classic script loaded via <script src>; shares global scope with siblings. */
 
+// ===================== 渲染性能基座 =====================
+// 背景：qa/perf.js 实测（HEAD 基线）单次 renderBattle ≈ 1.8~2.5ms，其中最大头是
+// 「手牌 10 张的 DOM 创建 + 插入」（约 1.6ms），而 getElementById 全量查找仅约 0.014ms/帧。
+// 因此优化方向是「按对象身份复用未变化的节点、只做最小更新」，而不是缓存 DOM 查询。
+//
+// 安全约束：
+//  1) 结构性内容由「结构指纹」决定；指纹覆盖 renderMinion / renderCard 读取的全部字段。
+//     qa/perf.js 的指纹完备性断言会把「复用渲染」与 renderBattle(true) 强制全量重绘的
+//     DOM 逐字符比对（20+ 步状态变更），任何漏字段都会立刻变红。
+//  2) 「战斗态」（能否攻击 / 是否指向目标 / 费用 / 是否可出牌 / 进化按钮）每帧重新计算，
+//     只用受控 class 切换与事件重绑，不改变可观察行为。
+//  3) renderBattle(true) 是强制全量重建的逃生舱（行为等于旧实现），供测试与排障使用。
+const RENDER_METRICS = {
+  battleCalls: 0,
+  sectionRebuilds: 0, // 结构性重建次数：新建/替换手牌节点、随从节点、法力条节点
+  sectionSkips: 0,
+  logRebuilds: 0, // 战斗日志整块重建次数（由 battle-misc.js 递增）
+  logAppends: 0, // 战斗日志增量追加次数
+  logSkips: 0, // 战斗日志未变化、零 DOM 变更次数
+};
+
+function resetRenderMetrics() {
+  RENDER_METRICS.battleCalls = 0;
+  RENDER_METRICS.sectionRebuilds = 0;
+  RENDER_METRICS.sectionSkips = 0;
+  RENDER_METRICS.logRebuilds = 0;
+  RENDER_METRICS.logAppends = 0;
+  RENDER_METRICS.logSkips = 0;
+}
+
+// 按期望顺序就地排列容器子节点；顺序本就正确时零 DOM 操作。
+function reconcileNodes(container, desired) {
+  let cursor = container.firstChild;
+  for (let i = 0; i < desired.length; i++) {
+    const node = desired[i];
+    if (node === cursor) { cursor = cursor.nextSibling; continue; }
+    container.insertBefore(node, cursor || null);
+  }
+  while (cursor) {
+    const next = cursor.nextSibling;
+    container.removeChild(cursor);
+    cursor = next;
+  }
+}
+
+// ===================== 手牌节点复用 =====================
+// 结构指纹：只有这些字段变化才重建卡牌节点。
+// 费用 / 减费标记 / 可出牌 / 指向态属于「每帧动态更新」，不进指纹（否则每次出牌都会整手重建）。
+function cardStructSig(card) {
+  const stats = card.type === 'weapon'
+    ? (card.attack + '/' + card.durability)
+    : (card.type === 'minion' ? (card.attack + '/' + card.hp) : '');
+  return [
+    card.type || '', card.rarity || '', card.upgraded ? '1' : '0',
+    card.artImg || '', card.art || '', card.name || '', card.text || '', stats,
+  ].join('\u0001');
+}
+
+const _handNodeCache = new Map(); // card 对象 -> { node, sig }
+
+// 结构与旧 renderCard 逐节点等价；用 createElement 取代 stats.innerHTML 的 HTML 解析。
+function createCardNode(card) {
+  const div = document.createElement('div');
+  div.className = `card in-hand card-${card.type} rarity-${card.rarity || 'common'}`;
+
+  const cost = document.createElement('div');
+  cost.className = 'card-cost';
+  div.appendChild(cost);
+  div.__costEl = cost;
+
+  if (card.rarity) {
+    const rarity = document.createElement('div');
+    rarity.className = `card-rarity rarity-${card.rarity}`;
+    div.appendChild(rarity);
+  }
+
+  const name = document.createElement('div');
+  name.className = 'card-name';
+  name.textContent = card.name + (card.upgraded ? ' ✨' : '');
+  div.appendChild(name);
+
+  const art = document.createElement('div');
+  art.className = 'card-art';
+  if (card.artImg) {
+    art.style.backgroundImage = `url('${card.artImg}')`;
+    art.style.backgroundSize = 'cover';
+    art.style.backgroundPosition = 'center';
+  } else {
+    art.textContent = card.art;
+  }
+  div.appendChild(art);
+
+  const text = document.createElement('div');
+  text.className = 'card-text';
+  text.textContent = card.text || '';
+  div.appendChild(text);
+
+  if (card.type === 'minion' || card.type === 'weapon') {
+    const stats = document.createElement('div');
+    stats.className = 'card-stats';
+    const atk = document.createElement('span');
+    atk.className = 'card-attack';
+    atk.textContent = card.attack;
+    const hp = document.createElement('span');
+    hp.className = 'card-hp';
+    hp.textContent = card.type === 'weapon' ? card.durability : card.hp;
+    stats.appendChild(atk);
+    stats.appendChild(hp);
+    div.appendChild(stats);
+  }
+
+  // 事件处理器只创建一次，读取节点上的 __card / __index（复用节点时动态更新）
+  div.__longPressed = false;
+  div.__pressTimer = null;
+  div.addEventListener('touchstart', () => {
+    div.__longPressed = false;
+    div.__pressTimer = setTimeout(() => {
+      div.__longPressed = true;
+      showCardDetail(div.__card);
+      if (navigator.vibrate) navigator.vibrate(30);
+    }, 400);
+  });
+  div.addEventListener('touchend', (e) => {
+    if (div.__pressTimer) { clearTimeout(div.__pressTimer); div.__pressTimer = null; }
+    if (div.__longPressed) { e.preventDefault(); e.stopPropagation(); }
+  });
+  div.addEventListener('touchmove', () => {
+    if (div.__pressTimer) { clearTimeout(div.__pressTimer); div.__pressTimer = null; }
+  });
+  div.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(div.__card); return false; };
+
+  // 桌面悬浮提示（复用逻辑与原实现一致：触屏设备不挂 mouseenter）
+  const isTouchDevice = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
+  const tooltipEl = document.getElementById('card-tooltip');
+  if (tooltipEl && !isTouchDevice) {
+    div.addEventListener('mouseenter', () => {
+      if (G.battle.targetingMode) return;
+      tooltipEl.innerHTML = buildCardTooltipHtml(div.__card);
+      const r = div.getBoundingClientRect();
+      tooltipEl.style.left = Math.max(4, Math.min(window.innerWidth - 240, r.left)) + 'px';
+      tooltipEl.style.top = (r.top - 12) + 'px';
+      tooltipEl.style.display = 'block';
+    });
+    div.addEventListener('mouseleave', () => { tooltipEl.style.display = 'none'; });
+  }
+  return div;
+}
+
+// 每帧动态更新：费用 / 减费 / 可出牌 / 点击行为（与原 onclick 判定顺序一致）
+function updateCardNode(node, card, index) {
+  node.__card = card;
+  node.__index = index;
+
+  const effCost = getCardCost(card);
+  const costEl = node.__costEl;
+  const costText = String(effCost);
+  if (costEl.textContent !== costText) costEl.textContent = costText;
+  const reduced = effCost < (card.cost || 0);
+  if (costEl.classList.contains('reduced') !== reduced) costEl.classList.toggle('reduced', reduced);
+
+  const playable = G.battle.isPlayerTurn && effCost <= G.player.mana;
+  if (node.classList.contains('playable') !== playable) node.classList.toggle('playable', playable);
+  if (node.classList.contains('unplayable') !== !playable) node.classList.toggle('unplayable', !playable);
+
+  if (playable && !G.battle.targetingMode) {
+    node.onclick = () => { if (!node.__longPressed) playCard(node.__card, node.__index); };
+  } else if (G.battle.targetingMode) {
+    node.onclick = () => {
+      G.battle.spellTargeting = null;
+      G.battle.battlecryTargeting = null;
+      G.battle.heroPowerTargeting = null;
+      G.battle.targetingMode = null;
+      G.battle.selectedMinion = null;
+      G.battle.isHeroAttacker = false;
+      renderBattle();
+    };
+  } else {
+    node.onclick = () => { if (!node.__longPressed) showCardDetail(node.__card); };
+  }
+}
+
+function renderHandSection(force) {
+  const area = document.getElementById('hand-area');
+  if (!area) return;
+  const cards = G.player.hand;
+
+  // 离场卡牌：缓存与节点一起清掉
+  const live = new Set(cards);
+  _handNodeCache.forEach((entry, card) => {
+    if (!live.has(card)) {
+      if (entry.node.parentNode) entry.node.parentNode.removeChild(entry.node);
+      _handNodeCache.delete(card);
+    }
+  });
+  if (force) {
+    _handNodeCache.forEach((entry) => {
+      if (entry.node.parentNode) entry.node.parentNode.removeChild(entry.node);
+    });
+    _handNodeCache.clear();
+  }
+
+  const desired = [];
+  const seen = new Set();
+  let created = 0;
+  for (let i = 0; i < cards.length; i++) {
+    const card = cards[i];
+    const dup = seen.has(card); // 防御：同一卡牌对象在同一手牌里出现两次时退化为重建
+    seen.add(card);
+    let entry = dup ? null : _handNodeCache.get(card);
+    const sig = cardStructSig(card);
+    let node;
+    if (entry && entry.sig === sig) {
+      node = entry.node;
+    } else {
+      node = createCardNode(card);
+      if (entry) {
+        if (entry.node.parentNode) entry.node.parentNode.removeChild(entry.node);
+        entry.node = node;
+        entry.sig = sig;
+      } else if (!dup) {
+        _handNodeCache.set(card, { node, sig });
+      }
+      created++;
+    }
+    updateCardNode(node, card, i);
+    desired.push(node);
+  }
+  if (created > 0) RENDER_METRICS.sectionRebuilds += created;
+  else RENDER_METRICS.sectionSkips++;
+  reconcileNodes(area, desired);
+}
+
+// ===================== 随从节点复用 =====================
+// 结构指纹覆盖 renderMinion 创建期读取的所有字段（数值 / 美术 / 静态标记）；
+// 战斗态 class（can-attack / exhausted / minion-target）与进化按钮每帧动态同步。
+function minionStructSig(m) {
+  return [
+    m.uid || '', m.art || '', m.currentAttack, m.currentHp, m.maxHp, m.attack || 0,
+    m.evolved ? '1' : '0', m.taunt ? '1' : '0', m.divineShield ? '1' : '0',
+    m.frozen ? '1' : '0', m.windfury ? '1' : '0', m.rebirth ? '1' : '0',
+  ].join('\u0001');
+}
+
+const _minionNodeCache = { player: new Map(), enemy: new Map() };
+
+const MINION_BUFF_INFO = {
+  taunt: { icon: '🛡', name: '嘲讽', desc: '敌方必须先攻击此随从' },
+  divineShield: { icon: '✨', name: '圣盾', desc: '免疫下一次伤害' },
+  frozen: { icon: '❄', name: '冻结', desc: '无法攻击，下回合解冻' },
+  windfury: { icon: '🌀', name: '风怒', desc: '每回合可攻击两次' },
+  evolved: { icon: '⚡', name: '进化', desc: '已进化，+2/+2' },
+  rebirth: { icon: '💫', name: '复生', desc: '死亡时以' + '复活' },
+};
+
+function createMinionNode(m) {
+  const div = document.createElement('div');
+  div.className = 'minion';
+  if (m.uid) div.setAttribute('data-uid', m.uid);
+  if (m.taunt) div.classList.add('taunt');
+  if (m.divineShield) div.classList.add('divine-shield');
+  if (m.frozen) div.classList.add('frozen');
+  div.__m = m;
+
+  const art = document.createElement('div');
+  art.className = 'minion-art';
+  art.textContent = m.art;
+  div.appendChild(art);
+
+  const stats = document.createElement('div');
+  stats.className = 'minion-stats';
+  const atkSpan = document.createElement('span');
+  atkSpan.className = 'card-attack';
+  atkSpan.textContent = m.currentAttack;
+  atkSpan.style.color = (m.evolved || m.currentAttack > (m.attack || 0)) ? '#20a040' : '#e67e22';
+  const hpSpan = document.createElement('span');
+  hpSpan.className = 'card-hp';
+  hpSpan.textContent = m.currentHp;
+  hpSpan.style.color = m.currentHp < m.maxHp ? '#e04040' : (m.currentHp > m.maxHp ? '#20a040' : '#fff');
+  stats.appendChild(atkSpan);
+  stats.appendChild(hpSpan);
+  div.appendChild(stats);
+
+  const buffs = document.createElement('div');
+  buffs.className = 'minion-buffs';
+  ['taunt', 'divineShield', 'frozen', 'windfury', 'evolved', 'rebirth'].forEach(key => {
+    if (m[key]) {
+      const b = document.createElement('div');
+      b.className = 'buff-icon buff-' + key.replace('divineShield', 'divine');
+      b.textContent = MINION_BUFF_INFO[key].icon;
+      b.title = MINION_BUFF_INFO[key].name + ': ' + MINION_BUFF_INFO[key].desc;
+      buffs.appendChild(b);
+    }
+  });
+  if (buffs.children.length > 0) div.appendChild(buffs);
+
+  div.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(div.__m); return false; };
+  let mPressTimer = null;
+  let mLongPressed = false;
+  div.addEventListener('touchstart', () => {
+    // 与原实现一致：指向模式下不挂长按详情
+    if (G.battle.targetingMode) return;
+    mLongPressed = false;
+    mPressTimer = setTimeout(() => {
+      mLongPressed = true;
+      showCardDetail(div.__m);
+      if (navigator.vibrate) navigator.vibrate(30);
+    }, 500);
+  });
+  div.addEventListener('touchend', (e) => {
+    if (mPressTimer) { clearTimeout(mPressTimer); mPressTimer = null; }
+    if (mLongPressed) { e.preventDefault(); e.stopPropagation(); }
+  });
+  div.addEventListener('touchmove', () => { if (mPressTimer) { clearTimeout(mPressTimer); mPressTimer = null; } });
+  return div;
+}
+
+const MINION_DYNAMIC_CLASSES = ['can-attack', 'exhausted', 'minion-target', 'attack-right', 'attack-left', 'dying', 'minion-just-summoned'];
+
+function applyMinionDynamic(node, m, isPlayer) {
+  node.__m = m;
+  // 动画/指向/可攻击态全部每帧重算：先清掉动态 class，再按原实现的判定顺序逐条加回。
+  for (let i = 0; i < MINION_DYNAMIC_CLASSES.length; i++) {
+    const cls = MINION_DYNAMIC_CLASSES[i];
+    if (node.classList.contains(cls)) node.classList.remove(cls);
+  }
+  if (isPlayer && G.battle.isPlayerTurn && m.canAttack && m.attacksLeft > 0) {
+    node.classList.add('can-attack');
+  } else if (!m.canAttack && !m.frozen) {
+    node.classList.add('exhausted');
+  }
+
+  node.onclick = null;
+  // 攻击：玩家随从
+  if (isPlayer && m.canAttack && m.attacksLeft > 0 && G.battle.isPlayerTurn && !G.battle.targetingMode) {
+    node.onclick = () => selectAttacker(node.__m);
+  }
+  // 指向目标（随从攻击）
+  if (G.battle.targetingMode === 'target' && G.battle.selectedMinion) {
+    if (!isPlayer) {
+      const taunts = G.enemy.minions.filter(mm => mm.taunt && !mm.dead && !mm.stealth);
+      if ((taunts.length === 0 && !m.stealth) || m.taunt) {
+        node.classList.add('minion-target');
+        node.onclick = () => attackTarget(node.__m);
+      }
+    }
+  }
+  // 法术 / 战吼 / 英雄技能指向
+  if (G.battle.targetingMode === 'spell' && isSpellTargetValid(m)) {
+    node.classList.add('minion-target');
+    node.onclick = () => castSpellOnTarget(node.__m);
+  }
+  if (G.battle.targetingMode === 'battlecry' && isBattlecryTargetValid(m)) {
+    node.classList.add('minion-target');
+    node.onclick = () => executeBattlecryOnTarget(node.__m);
+  }
+  if (G.battle.targetingMode === 'hero_power' && isHeroPowerTargetValid(m)) {
+    node.classList.add('minion-target');
+    node.onclick = () => executeHeroPowerOnTarget(node.__m);
+  }
+
+  // 进化按钮（影之诗）：可见性每帧同步，已存在时只更新提示，避免无谓重建
+  const entity = isPlayer ? G.player : G.enemy;
+  const canEvo = isPlayer && G.battle.isPlayerTurn && !G.battle.targetingMode && m.evolve && canEvolve(entity, m);
+  if (canEvo) {
+    if (!node.__evolveBtn) {
+      maybeRenderEvolveButton(node, m, true);
+      node.__evolveBtn = node.querySelector('.evolve-btn');
+    } else {
+      node.__evolveBtn.title = `进化：+2/+2（剩余${entity.evolvePoints}次）`;
+    }
+  } else if (node.__evolveBtn) {
+    node.__evolveBtn.remove();
+    node.__evolveBtn = null;
+  }
+}
+
+function renderMinionSection(areaId, minions, isPlayer, force) {
+  const area = document.getElementById(areaId);
+  if (!area) return;
+  const cache = isPlayer ? _minionNodeCache.player : _minionNodeCache.enemy;
+
+  const live = new Set(minions);
+  cache.forEach((entry, m) => {
+    if (!live.has(m)) {
+      if (entry.node.parentNode) entry.node.parentNode.removeChild(entry.node);
+      cache.delete(m);
+    }
+  });
+  if (force) {
+    cache.forEach((entry) => {
+      if (entry.node.parentNode) entry.node.parentNode.removeChild(entry.node);
+    });
+    cache.clear();
+  }
+
+  const desired = [];
+  const seen = new Set();
+  let created = 0;
+  for (let i = 0; i < minions.length; i++) {
+    const m = minions[i];
+    const dup = seen.has(m);
+    seen.add(m);
+    let entry = dup ? null : cache.get(m);
+    const sig = minionStructSig(m);
+    let node;
+    if (entry && entry.sig === sig) {
+      node = entry.node;
+    } else {
+      node = createMinionNode(m);
+      if (entry) {
+        if (entry.node.parentNode) entry.node.parentNode.removeChild(entry.node);
+        entry.node = node;
+        entry.sig = sig;
+      } else if (!dup) {
+        cache.set(m, { node, sig });
+      }
+      created++;
+    }
+    applyMinionDynamic(node, m, isPlayer);
+    desired.push(node);
+  }
+  if (created > 0) RENDER_METRICS.sectionRebuilds += created;
+  else RENDER_METRICS.sectionSkips++;
+  reconcileNodes(area, desired);
+}
+
 // ===================== BATTLE RENDER =====================
-function renderBattle() {
+function renderBattle(forceFull) {
   if (!G.enemy) return;
+  RENDER_METRICS.battleCalls++;
 
   // Tutorial banner
   const tutMsg = G.battle && G.battle.tutorialMsg;
@@ -16,7 +443,7 @@ function renderBattle() {
       bannerEl.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(20,20,40,0.92);color:#ffd700;border:1px solid #ffd700;border-radius:10px;padding:8px 16px;font-size:13px;z-index:99;max-width:90vw;text-align:center;box-shadow:0 0 12px rgba(255,215,0,0.3);pointer-events:none;line-height:1.5;';
       document.body.appendChild(bannerEl);
     }
-    bannerEl.textContent = tutMsg;
+    if (bannerEl.textContent !== tutMsg) bannerEl.textContent = tutMsg;
   } else if (bannerEl) {
     bannerEl.remove();
   }
@@ -33,7 +460,13 @@ function renderBattle() {
   enemyHpFill.classList.toggle('low-hp', G.enemy.hp / G.enemy.maxHp < 0.3);
   document.getElementById('enemy-armor').textContent = G.enemy.armor > 0 ? `🛡️ ${G.enemy.armor}` : '';
   const enemyStatusEl = document.getElementById('enemy-status');
-  if (enemyStatusEl) enemyStatusEl.innerHTML = typeof getStatusIcons === 'function' ? getStatusIcons(G.enemy) : '';
+  if (enemyStatusEl) {
+    const enemyStatusHtml = typeof getStatusIcons === 'function' ? getStatusIcons(G.enemy) : '';
+    if (enemyStatusEl.__lastStatusHtml !== enemyStatusHtml) {
+      enemyStatusEl.innerHTML = enemyStatusHtml;
+      enemyStatusEl.__lastStatusHtml = enemyStatusHtml;
+    }
+  }
   const intentEl = document.getElementById('enemy-intent');
   if (intentEl) intentEl.textContent = getEnemyIntentText();
 
@@ -67,7 +500,13 @@ function renderBattle() {
   playerHpFill.classList.toggle('low-hp', G.player.hp / G.player.maxHp < 0.3);
   document.getElementById('player-armor').textContent = G.player.armor > 0 ? `🛡️ ${G.player.armor}` : '';
   const playerStatusEl = document.getElementById('player-status');
-  if (playerStatusEl) playerStatusEl.innerHTML = typeof getStatusIcons === 'function' ? getStatusIcons(G.player) : '';
+  if (playerStatusEl) {
+    const playerStatusHtml = typeof getStatusIcons === 'function' ? getStatusIcons(G.player) : '';
+    if (playerStatusEl.__lastStatusHtml !== playerStatusHtml) {
+      playerStatusEl.innerHTML = playerStatusHtml;
+      playerStatusEl.__lastStatusHtml = playerStatusHtml;
+    }
+  }
   document.getElementById('player-weapon').textContent = G.player.weapon ? `🗡️${G.player.weapon.attack} | ${G.player.weapon.currentDurability}` : '';
   
   // Hero power
@@ -122,32 +561,19 @@ function renderBattle() {
   }
   
   // Mana bar
-  renderMana();
+  renderMana(forceFull);
   
   // Deck/discard counts
   document.getElementById('deck-count').textContent = G.player.drawPile.length;
   document.getElementById('discard-count').textContent = G.player.discardPile.length;
   
-  // Enemy minions
-  const enemyMinionArea = document.getElementById('enemy-minions');
-  const enemyFrag = document.createDocumentFragment();
-  G.enemy.minions.forEach(m => { enemyFrag.appendChild(renderMinion(m, false)); });
-  enemyMinionArea.replaceChildren(enemyFrag);
-
-  // Player minions
-  const playerMinionArea = document.getElementById('player-minions');
-  const playerFrag = document.createDocumentFragment();
-  G.player.minions.forEach(m => { playerFrag.appendChild(renderMinion(m, true)); });
-  playerMinionArea.replaceChildren(playerFrag);
-
-  // Hand
-  const handArea = document.getElementById('hand-area');
-  const handFrag = document.createDocumentFragment();
-  G.player.hand.forEach((card, i) => { handFrag.appendChild(renderCard(card, i)); });
-  handArea.replaceChildren(handFrag);
+  // Enemy minions / Player minions / Hand：按对象身份复用未变化节点，只做最小更新
+  renderMinionSection('enemy-minions', G.enemy.minions, false, forceFull);
+  renderMinionSection('player-minions', G.player.minions, true, forceFull);
+  renderHandSection(forceFull);
   
   // Battle log
-  renderBattleLog();
+  renderBattleLog(forceFull);
   
   // Turn info
   if (G.battle.targetingMode === 'spell' && G.battle.spellTargeting) {
@@ -200,248 +626,36 @@ function queueAnim(anim) {
   G.battle.animQueue.push(anim);
 }
 
-function renderMana() {
+// 法力条：10 颗水晶复用节点，只在满/空状态变化时切换 class（未变时零 DOM 变更）
+let _manaBarCache = null;
+let _manaCrystalNodes = null;
+
+function renderMana(force) {
   const bar = document.getElementById('mana-bar');
-  const frag = document.createDocumentFragment();
+  if (!bar) return;
+  if (force || _manaBarCache !== bar || !_manaCrystalNodes || _manaCrystalNodes.length !== 10 || bar.children.length !== 10) {
+    const frag = document.createDocumentFragment();
+    _manaCrystalNodes = [];
+    for (let i = 0; i < 10; i++) {
+      const crystal = document.createElement('div');
+      crystal.className = 'mana-crystal';
+      frag.appendChild(crystal);
+      _manaCrystalNodes.push(crystal);
+    }
+    bar.replaceChildren(frag);
+    _manaBarCache = bar;
+    RENDER_METRICS.sectionRebuilds++;
+  }
+  const mana = G.player.mana;
   for (let i = 0; i < 10; i++) {
-    const crystal = document.createElement('div');
-    crystal.className = 'mana-crystal';
-    if (i < G.player.mana) crystal.classList.add('full');
-    else crystal.classList.add('empty');
-    frag.appendChild(crystal);
-  }
-  bar.replaceChildren(frag);
-}
-
-function renderMinion(m, isPlayer) {
-  const div = document.createElement('div');
-  div.className = 'minion';
-  if (m.uid) div.setAttribute('data-uid', m.uid);
-  if (m.taunt) div.classList.add('taunt');
-  if (m.divineShield) div.classList.add('divine-shield');
-  if (m.frozen) div.classList.add('frozen');
-  if (isPlayer && G.battle.isPlayerTurn && m.canAttack && m.attacksLeft > 0) {
-    div.classList.add('can-attack');
-  } else if (!m.canAttack && !m.frozen) {
-    div.classList.add('exhausted');
-  }
-  
-  const art = document.createElement('div');
-  art.className = 'minion-art';
-  art.textContent = m.art;
-  div.appendChild(art);
-  
-  const stats = document.createElement('div');
-  stats.className = 'minion-stats';
-  const atkSpan = document.createElement('span');
-  atkSpan.className = 'card-attack';
-  atkSpan.textContent = m.currentAttack;
-  atkSpan.style.color = (m.evolved || m.currentAttack > (m.attack || 0)) ? '#20a040' : '#e67e22';
-  const hpSpan = document.createElement('span');
-  hpSpan.className = 'card-hp';
-  hpSpan.textContent = m.currentHp;
-  hpSpan.style.color = m.currentHp < m.maxHp ? '#e04040' : (m.currentHp > m.maxHp ? '#20a040' : '#fff');
-  stats.appendChild(atkSpan);
-  stats.appendChild(hpSpan);
-  div.appendChild(stats);
-  
-  // Buff icons with tooltips
-  const buffs = document.createElement('div');
-  buffs.className = 'minion-buffs';
-  const buffInfo = {
-    taunt: { icon: '🛡', name: '嘲讽', desc: '敌方必须先攻击此随从' },
-    divineShield: { icon: '✨', name: '圣盾', desc: '免疫下一次伤害' },
-    frozen: { icon: '❄', name: '冻结', desc: '无法攻击，下回合解冻' },
-    windfury: { icon: '🌀', name: '风怒', desc: '每回合可攻击两次' },
-    evolved: { icon: '⚡', name: '进化', desc: '已进化，+2/+2' },
-    rebirth: { icon: '💫', name: '复生', desc: '死亡时以'+'复活' },
-  };
-  ['taunt', 'divineShield', 'frozen', 'windfury', 'evolved', 'rebirth'].forEach(key => {
-    if (m[key]) {
-      const b = document.createElement('div');
-      b.className = 'buff-icon buff-' + key.replace('divineShield', 'divine');
-      b.textContent = buffInfo[key].icon;
-      b.title = buffInfo[key].name + ': ' + buffInfo[key].desc;
-      buffs.appendChild(b);
-    }
-  });
-  if (buffs.children.length > 0) div.appendChild(buffs);
-  
-  // Click handler for attacking
-  if (isPlayer && m.canAttack && m.attacksLeft > 0 && G.battle.isPlayerTurn && !G.battle.targetingMode) {
-    div.onclick = () => selectAttacker(m);
-  }
-
-  // Target indicator (for minion attacks)
-  if (G.battle.targetingMode === 'target' && G.battle.selectedMinion) {
-    if (!isPlayer) {
-      const taunts = G.enemy.minions.filter(mm => mm.taunt && !mm.dead && !mm.stealth);
-      if ((taunts.length === 0 && !m.stealth) || m.taunt) {
-        div.classList.add('minion-target');
-        div.onclick = () => attackTarget(m);
-      }
+    const crystal = _manaCrystalNodes[i];
+    const wantFull = i < mana;
+    if (crystal.classList.contains('full') !== wantFull ||
+        crystal.classList.contains('empty') !== !wantFull) {
+      crystal.classList.toggle('full', wantFull);
+      crystal.classList.toggle('empty', !wantFull);
     }
   }
-
-  // Spell target indicator
-  if (G.battle.targetingMode === 'spell' && isSpellTargetValid(m)) {
-    div.classList.add('minion-target');
-    div.onclick = () => castSpellOnTarget(m);
-  }
-
-  // Battlecry target indicator
-  if (G.battle.targetingMode === 'battlecry' && isBattlecryTargetValid(m)) {
-    div.classList.add('minion-target');
-    div.onclick = () => executeBattlecryOnTarget(m);
-  }
-
-  // Hero power target indicator
-  if (G.battle.targetingMode === 'hero_power' && isHeroPowerTargetValid(m)) {
-    div.classList.add('minion-target');
-    div.onclick = () => executeHeroPowerOnTarget(m);
-  }
-
-  // 进化按钮（影之诗）
-  if (isPlayer && G.battle.isPlayerTurn && !G.battle.targetingMode) {
-    maybeRenderEvolveButton(div, m, true);
-  }
-
-  // Detail view: right-click (desktop) or long-press (mobile, only when not targeting)
-  div.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(m); return false; };
-  if (!G.battle.targetingMode) {
-    let mPressTimer = null;
-    let mLongPressed = false;
-    div.addEventListener('touchstart', () => {
-      mLongPressed = false;
-      mPressTimer = setTimeout(() => {
-        mLongPressed = true;
-        showCardDetail(m);
-        if (navigator.vibrate) navigator.vibrate(30);
-      }, 500);
-    });
-    div.addEventListener('touchend', (e) => {
-      if (mPressTimer) { clearTimeout(mPressTimer); mPressTimer = null; }
-      if (mLongPressed) { e.preventDefault(); e.stopPropagation(); }
-    });
-    div.addEventListener('touchmove', () => { if (mPressTimer) { clearTimeout(mPressTimer); mPressTimer = null; } });
-  }
-
-  return div;
-}
-
-function renderCard(card, index) {
-  const div = document.createElement('div');
-  div.className = `card in-hand card-${card.type} rarity-${card.rarity || 'common'}`;
-  const playable = G.battle.isPlayerTurn && getCardCost(card) <= G.player.mana;
-  if (playable) div.classList.add('playable');
-  else div.classList.add('unplayable');
-  
-  // Cost
-  const cost = document.createElement('div');
-  cost.className = 'card-cost';
-  const effCost = getCardCost(card);
-  if (effCost < (card.cost || 0)) cost.classList.add('reduced');
-  cost.textContent = effCost;
-  div.appendChild(cost);
-  
-  // Rarity
-  if (card.rarity) {
-    const rarity = document.createElement('div');
-    rarity.className = `card-rarity rarity-${card.rarity}`;
-    div.appendChild(rarity);
-  }
-  
-  // Name
-  const name = document.createElement('div');
-  name.className = 'card-name';
-  name.textContent = card.name + (card.upgraded ? ' ✨' : '');
-  div.appendChild(name);
-  
-  // Art
-  const art = document.createElement('div');
-  art.className = 'card-art';
-  if (card.artImg) {
-    art.style.backgroundImage = `url('${card.artImg}')`;
-    art.style.backgroundSize = 'cover';
-    art.style.backgroundPosition = 'center';
-    art.textContent = '';
-  } else {
-    art.textContent = card.art;
-  }
-  div.appendChild(art);
-  
-  // Text
-  const text = document.createElement('div');
-  text.className = 'card-text';
-  text.textContent = card.text || '';
-  div.appendChild(text);
-  
-  // Stats
-  if (card.type === 'minion') {
-    const stats = document.createElement('div');
-    stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.hp)}</span>`;
-    div.appendChild(stats);
-  } else if (card.type === 'weapon') {
-    const stats = document.createElement('div');
-    stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.durability)}</span>`;
-    div.appendChild(stats);
-  }
-  
-  // Card detail: long-press (mobile) or right-click (desktop)
-  let pressTimer = null;
-  let longPressed = false;
-  div.addEventListener('touchstart', (e) => {
-    longPressed = false;
-    pressTimer = setTimeout(() => {
-      longPressed = true;
-      showCardDetail(card);
-      if (navigator.vibrate) navigator.vibrate(30);
-    }, 400);
-  });
-  div.addEventListener('touchend', (e) => {
-    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
-    if (longPressed) { e.preventDefault(); e.stopPropagation(); }
-  });
-  div.addEventListener('touchmove', () => {
-    if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
-  });
-  div.oncontextmenu = (e) => { e.preventDefault(); showCardDetail(card); return false; };
-
-  // Desktop hover tooltip (uses the existing #card-tooltip element)
-  // Disabled on touch devices: synthetic mouseenter on mobile would leave the tooltip stuck, blocking the hand.
-  const isTouchDevice = 'ontouchstart' in window || (navigator.maxTouchPoints || 0) > 0;
-  const tooltipEl = document.getElementById('card-tooltip');
-  if (tooltipEl && !isTouchDevice) {
-    div.addEventListener('mouseenter', () => {
-      if (G.battle.targetingMode) return;
-      tooltipEl.innerHTML = buildCardTooltipHtml(card);
-      const r = div.getBoundingClientRect();
-      tooltipEl.style.left = Math.max(4, Math.min(window.innerWidth - 240, r.left)) + 'px';
-      tooltipEl.style.top = (r.top - 12) + 'px';
-      tooltipEl.style.display = 'block';
-    });
-    div.addEventListener('mouseleave', () => { tooltipEl.style.display = 'none'; });
-  }
-
-  if (playable && !G.battle.targetingMode) {
-    div.onclick = () => { if (!longPressed) playCard(card, index); };
-  } else if (G.battle.targetingMode) {
-    div.onclick = () => {
-      G.battle.spellTargeting = null;
-      G.battle.battlecryTargeting = null;
-      G.battle.heroPowerTargeting = null;
-      G.battle.targetingMode = null;
-      G.battle.selectedMinion = null;
-      G.battle.isHeroAttacker = false;
-      renderBattle();
-    };
-  } else {
-    div.onclick = () => { if (!longPressed) showCardDetail(card); };
-  }
-  
-  return div;
 }
 
 function needsTarget(card) {

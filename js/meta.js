@@ -159,6 +159,8 @@ function animDelay(ms) {
 
 function showSettings() {
   loadSettings();
+  // 语言切换入口就在本面板：打开前按当前语言刷新一遍静态文案，避免外部改了语言但面板仍是旧文
+  if (typeof applyI18n === 'function') applyI18n();
   document.getElementById('setting-music').classList.toggle('on', SETTINGS.music);
   document.getElementById('setting-sfx').classList.toggle('on', SETTINGS.sfx);
   document.getElementById('setting-animations').classList.toggle('on', SETTINGS.animations);

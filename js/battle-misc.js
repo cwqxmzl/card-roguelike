@@ -1,4 +1,4 @@
-﻿/* card-roguelike — battle-misc module
+/* card-roguelike — battle-misc module
    Split from card_roguelike.html inline <script> for maintainability.
    Classic script loaded via <script src>; shares global scope with siblings. */
 
@@ -26,17 +26,68 @@ function toggleBattleLog() {
   }
 }
 
-function renderBattleLog() {
+// 战斗日志渲染缓存：日志只会 push（并用 shift 截断到 25 条），因此可以增量追加：
+//   - 日志未变化 -> 零 DOM 变更（addBattleLog 与随后的 renderBattle 会重复调用本函数）
+//   - 日志尾部新增 -> 只删除/追加窗口边缘的少量节点（窗口固定 25 条）
+//   - 日志被整体替换 / 变短 -> 整块重建
+// 安全前提：日志条目对象一旦入队不再修改（全项目只有 addBattleLog push / shift）。
+let _logRenderCache = null; // { el, start, entries }
+
+function makeLogEntry(entry) {
+  const div = document.createElement('div');
+  div.className = 'battle-log-entry log-' + (entry.type || 'system');
+  div.textContent = entry.msg;
+  return div;
+}
+
+function renderBattleLog(force) {
   const el = document.getElementById('battle-log');
   if (!el || !G.battle || !G.battle.log) return;
+  const log = G.battle.log;
+  const entries = log.slice(-25);
+  const newStart = log.length - entries.length;
+
+  if (!force && _logRenderCache && _logRenderCache.el === el &&
+      el.children.length === _logRenderCache.entries.length) {
+    const cached = _logRenderCache;
+    // 校验「旧窗口与新窗口的重叠部分」逐条同引用（日志只增不改时必然成立）
+    let sameOverlap = true;
+    if (newStart < cached.start) sameOverlap = false;
+    if (sameOverlap) {
+      for (let k = 0; k < cached.entries.length; k++) {
+        const abs = cached.start + k;
+        if (abs < newStart) continue;
+        if (entries[abs - newStart] !== cached.entries[k]) { sameOverlap = false; break; }
+      }
+    }
+    if (sameOverlap) {
+      const drop = Math.min(Math.max(0, newStart - cached.start), cached.entries.length);
+      for (let i = 0; i < drop; i++) el.removeChild(el.firstChild);
+      const keep = cached.entries.length - drop;
+      if (entries.length === keep) {
+        _logRenderCache = { el, start: newStart, entries };
+        RENDER_METRICS.logSkips++;
+        if (logOpen) el.scrollTop = el.scrollHeight;
+        return;
+      }
+      if (entries.length > keep) {
+        const frag = document.createDocumentFragment();
+        for (let i = keep; i < entries.length; i++) frag.appendChild(makeLogEntry(entries[i]));
+        el.appendChild(frag);
+        _logRenderCache = { el, start: newStart, entries };
+        RENDER_METRICS.logAppends++;
+        if (logOpen) el.scrollTop = el.scrollHeight;
+        return;
+      }
+      // 理论上到不了这里（newStart >= cached.start 时条目只增不减）；保底走整块重建
+    }
+  }
+
   const frag = document.createDocumentFragment();
-  G.battle.log.slice(-25).forEach(entry => {
-    const div = document.createElement('div');
-    div.className = 'battle-log-entry log-' + (entry.type || 'system');
-    div.textContent = entry.msg;
-    frag.appendChild(div);
-  });
+  entries.forEach(entry => frag.appendChild(makeLogEntry(entry)));
   el.replaceChildren(frag);
+  _logRenderCache = { el, start: newStart, entries };
+  RENDER_METRICS.logRebuilds++;
   if (logOpen) el.scrollTop = el.scrollHeight;
 }
 

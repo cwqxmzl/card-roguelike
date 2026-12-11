@@ -1014,7 +1014,7 @@ async function main() {
   }
 
   // ---------- 14. P2 收尾回归：成就可达性 / 多语言入口 / 卡牌提示转义 ----------
-  section('14. 无尽成就 / 多语言入口 / 卡牌提示转义（P2 收尾）');
+  section('14. 无尽成就 / 卡牌提示转义（P2 收尾）');
 
   // 历史缺陷：first_victory_endless 被写在 `mode !== 'endless'` 分支内部，条件与分支互斥，
   // 无尽模式永远进不了该分支 → 成就永久不可达。这里真实调用 completeNode() 走两条路径。
@@ -1069,15 +1069,10 @@ async function main() {
     'set(ACHIEVEMENT_KEY, o.ach); set(META_KEY, o.meta); set(SAVE_KEY, o.save); set(ANALYTICS_KEY, o.analytics); })(' +
     origPersist + ')');
 
-  // 历史缺陷：applyI18n() 只处理 [data-i18n]，但模板里一个都没有，设置面板的
-  // 「语言 / Language」按钮点了没有任何变化。完整本地化超出本次范围，按“明确移除空转入口”
-  // 处理：模板与产物都不再出现该按钮 / 设置行；i18n.js 脚手架保留供将来扩展（README 已注明）。
-  const templateSrc = fs.readFileSync(path.join(ROOT, 'index.template.html'), 'utf8');
-  ok('模板中不再出现空转的语言切换按钮',
-    !/toggleLanguage\s*\(/.test(templateSrc) && !/语言\s*\/\s*Language/.test(templateSrc));
-  ok('构建产物中不再出现空转的语言切换按钮',
-    !/onclick="toggleLanguage\(\)"/.test(html) && !/语言\s*\/\s*Language/.test(html));
-  ok('i18n 脚手架仍保留（将来扩展用）', defined('I18N_TEXTS') === 'object');
+  // 多语言入口：S17 曾因「语言按钮点了没反应」把它移除。本轮回填为真正可用的中 / 英
+  // 界面外壳切换（模板静态文案全部带 data-i18n*），完整回归见第 17 段。这里只保留最低限度的
+  // 存在性断言，防止整套 i18n 实现被静默移除。
+  ok('i18n 词典仍在（界面外壳双语入口有实现）', defined('I18N_TEXTS') === 'object');
 
   // 历史缺陷：buildCardTooltipHtml 把 card.name / card.text 直接拼进 HTML，最终写 innerHTML；
   // 卡牌可由 continueRun 从 localStorage 快照恢复，因此这是可从存档注入的 HTML 自注入面。
@@ -1518,6 +1513,282 @@ async function main() {
     '  if (G.battle.safetyTimer) { clearTimeout(G.battle.safetyTimer); G.battle.safetyTimer = null; }' +
     '  if (G.battle.attackSafetyTimer) { clearTimeout(G.battle.attackSafetyTimer); G.battle.attackSafetyTimer = null; } }' +
     '})(' + origS19 + ')');
+
+  // ---------- 17. 界面外壳中 / 英双语（i18n 实装回归） ----------
+  section('17. 界面外壳中 / 英双语（i18n）');
+
+  // 背景：S17 曾把「语言 / Language」入口移除——当时 applyI18n() 只处理 [data-i18n]，
+  // 模板里一个消费者都没有，按钮点了没有任何变化。本轮把界面外壳做成真正可用的双语：
+  // 模板静态文案全部带 data-i18n*，切换立即生效并写入 localStorage，加载时按存档语言初始化。
+  // 这里按「词典一致 → 模板覆盖 → 真实点击切换 → 持久化 → 未知 key 兜底 → 切回中文 → 入口可用」
+  // 逐条钉死，防的是「看起来有入口、实际空转」与「半翻译」两类回潮。
+  const i18nTemplateSrc = fs.readFileSync(path.join(ROOT, 'index.template.html'), 'utf8');
+
+  // 17.1 词典：zh / en key 集合必须完全一致，且没有空值（否则界面会显示 undefined）
+  let i18nKeys = null;
+  try {
+    i18nKeys = JSON.parse(ev('(function(){' +
+      'var zh=Object.keys(I18N_TEXTS.zh).sort();' +
+      'var en=Object.keys(I18N_TEXTS.en).sort();' +
+      'return JSON.stringify({' +
+        'zh:zh,en:en,' +
+        'missingInEn:zh.filter(function(k){return !(k in I18N_TEXTS.en);}),' +
+        'extraInEn:en.filter(function(k){return !(k in I18N_TEXTS.zh);}),' +
+        'emptyZh:zh.filter(function(k){return typeof I18N_TEXTS.zh[k]!=="string"||I18N_TEXTS.zh[k].length===0;}),' +
+        'emptyEn:en.filter(function(k){return typeof I18N_TEXTS.en[k]!=="string"||I18N_TEXTS.en[k].length===0;})' +
+      '});' +
+    '})()'));
+  } catch (e) {
+    ok('读取 i18n 词典', false, e.message);
+  }
+  if (i18nKeys) {
+    ok('zh / en 词典 key 集合完全一致（无缺失 / 多余）',
+      i18nKeys.missingInEn.length === 0 && i18nKeys.extraInEn.length === 0,
+      JSON.stringify({ missingInEn: i18nKeys.missingInEn.slice(0, 5), extraInEn: i18nKeys.extraInEn.slice(0, 5) }));
+    ok('词典规模覆盖界面外壳（zh ' + i18nKeys.zh.length + ' 条 / en ' + i18nKeys.en.length + ' 条）',
+      i18nKeys.zh.length >= 100 && i18nKeys.zh.length === i18nKeys.en.length,
+      String(i18nKeys.zh.length));
+    ok('词典无空值 / 非字符串条目（切换后不会显示 undefined）',
+      i18nKeys.emptyZh.length === 0 && i18nKeys.emptyEn.length === 0,
+      JSON.stringify(i18nKeys.emptyZh.concat(i18nKeys.emptyEn).slice(0, 5)));
+  }
+
+  // 17.2 模板覆盖：所有 data-i18n* 的 key 都必须在词典里，且词典里不能有「没人用」的死 key
+  const i18nTplKeys = [];
+  const i18nTplKeyRe = /data-i18n(?:-html|-placeholder|-title|-content)?="([^"]+)"/g;
+  let i18nTplKeyMatch;
+  while ((i18nTplKeyMatch = i18nTplKeyRe.exec(i18nTemplateSrc)) !== null) i18nTplKeys.push(i18nTplKeyMatch[1]);
+  const i18nTplKeySet = [...new Set(i18nTplKeys)];
+  ok('模板中所有 data-i18n key 都在词典里（' + i18nTplKeySet.length + ' 个 key / ' +
+    i18nTplKeys.length + ' 处标注）',
+    i18nKeys ? i18nTplKeySet.every((k) => i18nKeys.zh.includes(k)) : false,
+    i18nKeys ? i18nTplKeySet.filter((k) => !i18nKeys.zh.includes(k)).slice(0, 5).join(',') : 'no-dict');
+  ok('模板 i18n 标注无空 key',
+    i18nTplKeys.every((k) => k.trim().length > 0),
+    String(i18nTplKeys.filter((k) => !k.trim()).length));
+
+  const i18nJsDir = path.join(ROOT, 'js');
+  const i18nConsumed = new Set(i18nTplKeySet);
+  for (const i18nFile of fs.readdirSync(i18nJsDir).filter((n) => n.endsWith('.js'))) {
+    const i18nSrc = fs.readFileSync(path.join(i18nJsDir, i18nFile), 'utf8');
+    const i18nCallRe = /\bt\(\s*['"]([^'"]+)['"]/g;
+    let i18nCallMatch;
+    while ((i18nCallMatch = i18nCallRe.exec(i18nSrc)) !== null) i18nConsumed.add(i18nCallMatch[1]);
+  }
+  ok('词典 key 全部有消费者（模板 data-i18n 或 js 的 t() 调用，无死 key）',
+    i18nKeys ? i18nKeys.zh.every((k) => i18nConsumed.has(k)) : false,
+    i18nKeys ? i18nKeys.zh.filter((k) => !i18nConsumed.has(k)).slice(0, 5).join(',') : 'no-dict');
+  // 只统计产物中的 HTML 部分：内联的 js 源码里也有 data-i18n="key" 之类的注释 / 选择器，
+  // 直接全文件正则会把它们算进去（会造成 114 → 119 的假差异）。
+  const i18nBuiltHtmlOnly = html.replace(/<script>[\s\S]*?<\/script>/g, '');
+  const i18nBuiltAttrCount = (i18nBuiltHtmlOnly.match(/data-i18n(?:-html|-placeholder|-title|-content)?="/g) || []).length;
+  ok('构建产物包含与模板同等数量的 i18n 标注（产物未过期）',
+    i18nBuiltAttrCount === i18nTplKeys.length &&
+      /id="language-toggle-btn"/.test(i18nBuiltHtmlOnly) && /toggleLanguage\(\)/.test(i18nBuiltHtmlOnly),
+    i18nBuiltAttrCount + '/' + i18nTplKeys.length);
+
+  // 17.3 默认语言：全新加载 = zh，且不往 localStorage 写（未选择过）
+  ok('默认语言为 zh，<html lang> 为 zh-CN',
+    ev('currentLang') === 'zh' && ev('document.documentElement.lang') === 'zh-CN',
+    ev('currentLang') + ' / ' + ev('document.documentElement.lang'));
+  ok('未选择过语言时 localStorage 无 I18N_KEY（不会误写默认值）',
+    ev('localStorage.getItem(I18N_KEY)') === null,
+    String(ev('localStorage.getItem(I18N_KEY)')));
+
+  // 17.4 设置面板语言入口存在且真的绑定到 toggleLanguage()（防再次变成空转按钮）
+  const i18nLangBtn = d.querySelector('#overlay-settings #language-toggle-btn');
+  ok('设置面板有「语言 / Language」入口行（标签 + 说明 + 按钮）',
+    !!d.querySelector('#overlay-settings [data-i18n="settings.language_label"]') &&
+      !!d.querySelector('#overlay-settings [data-i18n="settings.language_desc"]') && !!i18nLangBtn);
+  ok('语言切换按钮绑定 toggleLanguage() 且不是 disabled / 纯展示元素',
+    !!i18nLangBtn && /toggleLanguage\s*\(\)/.test(i18nLangBtn.getAttribute('onclick') || '') &&
+      i18nLangBtn.disabled === false,
+    i18nLangBtn ? String(i18nLangBtn.getAttribute('onclick')) : 'missing');
+
+  // 17.5 真实点击切换：一次同步操作内完成「点击 → 立刻读回 DOM」，避免战斗定时器插入干扰
+  let i18nSwitch = null;
+  try {
+    i18nSwitch = JSON.parse(ev('(function(){' +
+      'var SEL=["#screen-menu .menu-title","#screen-menu .menu-subtitle","#menu-continue-btn",' +
+        '"#screen-class-select .class-select-title","#overlay-settings .overlay-title",' +
+        '"#overlay-rules .overlay-title",".class-select-back","#end-turn-btn",' +
+        '"#overlay-settings .settings-label"];' +
+      'var q=function(s){var el=document.querySelector(s);return el?el.textContent.trim():null;};' +
+      'var before=SEL.map(q);' +
+      'showSettings();' +
+      'document.getElementById("language-toggle-btn").click();' +
+      'var after=SEL.map(q);' +
+      'var textMismatch=0;document.querySelectorAll("[data-i18n]").forEach(function(el){' +
+        'var k=el.getAttribute("data-i18n");if(el.textContent!==I18N_TEXTS.en[k])textMismatch++;});' +
+      'var htmlMismatch=0;document.querySelectorAll("[data-i18n-html]").forEach(function(el){' +
+        'var k=el.getAttribute("data-i18n-html");if(el.innerHTML!==I18N_TEXTS.en[k])htmlMismatch++;});' +
+      'var changed=0;after.forEach(function(v,i){if(v!==before[i])changed++;});' +
+      'var cardPower=document.querySelector(".class-card-power");' +
+      'return JSON.stringify({before:before,after:after,changed:changed,' +
+        'textMismatch:textMismatch,textTotal:document.querySelectorAll("[data-i18n]").length,' +
+        'htmlMismatch:htmlMismatch,htmlTotal:document.querySelectorAll("[data-i18n-html]").length,' +
+        'lang:currentLang,htmlLang:document.documentElement.lang,' +
+        'storage:localStorage.getItem(I18N_KEY),docTitle:document.title,' +
+        'description:(document.querySelector("meta[name=description]")||{}).content,' +
+        'heroPowerTitle:(document.getElementById("hero-power")||{}).title,' +
+        'musicTitle:(document.getElementById("music-toggle")||{}).title,' +
+        'cardPower:cardPower?cardPower.textContent.trim():null});' +
+    '})()'));
+  } catch (e) {
+    ok('点击语言按钮切换到英文', false, e.message);
+  }
+  const i18nExpectedEn = ['Shadow Rift', 'Card Roguelike Adventure', 'Continue Adventure',
+    'Choose Your Hero', 'Settings', 'How to Play', 'Back', 'End Turn', '🌐 Language'];
+  if (i18nSwitch) {
+    ok('点击语言按钮后立即切换为英文（currentLang=en）',
+      i18nSwitch.lang === 'en' && i18nSwitch.after[0] === 'Shadow Rift',
+      JSON.stringify({ lang: i18nSwitch.lang, first: i18nSwitch.after[0] }));
+    ok('切换后 <html lang> 更新为 en',
+      i18nSwitch.htmlLang === 'en', String(i18nSwitch.htmlLang));
+    ok('切换后语言写入 localStorage（I18N_KEY=en）',
+      i18nSwitch.storage === 'en', String(i18nSwitch.storage));
+    ok('抽查 9 处静态文案全部变为英文（' + i18nSwitch.changed + ' 处发生变化）',
+      i18nSwitch.changed >= 5 && JSON.stringify(i18nSwitch.after) === JSON.stringify(i18nExpectedEn),
+      JSON.stringify(i18nSwitch.after));
+    ok('文档标题 / meta description / title 属性同步英文',
+      i18nSwitch.docTitle === 'Shadow Rift — Card Roguelike Adventure' &&
+        /^Shadow Rift/.test(String(i18nSwitch.description)) &&
+        i18nSwitch.heroPowerTitle === 'Hero Power' &&
+        i18nSwitch.musicTitle === 'Background Music',
+      JSON.stringify({ title: i18nSwitch.docTitle, desc: i18nSwitch.description,
+        heroPower: i18nSwitch.heroPowerTitle, music: i18nSwitch.musicTitle }));
+    ok('全部 data-i18n 节点文本 = en 词典（无遗漏 / 错位）',
+      i18nSwitch.textMismatch === 0 && i18nSwitch.textTotal >= 100,
+      i18nSwitch.textMismatch + ' 处不一致 / ' + i18nSwitch.textTotal);
+    ok('data-i18n-html 节点（规则页 / 投降说明）HTML = en 词典',
+      i18nSwitch.htmlMismatch === 0 && i18nSwitch.htmlTotal >= 2,
+      i18nSwitch.htmlMismatch + ' 处不一致 / ' + i18nSwitch.htmlTotal);
+    ok('职业选择卡片的 JS 动态文案经 t() 输出英文',
+      /^Hero Power: .+ \(\d+ mana\)$/.test(String(i18nSwitch.cardPower)),
+      String(i18nSwitch.cardPower));
+  }
+
+  // 17.6 持久化：模拟重新加载页面（重置页面内语言状态 → 从 localStorage 重新初始化）
+  let i18nReload = null;
+  try {
+    i18nReload = JSON.parse(ev('(function(){' +
+      'currentLang="zh";document.documentElement.lang="zh-CN";applyI18n();' +
+      'var before=document.querySelector("#screen-menu .menu-title").textContent.trim();' +
+      'loadLanguage();applyI18n();' +
+      'return JSON.stringify({before:before,lang:currentLang,htmlLang:document.documentElement.lang,' +
+        'menu:document.querySelector("#screen-menu .menu-title").textContent.trim(),' +
+        'storage:localStorage.getItem(I18N_KEY)});' +
+    '})()'));
+  } catch (e) {
+    ok('重新初始化后语言保持', false, e.message);
+  }
+  if (i18nReload) {
+    ok('重新执行页面初始化（loadLanguage + applyI18n）后语言保持英文',
+      i18nReload.before === '暗影裂境' && i18nReload.lang === 'en' &&
+        i18nReload.menu === 'Shadow Rift' && i18nReload.htmlLang === 'en' &&
+        i18nReload.storage === 'en',
+      JSON.stringify(i18nReload));
+  }
+
+  // 17.6b 真实「重新加载页面」：新开一个 jsdom 实例，在页面脚本执行前把 localStorage 预设为 en，
+  // 验证 i18n.js 顶层的 loadLanguage() + applyI18n() 真的生效（而不是只有手动调用 init 才生效）。
+  let i18nReloadPage = null;
+  try {
+    const reloadDom = await JSDOM.fromURL(base + '/' + ENTRY, {
+      runScripts: 'dangerously',
+      resources: 'usable',
+      pretendToBeVisual: true,
+      beforeParse(window2) {
+        try { window2.localStorage.setItem('shadow_rift_lang', 'en'); } catch (e) { /* ignore */ }
+      },
+    });
+    await new Promise((r) => setTimeout(r, 1800));
+    const reloadDoc = reloadDom.window.document;
+    i18nReloadPage = {
+      lang: reloadDom.window.eval('currentLang'),
+      htmlLang: reloadDoc.documentElement.lang,
+      menu: reloadDoc.querySelector('#screen-menu .menu-title').textContent.trim(),
+      title: reloadDoc.title,
+      storage: reloadDom.window.eval('localStorage.getItem(I18N_KEY)'),
+    };
+    try { reloadDom.window.close(); } catch (e) { /* ignore */ }
+  } catch (e) {
+    ok('真实重新加载页面后语言保持', false, e.message);
+  }
+  if (i18nReloadPage) {
+    ok('真实重新加载页面（localStorage 预设 en）后按已保存语言初始化',
+      i18nReloadPage.lang === 'en' && i18nReloadPage.htmlLang === 'en' &&
+        i18nReloadPage.menu === 'Shadow Rift' && i18nReloadPage.storage === 'en',
+      JSON.stringify(i18nReloadPage));
+  }
+
+  // 17.7 未知 key 兜底：当前语言 → zh → key 本身；非法语言不改变状态
+  let i18nFallback = null;
+  try {
+    i18nFallback = JSON.parse(ev('(function(){' +
+      'var r={};' +
+      'try{r.missing=t("__no_such_key__");r.missingType=typeof r.missing;}catch(e){r.missingThrow=e.message;}' +
+      'I18N_TEXTS.zh.__zh_only_probe__="zh-fallback";' +
+      'try{r.zhFallback=t("__zh_only_probe__");}catch(e){r.zhFallbackThrow=e.message;}' +
+      'delete I18N_TEXTS.zh.__zh_only_probe__;' +
+      'r.invalidSet=setLanguage("de");r.langAfterInvalid=currentLang;' +
+      'r.storageAfterInvalid=localStorage.getItem(I18N_KEY);' +
+      'r.format=t("class_select.deck_info",5,9);' +
+      'return JSON.stringify(r);' +
+    '})()'));
+  } catch (e) {
+    ok('未知 key 兜底', false, e.message);
+  }
+  if (i18nFallback) {
+    ok('未知 key 回退为 key 本身（不抛错、不显示 undefined）',
+      i18nFallback.missing === '__no_such_key__' && i18nFallback.missingType === 'string' &&
+        !i18nFallback.missingThrow,
+      JSON.stringify({ missing: i18nFallback.missing, type: i18nFallback.missingType,
+        thrown: i18nFallback.missingThrow }));
+    ok('当前语言缺失时回退 zh 文案（第二层兜底）',
+      i18nFallback.zhFallback === 'zh-fallback' && !i18nFallback.zhFallbackThrow,
+      String(i18nFallback.zhFallbackThrow || i18nFallback.zhFallback));
+    ok('非法语言代码被拒绝，且不改变当前语言 / localStorage',
+      i18nFallback.invalidSet === false && i18nFallback.langAfterInvalid === 'en' &&
+        i18nFallback.storageAfterInvalid === 'en',
+      JSON.stringify({ result: i18nFallback.invalidSet, lang: i18nFallback.langAfterInvalid,
+        storage: i18nFallback.storageAfterInvalid }));
+    ok('t() 占位符 {0}/{1} 按参数替换',
+      i18nFallback.format === 'Starting deck: 5 cards · Class pool: 9 cards',
+      String(i18nFallback.format));
+  }
+
+  // 17.8 切回中文：再次点击同一个按钮，文本必须逐字恢复、<html lang> / 存储同步回滚
+  let i18nBack = null;
+  try {
+    i18nBack = JSON.parse(ev('(function(){' +
+      'document.getElementById("language-toggle-btn").click();' +
+      'var SEL=["#screen-menu .menu-title","#screen-menu .menu-subtitle","#menu-continue-btn",' +
+        '"#screen-class-select .class-select-title","#overlay-settings .overlay-title",' +
+        '"#overlay-rules .overlay-title",".class-select-back","#end-turn-btn",' +
+        '"#overlay-settings .settings-label"];' +
+      'var texts=SEL.map(function(s){var el=document.querySelector(s);return el?el.textContent.trim():null;});' +
+      'var mismatch=0;document.querySelectorAll("[data-i18n]").forEach(function(el){' +
+        'var k=el.getAttribute("data-i18n");if(el.textContent!==I18N_TEXTS.zh[k])mismatch++;});' +
+      'return JSON.stringify({lang:currentLang,htmlLang:document.documentElement.lang,' +
+        'storage:localStorage.getItem(I18N_KEY),texts:texts,mismatch:mismatch});' +
+    '})()'));
+  } catch (e) {
+    ok('再次点击切回中文', false, e.message);
+  }
+  if (i18nBack && i18nSwitch) {
+    ok('再次点击语言按钮切回中文，<html lang> / 存储同步回滚',
+      i18nBack.lang === 'zh' && i18nBack.htmlLang === 'zh-CN' && i18nBack.storage === 'zh',
+      JSON.stringify({ lang: i18nBack.lang, htmlLang: i18nBack.htmlLang, storage: i18nBack.storage }));
+    ok('切回中文后全部 data-i18n 文本恢复为 zh 词典（无残留英文）',
+      i18nBack.mismatch === 0 &&
+        JSON.stringify(i18nBack.texts) === JSON.stringify(i18nSwitch.before) &&
+        !i18nBack.texts.some((v) => /Shadow Rift|Settings|How to Play|Back$|End Turn/.test(String(v))),
+      JSON.stringify({ mismatch: i18nBack.mismatch, texts: i18nBack.texts }));
+  }
+
+  // 清理：语言回到默认态（不把 I18N_KEY 留在 localStorage，避免影响同进程后续断言）
+  ev('(function(){ if (typeof closeSettings === "function") closeSettings(); localStorage.removeItem(I18N_KEY); })()');
 
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];

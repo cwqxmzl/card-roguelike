@@ -10,7 +10,8 @@
     "validate-data": "node qa/validate-data.js",
     "smoke": "node qa/smoke.js",
     "fuzz": "node qa/fuzz.js",
-    "race": "node qa/race.js"
+    "race": "node qa/race.js",
+    "perf": "node qa/perf.js"
   },
   "devDependencies": {
     "jsdom": "^30.0.1"

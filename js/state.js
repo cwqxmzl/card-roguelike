@@ -120,11 +120,11 @@ function renderClassSelect() {
     card.innerHTML = `
       <div class="class-card-portrait" style="${cls.portraitImg ? `background-image:url('${cls.portraitImg}');background-size:cover;background-position:center;` : `color:${cls.color}`}">${cls.portraitImg ? '' : escapeHtml(cls.portrait)}</div>
       <div class="class-card-name" style="color:${cls.color}">${escapeHtml(cls.name)}</div>
-      <div class="class-card-power">技能: ${escapeHtml(cls.heroPower.name)} (${escapeHtml(cls.heroPower.cost)}费)</div>
+      <div class="class-card-power">${escapeHtml(t('class_select.hero_power', cls.heroPower.name, cls.heroPower.cost))}</div>
       <div class="class-card-desc">${escapeHtml(cls.heroPower.description)}</div>
-      <div class="class-card-deck">初始卡组: ${escapeHtml(cls.starterDeck.length)}张 · 专属卡池: ${escapeHtml(cls.cardPool.length)}张</div>
-      <div class="class-card-archetypes" style="font-size:10px;color:#aaa;margin-top:4px;">流派: ${escapeHtml((cls.archetypes || []).join(' / '))}</div>
-      <div class="select-hint">▶ 选择此职业</div>
+      <div class="class-card-deck">${escapeHtml(t('class_select.deck_info', cls.starterDeck.length, cls.cardPool.length))}</div>
+      <div class="class-card-archetypes" style="font-size:10px;color:#aaa;margin-top:4px;">${escapeHtml(t('class_select.archetypes', (cls.archetypes || []).join(' / ')))}</div>
+      <div class="select-hint">${escapeHtml(t('class_select.select_hint'))}</div>
     `;
     card.onclick = () => selectClass(key);
     frag.appendChild(card);
