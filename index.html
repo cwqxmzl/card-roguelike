@@ -12291,6 +12291,8 @@ function normalizeLevelState() {
     G.player.hp = Math.min(G.player.maxHp, G.player.hp + LEVEL_HP_GROWTH * gained);
     G.pendingPerks += gained;
   }
+  // 满级后经验不再累积（避免长局数值无限膨胀 / 进度条永远 100% 以上）
+  if (G.level >= LEVEL_CAP) G.xp = Math.min(G.xp, levelXpNeed(LEVEL_CAP) - 1);
 }
 
 // 发放经验。返回本次提升的等级数。
@@ -12306,6 +12308,7 @@ function gainXp(amount, source) {
     G.level++;
     levels++;
   }
+  if (G.level >= LEVEL_CAP) G.xp = Math.min(G.xp, levelXpNeed(LEVEL_CAP) - 1);
   if (levels > 0) {
     // 每级基础成长：最大生命 +2 并同步回复，祝福再从三选一里获得
     G.player.maxHp += LEVEL_HP_GROWTH * levels;
