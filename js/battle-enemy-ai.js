@@ -134,7 +134,7 @@ function startEnemyTurn() {
 
   setTimeout(() => {
     try { enemyAITurn(); }
-    catch(e) { console.error('[battle]', e); /* error handled */ forceFinishEnemyTurn(); }
+    catch(e) { DIAG.error('battle', e); forceFinishEnemyTurn(); }
   }, animDelay(700));
 }
 
@@ -192,16 +192,16 @@ function enemyAITurn() {
       const priority = evolvable.filter(m => (m.evolveEffect === 'deal_2' || m.evolveEffect === 'deal_2_all' || m.evolveEffect === 'buff_beasts_1_1' || m.evolveEffect === 'summon_2_2'));
       const candidates = priority.length > 0 ? priority : evolvable;
       if (candidates.length > 0 && G.enemy.evolvePoints > 0) {
-        const target = candidates[Math.floor(Math.random() * candidates.length)];
+        const target = candidates[Math.floor(rng() * candidates.length)];
         evolveMinion(G.enemy, target);
         renderBattle();
       }
-    } catch(e) { console.error('[ai-evolve]', e); }
+    } catch(e) { DIAG.error('ai-evolve', e); }
     G.enemy.intent = '攻击中...';
     renderBattle();
     setTimeout(() => {
       try { enemyAttacks(); }
-      catch(e) { console.error('[battle]', e); /* error handled */ forceFinishEnemyTurn(); }
+      catch(e) { DIAG.error('battle', e); forceFinishEnemyTurn(); }
     }, animDelay(500));
   }
 }
@@ -265,9 +265,9 @@ function enemyAttacks() {
         const taunts2 = G.player.minions.filter(pm => pm.taunt && !pm.dead && !pm.stealth);
         let wTarget;
         if (taunts2.length > 0) {
-          wTarget = taunts2[Math.floor(Math.random() * taunts2.length)];
-        } else if (G.player.minions.length > 0 && Math.random() < enemyAIProfile().minionChance) {
-          wTarget = G.player.minions[Math.floor(Math.random() * G.player.minions.length)];
+          wTarget = taunts2[Math.floor(rng() * taunts2.length)];
+        } else if (G.player.minions.length > 0 && rng() < enemyAIProfile().minionChance) {
+          wTarget = G.player.minions[Math.floor(rng() * G.player.minions.length)];
         } else {
           wTarget = G.player;
         }
@@ -281,18 +281,18 @@ function enemyAttacks() {
     }
     const m = minions[idx];
     idx++;
-    if (!m || m.dead || !m.canAttack || m.attacksLeft <= 0) { setTimeout(() => { try { attackNext(); } catch(e) { console.error('[battle]', e); /* error handled */ forceFinishEnemyTurn(); } }, animDelay(50)); return; }
+    if (!m || m.dead || !m.canAttack || m.attacksLeft <= 0) { setTimeout(() => { try { attackNext(); } catch(e) { DIAG.error('battle', e); forceFinishEnemyTurn(); } }, animDelay(50)); return; }
 
     // Choose target (AI-dependent: aggressive goes face, control clears minions)
     const taunts = G.player.minions.filter(pm => pm.taunt && !pm.dead && !pm.stealth);
     const aiProfile = enemyAIProfile();
     let target;
     if (taunts.length > 0) {
-      target = taunts[Math.floor(Math.random() * taunts.length)];
-    } else if (G.player.minions.length > 0 && Math.random() < aiProfile.minionChance) {
+      target = taunts[Math.floor(rng() * taunts.length)];
+    } else if (G.player.minions.length > 0 && rng() < aiProfile.minionChance) {
       const candidates = [...G.player.minions].filter(pm => !pm.stealth);
       if (aiProfile.preferHighAtk) candidates.sort((a, b) => (b.currentAttack || 0) - (a.currentAttack || 0));
-      target = candidates[Math.floor(Math.random() * Math.min(3, candidates.length))];
+      target = candidates[Math.floor(rng() * Math.min(3, candidates.length))];
     } else {
       target = G.player;
     }
@@ -307,7 +307,7 @@ function enemyAttacks() {
 
     setTimeout(() => {
       try { attackNext(); }
-      catch(e) { console.error('[battle]', e); /* error handled */ forceFinishEnemyTurn(); }
+      catch(e) { DIAG.error('battle', e); forceFinishEnemyTurn(); }
     }, animDelay(600));
   }
   attackNext();
@@ -346,7 +346,7 @@ function finishEnemyTurn() {
     if (m.endTurn === 'rag_damage') {
       const targets = [...G.player.minions, G.player].filter(t => !t.dead);
       if (targets.length > 0) {
-        const target = targets[Math.floor(Math.random() * targets.length)];
+        const target = targets[Math.floor(rng() * targets.length)];
         dealDamage(target, 8, G.enemy);
       }
     }
@@ -359,14 +359,14 @@ function finishEnemyTurn() {
   // Start player turn
   setTimeout(() => {
     try { startPlayerTurn(); }
-    catch(e) { console.error('[battle]', e); /* error handled */ forceStartPlayerTurn(); }
+    catch(e) { DIAG.error('battle', e); forceStartPlayerTurn(); }
   }, animDelay(300));
 }
 
 // Safety fallbacks
 function forceFinishEnemyTurn() {
   /* error handled */
-  try { finishEnemyTurn(); } catch(e) { console.error('[battle]', e); /* error handled */ forceStartPlayerTurn(); }
+  try { finishEnemyTurn(); } catch(e) { DIAG.error('battle', e); forceStartPlayerTurn(); }
 }
 
 function forceStartPlayerTurn() {

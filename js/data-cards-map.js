@@ -46,5 +46,5 @@ function getCardCost(card) {
   return Math.max(0, cost);
 }
 
-function uid() { return Math.random().toString(36).substr(2, 9); }
+function uid() { return rng().toString(36).substr(2, 9); }
 

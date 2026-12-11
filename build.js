@@ -20,6 +20,8 @@ const SCRIPT_MARKER = '<!--__CARD_ROGUELIKE_SCRIPTS__-->';
 // 拼接顺序即脚本加载顺序，必须与既有依赖关系一致：
 // meta.js 必须在 daily.js 之前（daily.js 顶层调用 checkAchievements → getMetaProgress）。
 const MANIFEST = [
+  ['js/rng.js', '统一随机源（rng / 种子 / 洗牌）'],
+  ['js/diagnostics.js', '运行时诊断（被吞异常可观测）'],
   ['js/data-cards.js', '卡牌池与数值配置'],
   ['js/data-classes.js', '职业定义（英雄技能 / 起始卡组 / 职业卡池）'],
   ['js/data-treasures.js', '被动与主动宝藏'],

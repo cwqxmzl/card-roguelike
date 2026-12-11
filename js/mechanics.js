@@ -84,7 +84,7 @@ function applyEvolveEffect(minion, owner, opponent) {
     case 'freeze_random':
       const targets = opponent.minions.filter(m => !m.dead);
       if (targets.length > 0) {
-        const t = targets[Math.floor(Math.random() * targets.length)];
+        const t = targets[Math.floor(rng() * targets.length)];
         t.frozen = true; t.canAttack = false;
         addBattleLog(`${minion.name}进化：冻结了一个敌方随从`, owner === G.player ? 'player' : 'enemy');
       }
@@ -146,7 +146,7 @@ function triggerDiscover(card, player) {
   const pool = getDiscoverPool(discoverPoolId, player);
   if (pool.length === 0) return;
   const candidates = [];
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const shuffled = RNG.shuffle(pool);
   for (let i = 0; i < 3 && i < shuffled.length; i++) {
     candidates.push({ ...shuffled[i], uid: uid() });
   }
@@ -378,7 +378,7 @@ const eventBus = {
   events: {},
   on(name, cb) { if (!this.events[name]) this.events[name] = []; this.events[name].push(cb); },
   off(name, cb) { if (this.events[name]) this.events[name] = this.events[name].filter(x => x !== cb); },
-  emit(name, data) { (this.events[name] || []).forEach(cb => { try { cb(data); } catch (e) { console.error('[eventBus]', name, e); } }); },
+  emit(name, data) { (this.events[name] || []).forEach(cb => { try { cb(data); } catch (e) { DIAG.error('eventBus:' + name, e); } }); },
   clear(name) { if (name) delete this.events[name]; else this.events = {}; },
 };
 

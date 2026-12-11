@@ -1,39 +1,8 @@
 /* card-roguelike — daily challenge & seed system
-   Seeded RNG, daily challenge mode, seed share/import, achievement system.
+   Daily challenge mode, seed share/import, achievement system.
+   Seeded RNG 的实现已统一到 js/rng.js（seedRNG / seededRandom / seededShuffle 等），
+   本模块只负责「用种子算规则」与「用种子开一局」。
    Classic script loaded via <script src>; shares global scope with siblings. */
-
-// ===================== SEEDED RNG (mulberry32) =====================
-let _seedState = null;
-
-function seedRNG(seed) {
-  _seedState = seed >>> 0;
-}
-
-function seededRandom() {
-  if (_seedState === null) return Math.random();
-  _seedState = (_seedState + 0x6D2B79F5) >>> 0;
-  let t = _seedState;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-
-function seededInt(max) {
-  return Math.floor(seededRandom() * max);
-}
-
-function seededShuffle(arr) {
-  const a = arr.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = seededInt(i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function seededPick(arr) {
-  return arr[seededInt(arr.length)];
-}
 
 // Hash a string to a 32-bit integer for seeding
 function hashString(str) {
@@ -59,7 +28,9 @@ function getDailySeed() {
 
 function getDailyRules() {
   const seed = getDailySeed();
-  seedRNG(seed);
+  // 只在计算规则期间临时使用当日种子：退出后必须恢复原随机源，
+  // 否则「中途点开每日挑战面板」会把当前普通对局的随机序列也固定下来（历史缺陷）。
+  return RNG.withSeed(seed, () => {
   const classKeys = Object.keys(CLASSES);
   const forcedClass = seededPick(classKeys);
   const difficulty = seededPick(['easy', 'normal', 'normal', 'hard']);
@@ -90,6 +61,7 @@ function getDailyRules() {
   }
 
   return { seed, date: getDailyDateStr(), forcedClass, difficulty, mode, modifiers };
+  });
 }
 
 function getDailyProgress() {
@@ -134,10 +106,26 @@ function getDailyScore() {
 }
 
 // ===================== SEED INPUT / SHARE =====================
+// 分享码必须「每次点都不同」，而且不能消耗当前对局的随机流：
+//   - 若用 rng()，在种子局里会得到固定码，还会让后续抽牌错位；
+//   - 因此优先用 crypto.getRandomValues，退化时才用 rng()。
 function generateShareSeed() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const buf = new Uint8Array(8);
+  let secure = false;
+  try {
+    if (typeof crypto !== 'undefined' && crypto && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(buf);
+      secure = true;
+    }
+  } catch (e) {
+    DIAG.error('share-seed-crypto', e);
+  }
   let s = '';
-  for (let i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 8; i++) {
+    const v = secure ? buf[i] : Math.floor(rng() * 256);
+    s += chars[v % chars.length];
+  }
   return s;
 }
 
@@ -151,12 +139,14 @@ function startDailyChallenge() {
   currentDifficulty = rules.difficulty;
   G_dailyChallenge = rules;
 
-  initGame(rules.forcedClass);
+  // 每日挑战应当「同一天所有人拿到同一套随机」：用当日种子固定本局随机源。
+  RNG.seed(rules.seed);
+  initGame(rules.forcedClass, { seeded: true });
   G.dailyChallenge = true;
   G.dailyRules = rules;
 
   rules.modifiers.forEach(mod => {
-    try { mod.apply(G); } catch(e) {}
+    try { mod.apply(G); } catch(e) { DIAG.error('daily-modifier:' + mod.id, e); }
     log(`每日挑战规则：${mod.name} — ${mod.desc}`);
   });
 
@@ -242,17 +232,17 @@ function getBestDailyScore() {
 
 function startCustomSeed(seedStr) {
   const seed = seedToHash(seedStr);
-  seedRNG(seed);
   currentMode = 'standard';
   currentDifficulty = 'normal';
   G_dailyChallenge = null;
   G = null;
-  _seedState = seed;
+  // 自定义种子局：整局可复现（只在这一局生效，下一局由 selectClass 恢复系统随机）
+  RNG.seed(seed);
 
   const classKeys = Object.keys(CLASSES);
   const forcedClass = seededPick(classKeys);
 
-  initGame(forcedClass);
+  initGame(forcedClass, { seeded: true });
   G.customSeed = seedStr;
   G.tutorial = false;
   generateMap(0);

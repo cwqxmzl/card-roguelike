@@ -65,6 +65,7 @@ function startServer() {
   const ev = (s) => { try { return w.eval(s); } catch (e) { errors.push('EVAL: ' + e.message); return null; } };
 
   await sleep(2500);
+  ev('DIAG.reset()'); // 本脚本关注「迟到回调是否走进异常兜底」，从干净状态开始
 
   console.log('\n== 1. 上一局的敌方回合定时器在新局中触发 ==');
   ev('startNewRun(); selectClass("mage"); applyStartingBonus(STARTING_BONUSES[0].id);');
@@ -79,6 +80,7 @@ function startServer() {
   const state = JSON.parse(ev('JSON.stringify({cls:G.selectedClass, hasEnemy:!!G.enemy, turn:G.battle?G.battle.turn:null})') || '{}');
   check('重开一局后新局状态正常', state.cls === 'warrior' && state.hasEnemy === false, JSON.stringify(state));
   check('旧战斗定时器未产生运行时错误', errors.length === 0, errors.slice(0, 2).join(' | '));
+  check('旧战斗定时器未走进异常兜底（DIAG 为空）', ev('DIAG.count()') === 0, String(ev('DIAG.summary()')));
 
   console.log('\n== 2. 战斗中途重开，再正常开新战斗 ==');
   const errBefore = errors.length;
@@ -92,6 +94,7 @@ function startServer() {
     ev('!!(G.enemy && G.battle && G.battle.isPlayerTurn === true && G.battle.ended === false)') === true,
     String(ev('JSON.stringify({enemy:!!G.enemy, pt:G.battle&&G.battle.isPlayerTurn, ended:G.battle&&G.battle.ended})')));
   check('过程无运行时错误', errors.length === errBefore, errors.slice(errBefore, errBefore + 2).join(' | '));
+  check('过程未走进异常兜底（DIAG 为空）', ev('DIAG.count()') === 0, String(ev('DIAG.summary()')));
 
   console.log('\n== 3. 教学演示中途重开 ==');
   const err3 = errors.length;
@@ -104,6 +107,7 @@ function startServer() {
   check('重开后新局状态正常',
     ev('G && G.selectedClass === "warrior" && !G.enemy && !G.tutorialDemo') === true,
     String(ev('JSON.stringify({cls:G&&G.selectedClass, enemy:!!(G&&G.enemy), demo:!!(G&&G.tutorialDemo)})')));
+  check('教学演示中途重开未走进异常兜底（DIAG 为空）', ev('DIAG.count()') === 0, String(ev('DIAG.summary()')));
 
   console.log('\n== 4. 快进（fastForward）中途重开 ==');
   console.log('  （快进只是省略动画延迟，回合推进仍走同一套定时器链）');
@@ -116,6 +120,19 @@ function startServer() {
   check('重开后新局可重新进入战斗',
     ev('(function(){ startBattle("normal"); return !!(G.enemy && G.battle && G.battle.isPlayerTurn === true); })()') === true,
     String(ev('JSON.stringify({cls:G&&G.selectedClass, enemy:!!(G&&G.enemy)})')));
+
+  console.log('\n== 5. 种子局结束后普通局不再被种子钉死 ==');
+  // 历史缺陷：自定义种子 / 每日挑战把全局随机源固定后没有恢复，
+  // 之后每一局普通对局都会抽到完全相同的牌序（玩家感知为「怎么老是一样」）。
+  ev('RNG.reset(); startCustomSeed("RACE2026");');
+  check('自定义种子局确实进入可复现模式', ev('rngIsSeeded()') === true, String(ev('rngIsSeeded()')));
+  ev('startNewRun(); selectClass("mage");');
+  check('自定义种子局之后普通局回到系统随机', ev('rngIsSeeded()') === false, String(ev('rngIsSeeded()')));
+  ev('startDailyChallenge();');
+  check('每日挑战确实进入可复现模式', ev('rngIsSeeded()') === true, String(ev('rngIsSeeded()')));
+  ev('startNewRun(); selectClass("warrior");');
+  check('每日挑战之后普通局回到系统随机', ev('rngIsSeeded()') === false, String(ev('rngIsSeeded()')));
+  check('种子切换过程未走进异常兜底（DIAG 为空）', ev('DIAG.count()') === 0, String(ev('DIAG.summary()')));
 
   server.close();
   try { w.close(); } catch (e) { /* ignore */ }

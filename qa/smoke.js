@@ -158,6 +158,19 @@ async function main() {
   // 旧版入口曾与主入口并存且只加载部分模块，容易误改；已移除，防止回潮
   ok('旧版入口 card_roguelike.html 已移除', !fs.existsSync(path.join(ROOT, 'card_roguelike.html')));
 
+  // —— 统一随机源：除 js/rng.js 外禁止直接调用 Math.random ——
+  // 一旦有人写回 Math.random()，每日挑战/自定义种子的隔离、fuzz 的可复现性都会静默失效，
+  // 所以用静态断言把这条约束钉死（回潮即红）。
+  const randomOffenders = jsFiles.filter((f) => {
+    if (f === 'rng.js') return false;
+    return /Math\.random/.test(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'));
+  });
+  ok('只有 js/rng.js 允许调用 Math.random（统一随机源）',
+    randomOffenders.length === 0, randomOffenders.join(', '));
+  ok('rng.js / diagnostics.js 按依赖顺序排在最前',
+    MANIFEST[0][0] === 'js/rng.js' && MANIFEST[1][0] === 'js/diagnostics.js',
+    MANIFEST.slice(0, 2).map(([r]) => r).join(','));
+
   // ---------- 2. 加载层 ----------
   section('2. 页面加载（jsdom + 真实 HTTP）');
 
@@ -226,6 +239,48 @@ async function main() {
   const coreGlobals = ['CARD_POOL', 'CLASSES', 'ENEMIES', 'startNewRun', 'selectClass', 'checkAchievements'];
   const undefinedGlobals = coreGlobals.filter((g) => defined(g) === 'undefined');
   ok('核心全局对象已定义', undefinedGlobals.length === 0, undefinedGlobals.join(', '));
+
+  // ---------- 2b. 随机源与错误可观测性 ----------
+  section('2b. 随机源统一与吞异常可观测');
+  ok('RNG 与 DIAG 已定义', defined('RNG') === 'object' && defined('DIAG') === 'object');
+
+  ok('同种子产生同一序列', ev('(function(){RNG.seed(12345);var a=[rng(),rng(),rng()].join(",");' +
+    'RNG.seed(12345);var b=[rng(),rng(),rng()].join(",");RNG.reset();return a===b;})()') === true);
+
+  ok('不同种子产生不同序列', ev('(function(){RNG.seed(1);var a=[rng(),rng(),rng()].join(",");' +
+    'RNG.seed(2);var b=[rng(),rng(),rng()].join(",");RNG.reset();return a!==b;})()') === true);
+
+  ok('withSeed 退出后恢复原序列', ev('(function(){RNG.seed(7);var a=rng();' +
+    'RNG.withSeed(99,function(){rng();rng();});var b=rng();' +
+    'RNG.seed(7);var a2=rng();var b2=rng();RNG.reset();' +
+    'return a===a2&&b===b2;})()') === true);
+
+  ok('withSeed 内抛错也会恢复原状态', ev('(function(){RNG.seed(7);var a=rng();' +
+    'try{RNG.withSeed(99,function(){throw new Error("x")})}catch(e){}var b=rng();' +
+    'RNG.seed(7);var a2=rng();var b2=rng();RNG.reset();return a===a2&&b===b2;})()') === true);
+
+  ok('resetRNG 后回到系统随机', ev('(function(){RNG.seed(1);var s=rngIsSeeded();RNG.reset();' +
+    'return s===true&&rngIsSeeded()===false;})()') === true);
+
+  // 历史缺陷：getDailyRules() 里 seedRNG 后没恢复，导致「中途点开每日挑战」
+  // 会把当前普通对局的后续随机也钉死（每局发牌一模一样）。
+  ok('查看每日规则不泄漏种子到当前对局', ev('(function(){RNG.reset();getDailyRules();' +
+    'var leaked=rngIsSeeded();RNG.reset();return leaked===false;})()') === true);
+
+  ok('每日规则本身可复现', ev('(function(){var a=JSON.stringify(getDailyRules());' +
+    'var b=JSON.stringify(getDailyRules());return a===b;})()') === true);
+
+  // 分享码：不能消耗当前对局的随机流，也不能在种子局里变成固定值
+  ok('生成分享码不消耗对局随机流', ev('(function(){RNG.seed(5);var a=rng();generateShareSeed();' +
+    'var b=rng();RNG.seed(5);var a2=rng();var b2=rng();RNG.reset();return a===a2&&b===b2;})()') === true);
+  ok('两次分享码不同且格式合法', ev('(function(){var a=generateShareSeed(),b=generateShareSeed();' +
+    'return a!==b&&/^[A-HJ-NP-Z2-9]{8}$/.test(a)&&/^[A-HJ-NP-Z2-9]{8}$/.test(b);})()') === true,
+    String(ev('JSON.stringify([generateShareSeed(),generateShareSeed()])')));
+
+  ok('DIAG 记录被吞异常且可复位', ev('(function(){DIAG.reset();' +
+    'try{throw new Error("diag-probe")}catch(e){DIAG.error("probe",e)}' +
+    'var good=DIAG.count()===1&&DIAG.summary().indexOf("probe")>=0;DIAG.reset();' +
+    'return good&&DIAG.count()===0;})()') === true);
 
   // ---------- 3. 交互层 ----------
   section('3. 新开一局与核心状态');
@@ -784,6 +839,10 @@ async function main() {
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));
+
+  // 被 try/catch 吞掉、只走兜底路径的异常：页面不崩，但缺陷真实发生过。
+  // 这类错误历史上完全测不出来，现在由 DIAG 收集（见 js/diagnostics.js）。
+  ok('全流程无被吞异常（DIAG 为空）', ev('DIAG.count()') === 0, String(ev('DIAG.summary()')));
 
   server.close();
   try { dom.window.close(); } catch (e) { /* ignore */ }

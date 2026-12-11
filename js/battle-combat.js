@@ -11,7 +11,7 @@ function attack(attacker, target, isEnemyAttacking) {
   if (typeof hasStatus === 'function' && !isEnemyAttacking && hasStatus(G.player, 'strength')) atkDmg += G.player.states.strength.stacks;
   if (typeof hasStatus === 'function' && isEnemyAttacking && hasStatus(G.enemy, 'strength')) atkDmg += G.enemy.states.strength.stacks;
   // Relic: crit_strike (30% double damage)
-  if (!isEnemyAttacking && hasRelic('crit_strike') && Math.random() < 0.3) {
+  if (!isEnemyAttacking && hasRelic('crit_strike') && rng() < 0.3) {
     atkDmg *= 2;
     addBattleLog('暴击！造成双倍伤害', 'player');
     floatText(target === G.player ? 'player-portrait' : (target === G.enemy ? 'enemy-portrait' : 'minion-' + (target.uid||'')), '暴击!', 'crit');
@@ -342,7 +342,7 @@ function checkDeathrattle(minion, owner, opponent) {
     case 'buff_friendly_2_2':
       const friends = owner.minions.filter(m => !m.dead);
       if (friends.length > 0) {
-        const f = friends[Math.floor(Math.random() * friends.length)];
+        const f = friends[Math.floor(rng() * friends.length)];
         f.currentAttack += 2; f.currentHp += 2; f.maxHp += 2;
       }
       break;
@@ -351,7 +351,7 @@ function checkDeathrattle(minion, owner, opponent) {
       break;
     case 'mind_control_random':
       if (opponent.minions.length > 0) {
-        const m = opponent.minions[Math.floor(Math.random() * opponent.minions.length)];
+        const m = opponent.minions[Math.floor(rng() * opponent.minions.length)];
         m.isPlayer = !m.isPlayer;
         opponent.minions = opponent.minions.filter(x => x.uid !== m.uid);
         if (owner === G.player) applyRelicToMinion(m);

@@ -105,7 +105,7 @@ function selectEnemyBattlecryTarget(card, minion) {
   }
   if (tt === 'enemy') {
     const candidates = G.player.minions.filter(m => !m.dead);
-    if (candidates.length > 0 && Math.random() < enemyAIProfile().minionChance) return candidates[0];
+    if (candidates.length > 0 && rng() < enemyAIProfile().minionChance) return candidates[0];
     return G.player;
   }
   if (tt === 'friendly') {

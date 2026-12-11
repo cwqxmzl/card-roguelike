@@ -2923,6 +2923,167 @@ html.fast-forward *::after {
 
 
 
+<!-- js/rng.js -->
+<script>
+/* card-roguelike — 统一随机源（RNG）
+ *
+ * 为什么要单独一个模块：
+ *   之前 83 处随机数直接在业务代码里调 Math.random()，导致
+ *   ① 可复现性只能靠测试「覆写 window.Math.random」这种全局 hack，结构上没有保证；
+ *   ② 每日挑战 / 自定义种子只能悄悄改 seedRNG，且忘记恢复，会把后续普通对局的随机
+ *      也变成固定序列（同一个种子重复出现同样的敌人、同样的抽牌）。
+ *   现在全部随机都经过 rng()，种子状态集中在这里，可显式 seed/reset/withSeed。
+ *
+ * 约定（qa/smoke.js 有静态断言防回潮）：
+ *   - 只有本文件允许出现 Math.random；其余模块一律 rng() / seededXxx()。
+ *   - 默认无种子 = 透传 Math.random（正常对局随机）。
+ */
+
+let _seedState = null;
+
+// 固定种子：后续 rng() 走 mulberry32 可复现序列
+function seedRNG(seed) {
+  _seedState = seed >>> 0;
+}
+
+// 恢复为系统随机（普通对局必须调用，避免上一局的种子泄漏到下一局）
+function resetRNG() {
+  _seedState = null;
+}
+
+function rngIsSeeded() {
+  return _seedState !== null;
+}
+
+// 唯一随机入口：返回 [0, 1)
+function rng() {
+  if (_seedState === null) return Math.random();
+  _seedState = (_seedState + 0x6D2B79F5) >>> 0;
+  let t = _seedState;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+
+// 兼容旧名（daily.js 早期暴露的 API）
+function seededRandom() { return rng(); }
+
+// [0, max) 的整数；max <= 0 时安全返回 0（避免空池随机取到 undefined）
+function seededInt(max) {
+  if (!(max > 0)) return 0;
+  return Math.floor(rng() * max);
+}
+
+function seededPick(arr) {
+  if (!arr || arr.length === 0) return undefined;
+  return arr[seededInt(arr.length)];
+}
+
+// Fisher–Yates：无偏洗牌（替代 [...a].sort(() => Math.random() - 0.5) 那种有偏写法）
+function seededShuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = seededInt(i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const RNG = {
+  seed: seedRNG,
+  reset: resetRNG,
+  isSeeded: rngIsSeeded,
+  next: rng,
+  int: seededInt,
+  pick: seededPick,
+  shuffle: seededShuffle,
+  chance(p) { return rng() < p; },
+
+  // 临时种子：用于「只算规则、不影响当前对局」的场景（如查看每日挑战规则）。
+  // 无论 fn 是否抛错都会恢复原状态。
+  withSeed(seed, fn) {
+    const prev = _seedState;
+    _seedState = seed >>> 0;
+    try {
+      return fn();
+    } finally {
+      _seedState = prev;
+    }
+  },
+};
+</script>
+
+<!-- js/diagnostics.js -->
+<script>
+/* card-roguelike — 运行时诊断（DIAG）
+ *
+ * 背景：战斗 / 事件回调里的异常被 try/catch 接住后只 console.error 再走兜底
+ * （forceFinishEnemyTurn / forceStartPlayerTurn / 事件总线继续派发）。
+ * 这对线上的「不白屏」是有益的，但副作用是：**真实缺陷在测试里完全不可见** ——
+ * 页面没崩、断言全绿，实际上已经走进过异常分支。
+ *
+ * DIAG 不改变兜底行为，只把这类异常额外收进内存：
+ *   - 测试：window.DIAG.count() / window.DIAG.errors 断言为 0，异常一旦发生就红；
+ *   - 线上：照旧 console.error，并保留最近 50 条，便于玩家反馈时排查。
+ *
+ * 注意：DIAG 自身绝不允许抛错（否则会把兜底路径变成二次崩溃）。
+ */
+
+const DIAG = {
+  errors: [],
+  MAX: 50,
+
+  error(channel, err, context) {
+    let message = '';
+    let stack = '';
+    try {
+      if (err && typeof err === 'object') {
+        message = String(err.message || err);
+        stack = String(err.stack || '');
+      } else {
+        message = String(err);
+      }
+    } catch (_) {
+      message = '<unprintable>';
+    }
+    const entry = {
+      channel: String(channel || 'unknown'),
+      message: message.slice(0, 500),
+      stack: stack.slice(0, 2000),
+      context: context === undefined ? '' : String(context).slice(0, 300),
+      at: Date.now(),
+    };
+    try {
+      this.errors.push(entry);
+      while (this.errors.length > this.MAX) this.errors.shift();
+    } catch (_) { /* 内存异常也不能抛 */ }
+    try {
+      console.error('[' + entry.channel + ']', err, context === undefined ? '' : context);
+    } catch (_) { /* 控制台不可用时静默 */ }
+    return entry;
+  },
+
+  reset() {
+    try { this.errors.length = 0; } catch (_) { /* ignore */ }
+  },
+
+  count() {
+    return this.errors.length;
+  },
+
+  summary() {
+    try {
+      return this.errors
+        .slice(0, 5)
+        .map((e) => e.channel + ': ' + e.message)
+        .join(' | ');
+    } catch (_) {
+      return '<summary failed>';
+    }
+  },
+};
+</script>
+
 <!-- js/data-cards.js -->
 <script>
 /* card-roguelike — data module
@@ -3905,7 +4066,7 @@ const EVENTS = [
     text: '一位披着斗篷的商人向你展示一瓶发光的药水。"50金币，这瓶药水能让你在冒险中恢复全部生命。" 他微笑道。',
     choices: [
       { text: '购买药水（花费50金币）', cond: g => g.gold >= 50, action: g => { g.gold -= 50; g.player.maxHp += 5; g.player.hp = g.player.maxHp; log('你喝下药水，全身焕然一新！最大生命值+5'); } },
-      { text: '抢夺药水', cond: g => true, action: g => { const dmg = Math.floor(Math.random()*8)+5; g.player.hp -= dmg; log(`商人反击！你受到${dmg}点伤害`); g.gold += 30; log('但你抢到了30金币'); } },
+      { text: '抢夺药水', cond: g => true, action: g => { const dmg = Math.floor(rng()*8)+5; g.player.hp -= dmg; log(`商人反击！你受到${dmg}点伤害`); g.gold += 30; log('但你抢到了30金币'); } },
       { text: '离开', cond: g => true, action: g => { log('你转身离去'); } },
     ]
   },
@@ -3940,7 +4101,7 @@ const EVENTS = [
     title: '流浪的铁匠', act: 2,
     text: '一位流浪的铁匠提出可以强化你的武器（升级一张武器牌），或者你也可以花金币购买他的护甲。',
     choices: [
-      { text: '强化武器（升级一张随机武器牌）', cond: g => g.player.deck.some(c => c.type === 'weapon'), action: g => { const weapons = g.player.deck.filter(c => c.type === 'weapon'); if (weapons.length) { const w = weapons[Math.floor(Math.random()*weapons.length)]; w.upgraded = true; w.attack = (w.attack||0)+1; w.durability = (w.durability||0)+1; log(`${w.name}被强化了！`); } } },
+      { text: '强化武器（升级一张随机武器牌）', cond: g => g.player.deck.some(c => c.type === 'weapon'), action: g => { const weapons = g.player.deck.filter(c => c.type === 'weapon'); if (weapons.length) { const w = weapons[Math.floor(rng()*weapons.length)]; w.upgraded = true; w.attack = (w.attack||0)+1; w.durability = (w.durability||0)+1; log(`${w.name}被强化了！`); } } },
       { text: '购买护甲（消耗25金币，获得3点护甲）', cond: g => g.gold >= 25, action: g => { g.gold -= 25; g.player.armor += 3; log('铁匠为你披上一件坚固的护甲，获得3点护甲'); } },
       { text: '告别铁匠', cond: g => true, action: g => { log('你向铁匠道别'); } },
     ]
@@ -3949,7 +4110,7 @@ const EVENTS = [
     title: '神秘宝箱', act: 2,
     text: '你在路边发现一个布满灰尘的宝箱，锁已经锈迹斑斑。你可以尝试打开它，但要小心陷阱。',
     choices: [
-      { text: '强行撬开（可能触发陷阱）', cond: g => true, action: g => { if (Math.random() < 0.5) { g.gold += 60; log('宝箱里装满了金币！获得60金币'); } else { const dmg = Math.floor(Math.random()*6)+4; g.player.hp -= dmg; log(`陷阱触发！你受到${dmg}点伤害，但还是拿到了20金币`); g.gold += 20; } } },
+      { text: '强行撬开（可能触发陷阱）', cond: g => true, action: g => { if (rng() < 0.5) { g.gold += 60; log('宝箱里装满了金币！获得60金币'); } else { const dmg = Math.floor(rng()*6)+4; g.player.hp -= dmg; log(`陷阱触发！你受到${dmg}点伤害，但还是拿到了20金币`); g.gold += 20; } } },
       { text: '用钥匙技巧开启（消耗10金币）', cond: g => g.gold >= 10, action: g => { g.gold -= 10; g.gold += 50; log('你巧妙地打开了宝箱，获得50金币'); } },
       { text: '离开', cond: g => true, action: g => { log('你决定不冒险，继续前行'); } },
     ]
@@ -3979,14 +4140,14 @@ const EVENTS = [
       { text: '强行开启（消耗6点生命，获得一张稀有卡牌）', cond: g => g.player.hp > 6, action: g => {
         g.player.hp -= 6;
         const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-        const card = pool[Math.floor(Math.random() * pool.length)];
+        const card = pool[Math.floor(rng() * pool.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`宝箱中被诅咒的 ${card.name} 加入了你的牌组`);
       } },
       { text: '解除诅咒（消耗30金币）', cond: g => g.gold >= 30, action: g => {
         g.gold -= 30;
         const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-        const card = pool[Math.floor(Math.random() * pool.length)];
+        const card = pool[Math.floor(rng() * pool.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`你安全地获取了 ${card.name}`);
       } },
@@ -4001,7 +4162,7 @@ const EVENTS = [
         g.gold -= 25;
         const upgradable = g.player.deck.filter(c => !c.upgraded);
         if (upgradable.length > 0) {
-          const card = upgradable[Math.floor(Math.random() * upgradable.length)];
+          const card = upgradable[Math.floor(rng() * upgradable.length)];
           card.upgraded = true;
           if (card.type === 'minion') { card.attack = (card.attack||0)+1; card.hp = (card.hp||0)+1; }
           else if (card.type === 'spell' && card.cost > 0) card.cost = Math.max(0, card.cost - 1);
@@ -4011,7 +4172,7 @@ const EVENTS = [
       } },
       { text: '许愿财富（消耗10金币，获得随机宝物）', cond: g => g.gold >= 10, action: g => {
         g.gold -= 10;
-        g.gold += Math.floor(Math.random() * 40) + 15;
+        g.gold += Math.floor(rng() * 40) + 15;
         log('池水泛起金光，你获得了金币！');
       } },
       { text: '许愿健康（消耗15金币，恢复20点生命）', cond: g => g.gold >= 15, action: g => {
@@ -4036,7 +4197,7 @@ const EVENTS = [
         for (let i = 0; i < 3; i++) g.player.deck.pop();
         const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
         for (let i = 0; i < 2; i++) {
-          const card = pool[Math.floor(Math.random() * pool.length)];
+          const card = pool[Math.floor(rng() * pool.length)];
           g.player.deck.push({ ...card, uid: uid() });
         }
         log('你完成了黑暗交易');
@@ -4050,7 +4211,7 @@ const EVENTS = [
     choices: [
       { text: '分享补给（获得15金币和1张牌）', cond: g => true, action: g => {
         g.gold += 15;
-        const card = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+        const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`冒险者给了你 ${card.name} 和15金币`);
       } },
@@ -4060,7 +4221,7 @@ const EVENTS = [
         log(`冒险者为你疗伤，恢复${heal}点生命`);
       } },
       { text: '抢夺他的装备', cond: g => true, action: g => {
-        const dmg = Math.floor(Math.random() * 6) + 3;
+        const dmg = Math.floor(rng() * 6) + 3;
         g.player.hp -= dmg;
         g.gold += 35;
         log(`冒险者反抗！你受到${dmg}点伤害，但抢到了35金币`);
@@ -4072,18 +4233,18 @@ const EVENTS = [
     text: '空间在你面前扭曲，一个闪光的裂隙悬浮在空中。你能感受到其中蕴含的强大能量，但靠近它也充满危险。',
     choices: [
       { text: '进入裂隙（随机正负面效果）', cond: g => g.player.hp > 5, action: g => {
-        const roll = Math.random();
+        const roll = rng();
         if (roll < 0.35) {
           g.player.maxHp += 5; g.player.hp = g.player.maxHp;
           log('时空能量强化了你！最大生命值+5');
         } else if (roll < 0.65) {
           for (let i = 0; i < 2; i++) {
-            const card = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+            const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
             g.player.deck.push({ ...card, uid: uid() });
           }
           log('裂隙中飘出2张卡牌！');
         } else {
-          const dmg = Math.floor(Math.random() * 8) + 5;
+          const dmg = Math.floor(rng() * 8) + 5;
           g.player.hp -= dmg;
           log(`时空能量失控！你受到${dmg}点伤害`);
         }
@@ -4102,14 +4263,14 @@ const EVENTS = [
       { text: '阅读卷轴（随机获得1张史诗牌，但失去5生命）', cond: g => g.player.hp > 5, action: g => {
         g.player.hp -= 5;
         const epics = CARD_POOL.filter(c => c.rarity === 'epic' || c.rarity === 'legendary');
-        const card = epics[Math.floor(Math.random() * epics.length)];
+        const card = epics[Math.floor(rng() * epics.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`卷轴化为 ${card.name}！`);
       } },
       { text: '抄录卷轴（花费20金币，获得1张稀有牌）', cond: g => g.gold >= 20, action: g => {
         g.gold -= 20;
         const rares = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-        const card = rares[Math.floor(Math.random() * rares.length)];
+        const card = rares[Math.floor(rng() * rares.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`你抄录了 ${card.name}`);
       } },
@@ -4126,7 +4287,7 @@ const EVENTS = [
       { text: '接受挑战（战斗：1/1随从，胜则获2张牌+30金）', cond: g => g.player.hp > 8, action: g => {
         g.player.hp -= 4;
         for (let i = 0; i < 2; i++) {
-          const card = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+          const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
           g.player.deck.push({ ...card, uid: uid() });
         }
         g.gold += 30;
@@ -4144,21 +4305,21 @@ const EVENTS = [
     text: '一位炼金术士正在帐篷里忙碌。桌上摆满了五颜六色的药剂。"想要力量？那就帮我试一瓶吧！"',
     choices: [
       { text: '喝蓝色药剂（可能恢复或受伤）', cond: g => true, action: g => {
-        if (Math.random() < 0.6) {
+        if (rng() < 0.6) {
           const heal = Math.min(20, g.player.maxHp - g.player.hp);
           g.player.hp += heal;
           log(`药剂生效！恢复${heal}点生命`);
         } else {
-          const dmg = Math.floor(Math.random() * 6) + 4;
+          const dmg = Math.floor(rng() * 6) + 4;
           g.player.hp -= dmg;
           log(`药剂变质！受到${dmg}点伤害`);
         }
       } },
       { text: '喝红色药剂（随机升级1张牌或失去8生命）', cond: g => g.player.hp > 8, action: g => {
-        if (Math.random() < 0.5) {
+        if (rng() < 0.5) {
           const upgradable = g.player.deck.filter(c => !c.upgraded);
           if (upgradable.length > 0) {
-            const card = upgradable[Math.floor(Math.random() * upgradable.length)];
+            const card = upgradable[Math.floor(rng() * upgradable.length)];
             upgradeCard(card);
             log(`${card.name} 被强化了！`);
           } else { log('没有可升级的牌'); }
@@ -4171,12 +4332,12 @@ const EVENTS = [
         g.gold -= 40;
         for (let i = 0; i < 2; i++) {
           const rarePool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-          const card = rarePool[Math.floor(Math.random() * rarePool.length)];
+          const card = rarePool[Math.floor(rng() * rarePool.length)];
           if (card) g.player.deck.push({ ...card, uid: uid() });
         }
         const upgradable = g.player.deck.filter(c => !c.upgraded);
         if (upgradable.length > 0) {
-          const c = upgradable[Math.floor(Math.random() * upgradable.length)];
+          const c = upgradable[Math.floor(rng() * upgradable.length)];
           upgradeCard(c);
           log(`炼金术士帮你强化了 ${c.name}！`);
         }
@@ -4195,17 +4356,17 @@ const EVENTS = [
       { text: '力量之路（升级1张牌+获得1张稀有牌）', cond: g => true, action: g => {
         const upgradable = g.player.deck.filter(c => !c.upgraded);
         if (upgradable.length > 0) {
-          const c = upgradable[Math.floor(Math.random() * upgradable.length)];
+          const c = upgradable[Math.floor(rng() * upgradable.length)];
           upgradeCard(c);
           log(`${c.name} 被强化了`);
         }
         const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-        const card = pool[Math.floor(Math.random() * pool.length)];
+        const card = pool[Math.floor(rng() * pool.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`你获得了 ${card.name}`);
       } },
       { text: '命运之路（随机大奖励或大惩罚）', cond: g => g.player.hp > 10, action: g => {
-        const roll = Math.random();
+        const roll = rng();
         if (roll < 0.3) { g.player.maxHp += 5; g.player.hp += 5; log('命运眷顾你！最大生命值+5'); }
         else if (roll < 0.55) { grantRelic(g); log('命运赐予你一件遗物！'); }
         else { g.player.hp -= 12; log('命运重击！失去12点生命'); }
@@ -4217,7 +4378,7 @@ const EVENTS = [
     text: '一座精灵泉水隐藏在密林深处。泉水散发着柔和的光芒，据说拥有净化与增幅的双重力量。',
     choices: [
       { text: '净化（删除1张牌，恢复15生命）', cond: g => g.player.deck.length > 1, action: g => {
-        g.player.deck.splice(Math.floor(Math.random() * g.player.deck.length), 1);
+        g.player.deck.splice(Math.floor(rng() * g.player.deck.length), 1);
         const heal = Math.min(15, g.player.maxHp - g.player.hp);
         g.player.hp += heal;
         log(`泉水净化了你的牌组，恢复${heal}点生命`);
@@ -4238,7 +4399,7 @@ const EVENTS = [
     text: '一棵参天古树的树皮上浮现出一张苍老的面孔："旅人，留下你的贡品，我将以森林之力回馈于你。"',
     choices: [
       { text: '献上10生命换取生命精华（最大生命+6）', cond: g => g.player.hp > 10, action: g => { g.player.hp -= 10; g.player.maxHp += 6; g.player.hp += 6; log('古树赐予你生命精华，最大生命+6'); } },
-      { text: '献上20金币换取随机卡牌', cond: g => g.gold >= 20, action: g => { g.gold -= 20; const card = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)]; g.player.deck.push({ ...card, uid: uid() }); log(`古树赠予你 ${card.name}`); } },
+      { text: '献上20金币换取随机卡牌', cond: g => g.gold >= 20, action: g => { g.gold -= 20; const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)]; g.player.deck.push({ ...card, uid: uid() }); log(`古树赠予你 ${card.name}`); } },
       { text: '恭敬离开', cond: g => true, action: g => { log('古树微微晃动枝叶，似在道别'); } },
     ]
   },
@@ -4247,10 +4408,10 @@ const EVENTS = [
     text: '一条扭曲的回廊在你眼前展开。两侧的镜子映出不同的自己——一个伤痕累累，一个满载珍宝。',
     choices: [
       { text: '直面梦魇（六成几率强化一张牌，否则受5伤）', cond: g => true, action: g => {
-        if (Math.random() < 0.6) {
+        if (rng() < 0.6) {
           const upgradable = g.player.deck.filter(c => !c.upgraded);
           if (upgradable.length > 0) {
-            const c = upgradable[Math.floor(Math.random() * upgradable.length)];
+            const c = upgradable[Math.floor(rng() * upgradable.length)];
             upgradeCard(c);
             log(`你在梦魇中战胜了自己，${c.name} 被强化！`);
           } else {
@@ -4274,7 +4435,7 @@ const EVENTS = [
       { text: '献上30金币换取强大卡牌', cond: g => g.gold >= 30, action: g => {
         g.gold -= 30;
         const pool = CARD_POOL.filter(c => c.rarity === 'epic' || c.rarity === 'legendary');
-        const card = pool[Math.floor(Math.random() * pool.length)];
+        const card = pool[Math.floor(rng() * pool.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`虚空赐予你 ${card.name}`);
       } },
@@ -4304,7 +4465,7 @@ const EVENTS = [
       { text: '献祭金币（花费40金币，升级一张随机牌）', cond: g => g.gold >= 40 && g.player.deck.some(c => !c.upgraded), action: g => {
         g.gold -= 40;
         const upgradable = g.player.deck.filter(c => !c.upgraded);
-        if (upgradable.length) { const card = upgradable[Math.floor(Math.random()*upgradable.length)]; upgradeCard(card); log(`祭坛的力量注入了 ${card.name}！`); }
+        if (upgradable.length) { const card = upgradable[Math.floor(rng()*upgradable.length)]; upgradeCard(card); log(`祭坛的力量注入了 ${card.name}！`); }
       } },
       { text: '离开祭坛', cond: g => true, action: g => { log('你不敢触碰这古老的力量，悄然离去'); } },
     ]
@@ -4332,7 +4493,7 @@ const EVENTS = [
         g.gold -= 50;
         const upgradable = g.player.deck.filter(c => !c.upgraded);
         for (let i = 0; i < 2 && upgradable.length > 0; i++) {
-          const idx = Math.floor(Math.random() * upgradable.length);
+          const idx = Math.floor(rng() * upgradable.length);
           const card = upgradable.splice(idx, 1)[0];
           upgradeCard(card);
         }
@@ -4397,7 +4558,7 @@ function getCardCost(card) {
   return Math.max(0, cost);
 }
 
-function uid() { return Math.random().toString(36).substr(2, 9); }
+function uid() { return rng().toString(36).substr(2, 9); }
 </script>
 
 <!-- js/numeric-config.js -->
@@ -4697,7 +4858,11 @@ let G = null;
 // 使强化等级被无限放大直到上限。因此记录基础值，每局都从基础值重算。
 const BASE_MAX_HAND_SIZE = GAME_CONFIG.battle.maxHandSize;
 
-function initGame(classId) {
+function initGame(classId, opts) {
+  // 随机源策略：每日挑战 / 自定义种子局由调用方先 RNG.seed()，传 {seeded:true}；
+  // 其余（普通对局、教学演示、调试）一律恢复系统随机。
+  // 若不重置，上一局的自定义种子会泄漏到下一局，导致每局发牌完全一样（历史缺陷）。
+  if (!(opts && opts.seeded) && typeof resetRNG === 'function') resetRNG();
   const cls = CLASSES[classId] || CLASSES.mage;
   G = {
     act: 0,
@@ -4756,7 +4921,7 @@ function initGame(classId) {
   if (upgrades.start_relic) {
     const relicChance = Math.min(1, 0.2 * upgrades.start_relic);
     for (let i = 0; i < upgrades.start_relic; i++) {
-      if (Math.random() < relicChance) grantRelic(G);
+      if (rng() < relicChance) grantRelic(G);
     }
   }
   // 第9轮：手牌扩容（最大手牌+等级，上限15）
@@ -4766,7 +4931,7 @@ function initGame(classId) {
   // Meta upgrade: card_upgrade - upgrade 2 random starting cards per level
   if (upgrades.card_upgrade) {
     const n = 2 * upgrades.card_upgrade;
-    const targets = G.player.deck.slice().sort(() => Math.random() - 0.5).slice(0, n);
+    const targets = RNG.shuffle(G.player.deck).slice(0, n);
     targets.forEach(c => {
       if (c.type === 'minion') { c.attack = (c.attack || 0) + 1; c.hp = (c.hp || 0) + 1; }
       else if (c.type === 'spell') { c.spellDamage = (c.spellDamage || 0) + 1; }
@@ -4831,7 +4996,7 @@ function showInitialReward() {
   const pool = [...STARTING_BONUSES];
   const choices = [];
   for (let i = 0; i < 3 && pool.length > 0; i++) {
-    const idx = Math.floor(Math.random() * pool.length);
+    const idx = Math.floor(rng() * pool.length);
     choices.push(pool.splice(idx, 1)[0]);
   }
   const container = document.getElementById('initial-reward-choices');
@@ -4861,7 +5026,7 @@ function applyStartingBonus(bonusId) {
     case 'relic': grantRelic(G); log('开局祝福：获得随机遗物'); break;
     case 'rare_card': {
       const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-      const card = pool[Math.floor(Math.random() * pool.length)];
+      const card = pool[Math.floor(rng() * pool.length)];
       G.player.deck.push({ ...card, uid: uid() });
       log(`开局祝福：获得 ${card.name}`);
       break;
@@ -4869,7 +5034,7 @@ function applyStartingBonus(bonusId) {
     case 'upgrade': {
       const upgradable = G.player.deck.filter(c => !c.upgraded);
       if (upgradable.length > 0) {
-        const card = upgradable[Math.floor(Math.random() * upgradable.length)];
+        const card = upgradable[Math.floor(rng() * upgradable.length)];
         upgradeCard(card);
         log(`开局祝福：${card.name} 被强化`);
       }
@@ -4900,15 +5065,15 @@ function generateMap(act) {
   let paths = [0, 1, 2];
   for (let r = 0; r < numRows; r++) {
     const row = [];
-    const numNodes = r === numRows - 1 ? 1 : (3 - Math.floor(Math.random() * 2));
+    const numNodes = r === numRows - 1 ? 1 : (3 - Math.floor(rng() * 2));
     for (let i = 0; i < numNodes; i++) {
       let type;
       if (r === 0) type = 'battle';
       else if (r === numRows - 1) type = 'boss';
-      else if (r === Math.floor(numRows / 2) && Math.random() < 0.5) type = 'shop';
-      else if (r === Math.floor(numRows / 3) && Math.random() < 0.4) type = 'rest';
-      else type = nodePool[Math.floor(Math.random() * nodePool.length)];
-      if (act > 0 && r > 0 && r < numRows - 1 && Math.random() < 0.25) type = 'elite';
+      else if (r === Math.floor(numRows / 2) && rng() < 0.5) type = 'shop';
+      else if (r === Math.floor(numRows / 3) && rng() < 0.4) type = 'rest';
+      else type = nodePool[Math.floor(rng() * nodePool.length)];
+      if (act > 0 && r > 0 && r < numRows - 1 && rng() < 0.25) type = 'elite';
       row.push({ type, completed: false, row: r, col: i, id: `n${r}_${i}` });
     }
     map.rows.push(row);
@@ -4952,8 +5117,8 @@ function generateMap(act) {
         node.connections.push(nearest.id);
       } else {
         // Connect to 1-2 candidates (at least 1, randomly 2)
-        const shuffled = candidates.sort(() => Math.random() - 0.5);
-        const numConn = Math.min(shuffled.length, 1 + Math.floor(Math.random() * 2));
+        const shuffled = RNG.shuffle(candidates);
+        const numConn = Math.min(shuffled.length, 1 + Math.floor(rng() * 2));
         for (let i = 0; i < numConn; i++) {
           node.connections.push(shuffled[i].id);
         }
@@ -5245,12 +5410,12 @@ function startBattle(type) {
       // 第11轮：按当前幕筛选精英池（第N幕 = act N），增强后兜底全池
       const elitePool = ENEMIES.elite.filter(e => !e.act || e.act === Math.min(G.act + 1, 3));
       const ep = elitePool.length ? elitePool : ENEMIES.elite;
-      enemyData = { ...ep[Math.floor(Math.random() * ep.length)] };
+      enemyData = { ...ep[Math.floor(rng() * ep.length)] };
     } else {
       // 第11轮：按当前幕筛选普通怪池
       const normalPool = ENEMIES.normal.filter(e => !e.act || e.act === Math.min(G.act + 1, 3));
       const np = normalPool.length ? normalPool : ENEMIES.normal;
-      enemyData = { ...np[Math.floor(Math.random() * np.length)] };
+      enemyData = { ...np[Math.floor(rng() * np.length)] };
     }
   }
   // 无限模式缩放：每多1幕 +18% 生命、+12% 攻击
@@ -5542,7 +5707,7 @@ function endTurn() {
     if (m.endTurn === 'rag_damage') {
       const targets = [...G.enemy.minions, G.enemy].filter(t => !t.dead);
       if (targets.length > 0) {
-        const target = targets[Math.floor(Math.random() * targets.length)];
+        const target = targets[Math.floor(rng() * targets.length)];
         dealDamage(target, 8, G.player);
         addBattleLog(`${m.name}的火焰打击造成8点伤害！`, 'player');
       }
@@ -5607,7 +5772,7 @@ function endTurn() {
       if (!G || !G.battle || !G.enemy || G.battle.__epoch !== myEpoch) return;
       startEnemyTurn();
     }
-    catch(e) { console.error('[battle]', e); /* error handled */ forceStartPlayerTurn(); }
+    catch(e) { DIAG.error('battle', e); forceStartPlayerTurn(); }
   }, animDelay(300));
 }
 
@@ -5760,7 +5925,7 @@ function startEnemyTurn() {
 
   setTimeout(() => {
     try { enemyAITurn(); }
-    catch(e) { console.error('[battle]', e); /* error handled */ forceFinishEnemyTurn(); }
+    catch(e) { DIAG.error('battle', e); forceFinishEnemyTurn(); }
   }, animDelay(700));
 }
 
@@ -5818,16 +5983,16 @@ function enemyAITurn() {
       const priority = evolvable.filter(m => (m.evolveEffect === 'deal_2' || m.evolveEffect === 'deal_2_all' || m.evolveEffect === 'buff_beasts_1_1' || m.evolveEffect === 'summon_2_2'));
       const candidates = priority.length > 0 ? priority : evolvable;
       if (candidates.length > 0 && G.enemy.evolvePoints > 0) {
-        const target = candidates[Math.floor(Math.random() * candidates.length)];
+        const target = candidates[Math.floor(rng() * candidates.length)];
         evolveMinion(G.enemy, target);
         renderBattle();
       }
-    } catch(e) { console.error('[ai-evolve]', e); }
+    } catch(e) { DIAG.error('ai-evolve', e); }
     G.enemy.intent = '攻击中...';
     renderBattle();
     setTimeout(() => {
       try { enemyAttacks(); }
-      catch(e) { console.error('[battle]', e); /* error handled */ forceFinishEnemyTurn(); }
+      catch(e) { DIAG.error('battle', e); forceFinishEnemyTurn(); }
     }, animDelay(500));
   }
 }
@@ -5891,9 +6056,9 @@ function enemyAttacks() {
         const taunts2 = G.player.minions.filter(pm => pm.taunt && !pm.dead && !pm.stealth);
         let wTarget;
         if (taunts2.length > 0) {
-          wTarget = taunts2[Math.floor(Math.random() * taunts2.length)];
-        } else if (G.player.minions.length > 0 && Math.random() < enemyAIProfile().minionChance) {
-          wTarget = G.player.minions[Math.floor(Math.random() * G.player.minions.length)];
+          wTarget = taunts2[Math.floor(rng() * taunts2.length)];
+        } else if (G.player.minions.length > 0 && rng() < enemyAIProfile().minionChance) {
+          wTarget = G.player.minions[Math.floor(rng() * G.player.minions.length)];
         } else {
           wTarget = G.player;
         }
@@ -5907,18 +6072,18 @@ function enemyAttacks() {
     }
     const m = minions[idx];
     idx++;
-    if (!m || m.dead || !m.canAttack || m.attacksLeft <= 0) { setTimeout(() => { try { attackNext(); } catch(e) { console.error('[battle]', e); /* error handled */ forceFinishEnemyTurn(); } }, animDelay(50)); return; }
+    if (!m || m.dead || !m.canAttack || m.attacksLeft <= 0) { setTimeout(() => { try { attackNext(); } catch(e) { DIAG.error('battle', e); forceFinishEnemyTurn(); } }, animDelay(50)); return; }
 
     // Choose target (AI-dependent: aggressive goes face, control clears minions)
     const taunts = G.player.minions.filter(pm => pm.taunt && !pm.dead && !pm.stealth);
     const aiProfile = enemyAIProfile();
     let target;
     if (taunts.length > 0) {
-      target = taunts[Math.floor(Math.random() * taunts.length)];
-    } else if (G.player.minions.length > 0 && Math.random() < aiProfile.minionChance) {
+      target = taunts[Math.floor(rng() * taunts.length)];
+    } else if (G.player.minions.length > 0 && rng() < aiProfile.minionChance) {
       const candidates = [...G.player.minions].filter(pm => !pm.stealth);
       if (aiProfile.preferHighAtk) candidates.sort((a, b) => (b.currentAttack || 0) - (a.currentAttack || 0));
-      target = candidates[Math.floor(Math.random() * Math.min(3, candidates.length))];
+      target = candidates[Math.floor(rng() * Math.min(3, candidates.length))];
     } else {
       target = G.player;
     }
@@ -5933,7 +6098,7 @@ function enemyAttacks() {
 
     setTimeout(() => {
       try { attackNext(); }
-      catch(e) { console.error('[battle]', e); /* error handled */ forceFinishEnemyTurn(); }
+      catch(e) { DIAG.error('battle', e); forceFinishEnemyTurn(); }
     }, animDelay(600));
   }
   attackNext();
@@ -5972,7 +6137,7 @@ function finishEnemyTurn() {
     if (m.endTurn === 'rag_damage') {
       const targets = [...G.player.minions, G.player].filter(t => !t.dead);
       if (targets.length > 0) {
-        const target = targets[Math.floor(Math.random() * targets.length)];
+        const target = targets[Math.floor(rng() * targets.length)];
         dealDamage(target, 8, G.enemy);
       }
     }
@@ -5985,14 +6150,14 @@ function finishEnemyTurn() {
   // Start player turn
   setTimeout(() => {
     try { startPlayerTurn(); }
-    catch(e) { console.error('[battle]', e); /* error handled */ forceStartPlayerTurn(); }
+    catch(e) { DIAG.error('battle', e); forceStartPlayerTurn(); }
   }, animDelay(300));
 }
 
 // Safety fallbacks
 function forceFinishEnemyTurn() {
   /* error handled */
-  try { finishEnemyTurn(); } catch(e) { console.error('[battle]', e); /* error handled */ forceStartPlayerTurn(); }
+  try { finishEnemyTurn(); } catch(e) { DIAG.error('battle', e); forceStartPlayerTurn(); }
 }
 
 function forceStartPlayerTurn() {
@@ -6436,7 +6601,7 @@ function executeSpell(effect, player, enemy, card, target) {
       for (let i = 0; i < 3 + sp; i++) {
         const targets = [...enemy.minions.filter(m => !m.dead), enemy];
         if (targets.length > 0) {
-          const t = targets[Math.floor(Math.random() * targets.length)];
+          const t = targets[Math.floor(rng() * targets.length)];
           dealDamage(t, 1, player);
           missileCount++;
         }
@@ -6695,13 +6860,13 @@ function executeSpell(effect, player, enemy, card, target) {
       addBattleLog(`${caster}对所有敌人造成${3 + sp}点伤害，你受到3点反噬`, logType);
       break;
     case 'discard_1_draw_3':
-      if (player.hand.length > 0) player.hand.splice(Math.floor(Math.random() * player.hand.length), 1);
+      if (player.hand.length > 0) player.hand.splice(Math.floor(rng() * player.hand.length), 1);
       drawCard(player, true); drawCard(player, true); drawCard(player, true);
       addBattleLog(`${caster}弃1张牌并抽了三张牌`, logType);
       break;
     case 'deal_8_discard_1':
       dealDamage(enemy, 8 + sp, player);
-      if (player.hand.length > 0) player.hand.splice(Math.floor(Math.random() * player.hand.length), 1);
+      if (player.hand.length > 0) player.hand.splice(Math.floor(rng() * player.hand.length), 1);
       addBattleLog(`${caster}造成${8 + sp}点伤害并弃1张牌`, logType);
       break;
     case 'self_hurt_5_summon_55':
@@ -6808,7 +6973,7 @@ function executeSpell(effect, player, enemy, card, target) {
       {
         const friends = player.minions.filter(m => !m.dead);
         if (friends.length > 0) {
-          const f = friends[Math.floor(Math.random() * friends.length)];
+          const f = friends[Math.floor(rng() * friends.length)];
           f.currentAttack += 2; f.currentHp += 2; f.maxHp += 2;
           addBattleLog(`${caster}为${f.name}施加印记，+2/+2`, logType);
         }
@@ -6915,7 +7080,7 @@ function attack(attacker, target, isEnemyAttacking) {
   if (typeof hasStatus === 'function' && !isEnemyAttacking && hasStatus(G.player, 'strength')) atkDmg += G.player.states.strength.stacks;
   if (typeof hasStatus === 'function' && isEnemyAttacking && hasStatus(G.enemy, 'strength')) atkDmg += G.enemy.states.strength.stacks;
   // Relic: crit_strike (30% double damage)
-  if (!isEnemyAttacking && hasRelic('crit_strike') && Math.random() < 0.3) {
+  if (!isEnemyAttacking && hasRelic('crit_strike') && rng() < 0.3) {
     atkDmg *= 2;
     addBattleLog('暴击！造成双倍伤害', 'player');
     floatText(target === G.player ? 'player-portrait' : (target === G.enemy ? 'enemy-portrait' : 'minion-' + (target.uid||'')), '暴击!', 'crit');
@@ -7246,7 +7411,7 @@ function checkDeathrattle(minion, owner, opponent) {
     case 'buff_friendly_2_2':
       const friends = owner.minions.filter(m => !m.dead);
       if (friends.length > 0) {
-        const f = friends[Math.floor(Math.random() * friends.length)];
+        const f = friends[Math.floor(rng() * friends.length)];
         f.currentAttack += 2; f.currentHp += 2; f.maxHp += 2;
       }
       break;
@@ -7255,7 +7420,7 @@ function checkDeathrattle(minion, owner, opponent) {
       break;
     case 'mind_control_random':
       if (opponent.minions.length > 0) {
-        const m = opponent.minions[Math.floor(Math.random() * opponent.minions.length)];
+        const m = opponent.minions[Math.floor(rng() * opponent.minions.length)];
         m.isPlayer = !m.isPlayer;
         opponent.minions = opponent.minions.filter(x => x.uid !== m.uid);
         if (owner === G.player) applyRelicToMinion(m);
@@ -7400,7 +7565,7 @@ function applyEvolveEffect(minion, owner, opponent) {
     case 'freeze_random':
       const targets = opponent.minions.filter(m => !m.dead);
       if (targets.length > 0) {
-        const t = targets[Math.floor(Math.random() * targets.length)];
+        const t = targets[Math.floor(rng() * targets.length)];
         t.frozen = true; t.canAttack = false;
         addBattleLog(`${minion.name}进化：冻结了一个敌方随从`, owner === G.player ? 'player' : 'enemy');
       }
@@ -7462,7 +7627,7 @@ function triggerDiscover(card, player) {
   const pool = getDiscoverPool(discoverPoolId, player);
   if (pool.length === 0) return;
   const candidates = [];
-  const shuffled = [...pool].sort(() => Math.random() - 0.5);
+  const shuffled = RNG.shuffle(pool);
   for (let i = 0; i < 3 && i < shuffled.length; i++) {
     candidates.push({ ...shuffled[i], uid: uid() });
   }
@@ -7694,7 +7859,7 @@ const eventBus = {
   events: {},
   on(name, cb) { if (!this.events[name]) this.events[name] = []; this.events[name].push(cb); },
   off(name, cb) { if (this.events[name]) this.events[name] = this.events[name].filter(x => x !== cb); },
-  emit(name, data) { (this.events[name] || []).forEach(cb => { try { cb(data); } catch (e) { console.error('[eventBus]', name, e); } }); },
+  emit(name, data) { (this.events[name] || []).forEach(cb => { try { cb(data); } catch (e) { DIAG.error('eventBus:' + name, e); } }); },
   clear(name) { if (name) delete this.events[name]; else this.events = {}; },
 };
 
@@ -7801,9 +7966,9 @@ function computeEnemyIntent() {
   const hasWeapon = playableCards.some(c => c.type === 'weapon' && !G.enemy.weapon);
   let intentType = 'attack';
   if (hasSpell && ai !== 'aggressive') intentType = 'spell';
-  else if (hasMinion && (ai === 'control' || ai === 'boss' || Math.random() < 0.5)) intentType = 'summon';
+  else if (hasMinion && (ai === 'control' || ai === 'boss' || rng() < 0.5)) intentType = 'summon';
   else if (hasWeapon && atkTotal === 0) intentType = 'weapon';
-  if (G.enemy.armor > 3 && Math.random() < 0.3 && hasSpell) intentType = 'defend';
+  if (G.enemy.armor > 3 && rng() < 0.3 && hasSpell) intentType = 'defend';
   if (intentType === 'attack' && atkTotal === 0 && playableCards.length === 0) intentType = 'idle';
   // 第16轮：敌人攻击数值小幅浮动（±2，避免完全背板）
   const atkLow = Math.max(0, atkTotal - 2);
@@ -7995,7 +8160,7 @@ function tutorCard(player, predicate, label) {
 
 function shuffle(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
 }
@@ -8662,7 +8827,7 @@ function selectEnemyBattlecryTarget(card, minion) {
   }
   if (tt === 'enemy') {
     const candidates = G.player.minions.filter(m => !m.dead);
-    if (candidates.length > 0 && Math.random() < enemyAIProfile().minionChance) return candidates[0];
+    if (candidates.length > 0 && rng() < enemyAIProfile().minionChance) return candidates[0];
     return G.player;
   }
   if (tt === 'friendly') {
@@ -9041,7 +9206,7 @@ function pickRewardCard(filtered, rareBonus, act) {
     return w;
   });
   const total = weights.reduce((a, b) => a + b, 0) || 1;
-  let r = Math.random() * total;
+  let r = rng() * total;
   for (let i = 0; i < filtered.length; i++) {
     r -= weights[i];
     if (r <= 0) return filtered[i];
@@ -9062,7 +9227,7 @@ function pickRewardIndex(arr, rareBonus) {
     return w;
   });
   const total = weights.reduce((a, b) => a + b, 0) || 1;
-  let r = Math.random() * total;
+  let r = rng() * total;
   for (let i = 0; i < arr.length; i++) {
     r -= weights[i];
     if (r <= 0) return i;
@@ -9097,7 +9262,7 @@ function showActiveTreasureReward() {
   const treasures = [];
   const available = ACTIVE_TREASURES.filter(t => !G.player.deck.some(c => c.id === t.id));
   for (let i = 0; i < Math.min(2, available.length); i++) {
-    const idx = Math.floor(Math.random() * available.length);
+    const idx = Math.floor(rng() * available.length);
     treasures.push({ ...available[idx], uid: uid() });
     available.splice(idx, 1);
   }
@@ -9109,7 +9274,7 @@ function showPassiveTreasureReward() {
   const available = PASSIVE_TREASURES.filter(t => !G.relics.some(r => r.id === t.id));
   const treasures = [];
   for (let i = 0; i < Math.min(2, available.length); i++) {
-    const idx = Math.floor(Math.random() * available.length);
+    const idx = Math.floor(rng() * available.length);
     treasures.push({ ...available[idx] });
     available.splice(idx, 1);
   }
@@ -9441,7 +9606,7 @@ function openShop() {
   // Generate shop cards (5)
   const pool = CARD_POOL.filter(c => {
     if (G.act === 0) return c.rarity === 'common' || c.rarity === 'rare';
-    return c.rarity !== 'legendary' || Math.random() < 0.1;
+    return c.rarity !== 'legendary' || rng() < 0.1;
   });
   for (let i = 0; i < 5; i++) {
     // 第18轮：商店卡牌按稀有度权重生成，倾向稀有（rareBonus=6）
@@ -9461,7 +9626,7 @@ function openShop() {
     const relic = pickRelicByTier(availableRelics, 'elite');
     const rIdx = availableRelics.indexOf(relic);
     if (rIdx >= 0) availableRelics.splice(rIdx, 1);
-    const base = GAME_CONFIG.shop.relicPriceBase + Math.floor(Math.random() * GAME_CONFIG.shop.relicPriceRange);
+    const base = GAME_CONFIG.shop.relicPriceBase + Math.floor(rng() * GAME_CONFIG.shop.relicPriceRange);
     G.shopInventory.relics.push({ ...relic, price: Math.floor(base * (RELIC_PRICE_MULT[relic.rarity] || 1) * shopMetaMult()), sold: false });
   }
   
@@ -9702,7 +9867,7 @@ function rerollShop() {
   G.shopInventory.rerollCount++;
   const pool = CARD_POOL.filter(c => {
     if (G.act === 0) return c.rarity === 'common' || c.rarity === 'rare';
-    return c.rarity !== 'legendary' || Math.random() < 0.1;
+    return c.rarity !== 'legendary' || rng() < 0.1;
   });
   G.shopInventory.cards = [];
   for (let i = 0; i < 5; i++) {
@@ -9721,7 +9886,7 @@ function rerollShop() {
     const relic = pickRelicByTier(availableRelics, 'elite');
     const rIdx = availableRelics.indexOf(relic);
     if (rIdx >= 0) availableRelics.splice(rIdx, 1);
-    const base = GAME_CONFIG.shop.relicPriceBase + Math.floor(Math.random() * GAME_CONFIG.shop.relicPriceRange);
+    const base = GAME_CONFIG.shop.relicPriceBase + Math.floor(rng() * GAME_CONFIG.shop.relicPriceRange);
     G.shopInventory.relics.push({ ...relic, price: Math.floor(base * (RELIC_PRICE_MULT[relic.rarity] || 1)), sold: false });
   }
   renderShop();
@@ -9790,7 +9955,7 @@ function openEvent() {
   // Prefer events tagged for the current act; fall back to all if none fit
   const actPool = EVENTS.filter(ev => ev.act === undefined || ev.act === (G.act || 0) + 1);
   const pool = actPool.length > 0 ? actPool : EVENTS;
-  const event = pool[Math.floor(Math.random() * pool.length)];
+  const event = pool[Math.floor(rng() * pool.length)];
   document.getElementById('event-title').textContent = event.title;
   document.getElementById('event-text').textContent = event.text;
   const choicesDiv = document.getElementById('event-choices');
@@ -9948,7 +10113,7 @@ function openTreasure() {
   const cards = [];
   const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic' || (G.act > 0 && c.rarity === 'legendary'));
   for (let i = 0; i < 3; i++) {
-    const card = pool[Math.floor(Math.random() * pool.length)];
+    const card = pool[Math.floor(rng() * pool.length)];
     cards.push({ ...card, uid: uid() });
   }
 
@@ -10100,7 +10265,7 @@ function pickRelicByTier(available, tier) {
   if (pool.length === 0) pool = available;
   let total = 0;
   const items = pool.map(r => { const wt = w[r.rarity] || w.common; total += wt; return { r, wt }; });
-  let roll = Math.random() * total;
+  let roll = rng() * total;
   for (const it of items) { roll -= it.wt; if (roll <= 0) return it.r; }
   return items[items.length - 1].r;
 }
@@ -10244,7 +10409,7 @@ function startTutorialDemo(type) {
   const savedRun = hadRun ? JSON.stringify(G) : '';
   try { sessionStorage.setItem('tutorialDemoSave', savedRun); } catch(e) {}
   // 用默认法师初始化演示局（不写入持久化存档）
-  if (typeof initGame === 'function') initGame('mage');
+  if (typeof initGame === 'function') initGame('mage', { seeded: rngIsSeeded() });
   G.tutorialDemo = true;
   G.tutorial = false;
   startBattle(type);
@@ -10997,41 +11162,10 @@ if (SETTINGS.music) {
 <!-- js/daily.js -->
 <script>
 /* card-roguelike — daily challenge & seed system
-   Seeded RNG, daily challenge mode, seed share/import, achievement system.
+   Daily challenge mode, seed share/import, achievement system.
+   Seeded RNG 的实现已统一到 js/rng.js（seedRNG / seededRandom / seededShuffle 等），
+   本模块只负责「用种子算规则」与「用种子开一局」。
    Classic script loaded via <script src>; shares global scope with siblings. */
-
-// ===================== SEEDED RNG (mulberry32) =====================
-let _seedState = null;
-
-function seedRNG(seed) {
-  _seedState = seed >>> 0;
-}
-
-function seededRandom() {
-  if (_seedState === null) return Math.random();
-  _seedState = (_seedState + 0x6D2B79F5) >>> 0;
-  let t = _seedState;
-  t = Math.imul(t ^ (t >>> 15), t | 1);
-  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-}
-
-function seededInt(max) {
-  return Math.floor(seededRandom() * max);
-}
-
-function seededShuffle(arr) {
-  const a = arr.slice();
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = seededInt(i + 1);
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
-function seededPick(arr) {
-  return arr[seededInt(arr.length)];
-}
 
 // Hash a string to a 32-bit integer for seeding
 function hashString(str) {
@@ -11057,7 +11191,9 @@ function getDailySeed() {
 
 function getDailyRules() {
   const seed = getDailySeed();
-  seedRNG(seed);
+  // 只在计算规则期间临时使用当日种子：退出后必须恢复原随机源，
+  // 否则「中途点开每日挑战面板」会把当前普通对局的随机序列也固定下来（历史缺陷）。
+  return RNG.withSeed(seed, () => {
   const classKeys = Object.keys(CLASSES);
   const forcedClass = seededPick(classKeys);
   const difficulty = seededPick(['easy', 'normal', 'normal', 'hard']);
@@ -11088,6 +11224,7 @@ function getDailyRules() {
   }
 
   return { seed, date: getDailyDateStr(), forcedClass, difficulty, mode, modifiers };
+  });
 }
 
 function getDailyProgress() {
@@ -11132,10 +11269,26 @@ function getDailyScore() {
 }
 
 // ===================== SEED INPUT / SHARE =====================
+// 分享码必须「每次点都不同」，而且不能消耗当前对局的随机流：
+//   - 若用 rng()，在种子局里会得到固定码，还会让后续抽牌错位；
+//   - 因此优先用 crypto.getRandomValues，退化时才用 rng()。
 function generateShareSeed() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const buf = new Uint8Array(8);
+  let secure = false;
+  try {
+    if (typeof crypto !== 'undefined' && crypto && typeof crypto.getRandomValues === 'function') {
+      crypto.getRandomValues(buf);
+      secure = true;
+    }
+  } catch (e) {
+    DIAG.error('share-seed-crypto', e);
+  }
   let s = '';
-  for (let i = 0; i < 8; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 8; i++) {
+    const v = secure ? buf[i] : Math.floor(rng() * 256);
+    s += chars[v % chars.length];
+  }
   return s;
 }
 
@@ -11149,12 +11302,14 @@ function startDailyChallenge() {
   currentDifficulty = rules.difficulty;
   G_dailyChallenge = rules;
 
-  initGame(rules.forcedClass);
+  // 每日挑战应当「同一天所有人拿到同一套随机」：用当日种子固定本局随机源。
+  RNG.seed(rules.seed);
+  initGame(rules.forcedClass, { seeded: true });
   G.dailyChallenge = true;
   G.dailyRules = rules;
 
   rules.modifiers.forEach(mod => {
-    try { mod.apply(G); } catch(e) {}
+    try { mod.apply(G); } catch(e) { DIAG.error('daily-modifier:' + mod.id, e); }
     log(`每日挑战规则：${mod.name} — ${mod.desc}`);
   });
 
@@ -11240,17 +11395,17 @@ function getBestDailyScore() {
 
 function startCustomSeed(seedStr) {
   const seed = seedToHash(seedStr);
-  seedRNG(seed);
   currentMode = 'standard';
   currentDifficulty = 'normal';
   G_dailyChallenge = null;
   G = null;
-  _seedState = seed;
+  // 自定义种子局：整局可复现（只在这一局生效，下一局由 selectClass 恢复系统随机）
+  RNG.seed(seed);
 
   const classKeys = Object.keys(CLASSES);
   const forcedClass = seededPick(classKeys);
 
-  initGame(forcedClass);
+  initGame(forcedClass, { seeded: true });
   G.customSeed = seedStr;
   G.tutorial = false;
   generateMap(0);

@@ -25,7 +25,7 @@ function executeSpell(effect, player, enemy, card, target) {
       for (let i = 0; i < 3 + sp; i++) {
         const targets = [...enemy.minions.filter(m => !m.dead), enemy];
         if (targets.length > 0) {
-          const t = targets[Math.floor(Math.random() * targets.length)];
+          const t = targets[Math.floor(rng() * targets.length)];
           dealDamage(t, 1, player);
           missileCount++;
         }
@@ -284,13 +284,13 @@ function executeSpell(effect, player, enemy, card, target) {
       addBattleLog(`${caster}对所有敌人造成${3 + sp}点伤害，你受到3点反噬`, logType);
       break;
     case 'discard_1_draw_3':
-      if (player.hand.length > 0) player.hand.splice(Math.floor(Math.random() * player.hand.length), 1);
+      if (player.hand.length > 0) player.hand.splice(Math.floor(rng() * player.hand.length), 1);
       drawCard(player, true); drawCard(player, true); drawCard(player, true);
       addBattleLog(`${caster}弃1张牌并抽了三张牌`, logType);
       break;
     case 'deal_8_discard_1':
       dealDamage(enemy, 8 + sp, player);
-      if (player.hand.length > 0) player.hand.splice(Math.floor(Math.random() * player.hand.length), 1);
+      if (player.hand.length > 0) player.hand.splice(Math.floor(rng() * player.hand.length), 1);
       addBattleLog(`${caster}造成${8 + sp}点伤害并弃1张牌`, logType);
       break;
     case 'self_hurt_5_summon_55':
@@ -397,7 +397,7 @@ function executeSpell(effect, player, enemy, card, target) {
       {
         const friends = player.minions.filter(m => !m.dead);
         if (friends.length > 0) {
-          const f = friends[Math.floor(Math.random() * friends.length)];
+          const f = friends[Math.floor(rng() * friends.length)];
           f.currentAttack += 2; f.currentHp += 2; f.maxHp += 2;
           addBattleLog(`${caster}为${f.name}施加印记，+2/+2`, logType);
         }

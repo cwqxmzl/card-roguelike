@@ -21,12 +21,12 @@ function startBattle(type) {
       // 第11轮：按当前幕筛选精英池（第N幕 = act N），增强后兜底全池
       const elitePool = ENEMIES.elite.filter(e => !e.act || e.act === Math.min(G.act + 1, 3));
       const ep = elitePool.length ? elitePool : ENEMIES.elite;
-      enemyData = { ...ep[Math.floor(Math.random() * ep.length)] };
+      enemyData = { ...ep[Math.floor(rng() * ep.length)] };
     } else {
       // 第11轮：按当前幕筛选普通怪池
       const normalPool = ENEMIES.normal.filter(e => !e.act || e.act === Math.min(G.act + 1, 3));
       const np = normalPool.length ? normalPool : ENEMIES.normal;
-      enemyData = { ...np[Math.floor(Math.random() * np.length)] };
+      enemyData = { ...np[Math.floor(rng() * np.length)] };
     }
   }
   // 无限模式缩放：每多1幕 +18% 生命、+12% 攻击
@@ -318,7 +318,7 @@ function endTurn() {
     if (m.endTurn === 'rag_damage') {
       const targets = [...G.enemy.minions, G.enemy].filter(t => !t.dead);
       if (targets.length > 0) {
-        const target = targets[Math.floor(Math.random() * targets.length)];
+        const target = targets[Math.floor(rng() * targets.length)];
         dealDamage(target, 8, G.player);
         addBattleLog(`${m.name}的火焰打击造成8点伤害！`, 'player');
       }
@@ -383,7 +383,7 @@ function endTurn() {
       if (!G || !G.battle || !G.enemy || G.battle.__epoch !== myEpoch) return;
       startEnemyTurn();
     }
-    catch(e) { console.error('[battle]', e); /* error handled */ forceStartPlayerTurn(); }
+    catch(e) { DIAG.error('battle', e); forceStartPlayerTurn(); }
   }, animDelay(300));
 }
 

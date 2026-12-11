@@ -19,7 +19,7 @@ function openShop() {
   // Generate shop cards (5)
   const pool = CARD_POOL.filter(c => {
     if (G.act === 0) return c.rarity === 'common' || c.rarity === 'rare';
-    return c.rarity !== 'legendary' || Math.random() < 0.1;
+    return c.rarity !== 'legendary' || rng() < 0.1;
   });
   for (let i = 0; i < 5; i++) {
     // 第18轮：商店卡牌按稀有度权重生成，倾向稀有（rareBonus=6）
@@ -39,7 +39,7 @@ function openShop() {
     const relic = pickRelicByTier(availableRelics, 'elite');
     const rIdx = availableRelics.indexOf(relic);
     if (rIdx >= 0) availableRelics.splice(rIdx, 1);
-    const base = GAME_CONFIG.shop.relicPriceBase + Math.floor(Math.random() * GAME_CONFIG.shop.relicPriceRange);
+    const base = GAME_CONFIG.shop.relicPriceBase + Math.floor(rng() * GAME_CONFIG.shop.relicPriceRange);
     G.shopInventory.relics.push({ ...relic, price: Math.floor(base * (RELIC_PRICE_MULT[relic.rarity] || 1) * shopMetaMult()), sold: false });
   }
   
@@ -280,7 +280,7 @@ function rerollShop() {
   G.shopInventory.rerollCount++;
   const pool = CARD_POOL.filter(c => {
     if (G.act === 0) return c.rarity === 'common' || c.rarity === 'rare';
-    return c.rarity !== 'legendary' || Math.random() < 0.1;
+    return c.rarity !== 'legendary' || rng() < 0.1;
   });
   G.shopInventory.cards = [];
   for (let i = 0; i < 5; i++) {
@@ -299,7 +299,7 @@ function rerollShop() {
     const relic = pickRelicByTier(availableRelics, 'elite');
     const rIdx = availableRelics.indexOf(relic);
     if (rIdx >= 0) availableRelics.splice(rIdx, 1);
-    const base = GAME_CONFIG.shop.relicPriceBase + Math.floor(Math.random() * GAME_CONFIG.shop.relicPriceRange);
+    const base = GAME_CONFIG.shop.relicPriceBase + Math.floor(rng() * GAME_CONFIG.shop.relicPriceRange);
     G.shopInventory.relics.push({ ...relic, price: Math.floor(base * (RELIC_PRICE_MULT[relic.rarity] || 1)), sold: false });
   }
   renderShop();

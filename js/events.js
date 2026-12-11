@@ -7,7 +7,7 @@ function openEvent() {
   // Prefer events tagged for the current act; fall back to all if none fit
   const actPool = EVENTS.filter(ev => ev.act === undefined || ev.act === (G.act || 0) + 1);
   const pool = actPool.length > 0 ? actPool : EVENTS;
-  const event = pool[Math.floor(Math.random() * pool.length)];
+  const event = pool[Math.floor(rng() * pool.length)];
   document.getElementById('event-title').textContent = event.title;
   document.getElementById('event-text').textContent = event.text;
   const choicesDiv = document.getElementById('event-choices');
@@ -165,7 +165,7 @@ function openTreasure() {
   const cards = [];
   const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic' || (G.act > 0 && c.rarity === 'legendary'));
   for (let i = 0; i < 3; i++) {
-    const card = pool[Math.floor(Math.random() * pool.length)];
+    const card = pool[Math.floor(rng() * pool.length)];
     cards.push({ ...card, uid: uid() });
   }
 
@@ -317,7 +317,7 @@ function pickRelicByTier(available, tier) {
   if (pool.length === 0) pool = available;
   let total = 0;
   const items = pool.map(r => { const wt = w[r.rarity] || w.common; total += wt; return { r, wt }; });
-  let roll = Math.random() * total;
+  let roll = rng() * total;
   for (const it of items) { roll -= it.wt; if (roll <= 0) return it.r; }
   return items[items.length - 1].r;
 }
@@ -461,7 +461,7 @@ function startTutorialDemo(type) {
   const savedRun = hadRun ? JSON.stringify(G) : '';
   try { sessionStorage.setItem('tutorialDemoSave', savedRun); } catch(e) {}
   // 用默认法师初始化演示局（不写入持久化存档）
-  if (typeof initGame === 'function') initGame('mage');
+  if (typeof initGame === 'function') initGame('mage', { seeded: rngIsSeeded() });
   G.tutorialDemo = true;
   G.tutorial = false;
   startBattle(type);

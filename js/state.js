@@ -10,7 +10,11 @@ let G = null;
 // 使强化等级被无限放大直到上限。因此记录基础值，每局都从基础值重算。
 const BASE_MAX_HAND_SIZE = GAME_CONFIG.battle.maxHandSize;
 
-function initGame(classId) {
+function initGame(classId, opts) {
+  // 随机源策略：每日挑战 / 自定义种子局由调用方先 RNG.seed()，传 {seeded:true}；
+  // 其余（普通对局、教学演示、调试）一律恢复系统随机。
+  // 若不重置，上一局的自定义种子会泄漏到下一局，导致每局发牌完全一样（历史缺陷）。
+  if (!(opts && opts.seeded) && typeof resetRNG === 'function') resetRNG();
   const cls = CLASSES[classId] || CLASSES.mage;
   G = {
     act: 0,
@@ -69,7 +73,7 @@ function initGame(classId) {
   if (upgrades.start_relic) {
     const relicChance = Math.min(1, 0.2 * upgrades.start_relic);
     for (let i = 0; i < upgrades.start_relic; i++) {
-      if (Math.random() < relicChance) grantRelic(G);
+      if (rng() < relicChance) grantRelic(G);
     }
   }
   // 第9轮：手牌扩容（最大手牌+等级，上限15）
@@ -79,7 +83,7 @@ function initGame(classId) {
   // Meta upgrade: card_upgrade - upgrade 2 random starting cards per level
   if (upgrades.card_upgrade) {
     const n = 2 * upgrades.card_upgrade;
-    const targets = G.player.deck.slice().sort(() => Math.random() - 0.5).slice(0, n);
+    const targets = RNG.shuffle(G.player.deck).slice(0, n);
     targets.forEach(c => {
       if (c.type === 'minion') { c.attack = (c.attack || 0) + 1; c.hp = (c.hp || 0) + 1; }
       else if (c.type === 'spell') { c.spellDamage = (c.spellDamage || 0) + 1; }
@@ -144,7 +148,7 @@ function showInitialReward() {
   const pool = [...STARTING_BONUSES];
   const choices = [];
   for (let i = 0; i < 3 && pool.length > 0; i++) {
-    const idx = Math.floor(Math.random() * pool.length);
+    const idx = Math.floor(rng() * pool.length);
     choices.push(pool.splice(idx, 1)[0]);
   }
   const container = document.getElementById('initial-reward-choices');
@@ -174,7 +178,7 @@ function applyStartingBonus(bonusId) {
     case 'relic': grantRelic(G); log('开局祝福：获得随机遗物'); break;
     case 'rare_card': {
       const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-      const card = pool[Math.floor(Math.random() * pool.length)];
+      const card = pool[Math.floor(rng() * pool.length)];
       G.player.deck.push({ ...card, uid: uid() });
       log(`开局祝福：获得 ${card.name}`);
       break;
@@ -182,7 +186,7 @@ function applyStartingBonus(bonusId) {
     case 'upgrade': {
       const upgradable = G.player.deck.filter(c => !c.upgraded);
       if (upgradable.length > 0) {
-        const card = upgradable[Math.floor(Math.random() * upgradable.length)];
+        const card = upgradable[Math.floor(rng() * upgradable.length)];
         upgradeCard(card);
         log(`开局祝福：${card.name} 被强化`);
       }
@@ -213,15 +217,15 @@ function generateMap(act) {
   let paths = [0, 1, 2];
   for (let r = 0; r < numRows; r++) {
     const row = [];
-    const numNodes = r === numRows - 1 ? 1 : (3 - Math.floor(Math.random() * 2));
+    const numNodes = r === numRows - 1 ? 1 : (3 - Math.floor(rng() * 2));
     for (let i = 0; i < numNodes; i++) {
       let type;
       if (r === 0) type = 'battle';
       else if (r === numRows - 1) type = 'boss';
-      else if (r === Math.floor(numRows / 2) && Math.random() < 0.5) type = 'shop';
-      else if (r === Math.floor(numRows / 3) && Math.random() < 0.4) type = 'rest';
-      else type = nodePool[Math.floor(Math.random() * nodePool.length)];
-      if (act > 0 && r > 0 && r < numRows - 1 && Math.random() < 0.25) type = 'elite';
+      else if (r === Math.floor(numRows / 2) && rng() < 0.5) type = 'shop';
+      else if (r === Math.floor(numRows / 3) && rng() < 0.4) type = 'rest';
+      else type = nodePool[Math.floor(rng() * nodePool.length)];
+      if (act > 0 && r > 0 && r < numRows - 1 && rng() < 0.25) type = 'elite';
       row.push({ type, completed: false, row: r, col: i, id: `n${r}_${i}` });
     }
     map.rows.push(row);
@@ -265,8 +269,8 @@ function generateMap(act) {
         node.connections.push(nearest.id);
       } else {
         // Connect to 1-2 candidates (at least 1, randomly 2)
-        const shuffled = candidates.sort(() => Math.random() - 0.5);
-        const numConn = Math.min(shuffled.length, 1 + Math.floor(Math.random() * 2));
+        const shuffled = RNG.shuffle(candidates);
+        const numConn = Math.min(shuffled.length, 1 + Math.floor(rng() * 2));
         for (let i = 0; i < numConn; i++) {
           node.connections.push(shuffled[i].id);
         }

@@ -301,7 +301,7 @@ function pickRewardCard(filtered, rareBonus, act) {
     return w;
   });
   const total = weights.reduce((a, b) => a + b, 0) || 1;
-  let r = Math.random() * total;
+  let r = rng() * total;
   for (let i = 0; i < filtered.length; i++) {
     r -= weights[i];
     if (r <= 0) return filtered[i];
@@ -322,7 +322,7 @@ function pickRewardIndex(arr, rareBonus) {
     return w;
   });
   const total = weights.reduce((a, b) => a + b, 0) || 1;
-  let r = Math.random() * total;
+  let r = rng() * total;
   for (let i = 0; i < arr.length; i++) {
     r -= weights[i];
     if (r <= 0) return i;
@@ -357,7 +357,7 @@ function showActiveTreasureReward() {
   const treasures = [];
   const available = ACTIVE_TREASURES.filter(t => !G.player.deck.some(c => c.id === t.id));
   for (let i = 0; i < Math.min(2, available.length); i++) {
-    const idx = Math.floor(Math.random() * available.length);
+    const idx = Math.floor(rng() * available.length);
     treasures.push({ ...available[idx], uid: uid() });
     available.splice(idx, 1);
   }
@@ -369,7 +369,7 @@ function showPassiveTreasureReward() {
   const available = PASSIVE_TREASURES.filter(t => !G.relics.some(r => r.id === t.id));
   const treasures = [];
   for (let i = 0; i < Math.min(2, available.length); i++) {
-    const idx = Math.floor(Math.random() * available.length);
+    const idx = Math.floor(rng() * available.length);
     treasures.push({ ...available[idx] });
     available.splice(idx, 1);
   }

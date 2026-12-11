@@ -95,9 +95,9 @@ function computeEnemyIntent() {
   const hasWeapon = playableCards.some(c => c.type === 'weapon' && !G.enemy.weapon);
   let intentType = 'attack';
   if (hasSpell && ai !== 'aggressive') intentType = 'spell';
-  else if (hasMinion && (ai === 'control' || ai === 'boss' || Math.random() < 0.5)) intentType = 'summon';
+  else if (hasMinion && (ai === 'control' || ai === 'boss' || rng() < 0.5)) intentType = 'summon';
   else if (hasWeapon && atkTotal === 0) intentType = 'weapon';
-  if (G.enemy.armor > 3 && Math.random() < 0.3 && hasSpell) intentType = 'defend';
+  if (G.enemy.armor > 3 && rng() < 0.3 && hasSpell) intentType = 'defend';
   if (intentType === 'attack' && atkTotal === 0 && playableCards.length === 0) intentType = 'idle';
   // 第16轮：敌人攻击数值小幅浮动（±2，避免完全背板）
   const atkLow = Math.max(0, atkTotal - 2);
@@ -289,7 +289,7 @@ function tutorCard(player, predicate, label) {
 
 function shuffle(arr) {
   for (let i = arr.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = Math.floor(rng() * (i + 1));
     [arr[i], arr[j]] = [arr[j], arr[i]];
   }
 }

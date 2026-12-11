@@ -4,7 +4,7 @@ const EVENTS = [
     text: '一位披着斗篷的商人向你展示一瓶发光的药水。"50金币，这瓶药水能让你在冒险中恢复全部生命。" 他微笑道。',
     choices: [
       { text: '购买药水（花费50金币）', cond: g => g.gold >= 50, action: g => { g.gold -= 50; g.player.maxHp += 5; g.player.hp = g.player.maxHp; log('你喝下药水，全身焕然一新！最大生命值+5'); } },
-      { text: '抢夺药水', cond: g => true, action: g => { const dmg = Math.floor(Math.random()*8)+5; g.player.hp -= dmg; log(`商人反击！你受到${dmg}点伤害`); g.gold += 30; log('但你抢到了30金币'); } },
+      { text: '抢夺药水', cond: g => true, action: g => { const dmg = Math.floor(rng()*8)+5; g.player.hp -= dmg; log(`商人反击！你受到${dmg}点伤害`); g.gold += 30; log('但你抢到了30金币'); } },
       { text: '离开', cond: g => true, action: g => { log('你转身离去'); } },
     ]
   },
@@ -39,7 +39,7 @@ const EVENTS = [
     title: '流浪的铁匠', act: 2,
     text: '一位流浪的铁匠提出可以强化你的武器（升级一张武器牌），或者你也可以花金币购买他的护甲。',
     choices: [
-      { text: '强化武器（升级一张随机武器牌）', cond: g => g.player.deck.some(c => c.type === 'weapon'), action: g => { const weapons = g.player.deck.filter(c => c.type === 'weapon'); if (weapons.length) { const w = weapons[Math.floor(Math.random()*weapons.length)]; w.upgraded = true; w.attack = (w.attack||0)+1; w.durability = (w.durability||0)+1; log(`${w.name}被强化了！`); } } },
+      { text: '强化武器（升级一张随机武器牌）', cond: g => g.player.deck.some(c => c.type === 'weapon'), action: g => { const weapons = g.player.deck.filter(c => c.type === 'weapon'); if (weapons.length) { const w = weapons[Math.floor(rng()*weapons.length)]; w.upgraded = true; w.attack = (w.attack||0)+1; w.durability = (w.durability||0)+1; log(`${w.name}被强化了！`); } } },
       { text: '购买护甲（消耗25金币，获得3点护甲）', cond: g => g.gold >= 25, action: g => { g.gold -= 25; g.player.armor += 3; log('铁匠为你披上一件坚固的护甲，获得3点护甲'); } },
       { text: '告别铁匠', cond: g => true, action: g => { log('你向铁匠道别'); } },
     ]
@@ -48,7 +48,7 @@ const EVENTS = [
     title: '神秘宝箱', act: 2,
     text: '你在路边发现一个布满灰尘的宝箱，锁已经锈迹斑斑。你可以尝试打开它，但要小心陷阱。',
     choices: [
-      { text: '强行撬开（可能触发陷阱）', cond: g => true, action: g => { if (Math.random() < 0.5) { g.gold += 60; log('宝箱里装满了金币！获得60金币'); } else { const dmg = Math.floor(Math.random()*6)+4; g.player.hp -= dmg; log(`陷阱触发！你受到${dmg}点伤害，但还是拿到了20金币`); g.gold += 20; } } },
+      { text: '强行撬开（可能触发陷阱）', cond: g => true, action: g => { if (rng() < 0.5) { g.gold += 60; log('宝箱里装满了金币！获得60金币'); } else { const dmg = Math.floor(rng()*6)+4; g.player.hp -= dmg; log(`陷阱触发！你受到${dmg}点伤害，但还是拿到了20金币`); g.gold += 20; } } },
       { text: '用钥匙技巧开启（消耗10金币）', cond: g => g.gold >= 10, action: g => { g.gold -= 10; g.gold += 50; log('你巧妙地打开了宝箱，获得50金币'); } },
       { text: '离开', cond: g => true, action: g => { log('你决定不冒险，继续前行'); } },
     ]
@@ -78,14 +78,14 @@ const EVENTS = [
       { text: '强行开启（消耗6点生命，获得一张稀有卡牌）', cond: g => g.player.hp > 6, action: g => {
         g.player.hp -= 6;
         const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-        const card = pool[Math.floor(Math.random() * pool.length)];
+        const card = pool[Math.floor(rng() * pool.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`宝箱中被诅咒的 ${card.name} 加入了你的牌组`);
       } },
       { text: '解除诅咒（消耗30金币）', cond: g => g.gold >= 30, action: g => {
         g.gold -= 30;
         const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-        const card = pool[Math.floor(Math.random() * pool.length)];
+        const card = pool[Math.floor(rng() * pool.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`你安全地获取了 ${card.name}`);
       } },
@@ -100,7 +100,7 @@ const EVENTS = [
         g.gold -= 25;
         const upgradable = g.player.deck.filter(c => !c.upgraded);
         if (upgradable.length > 0) {
-          const card = upgradable[Math.floor(Math.random() * upgradable.length)];
+          const card = upgradable[Math.floor(rng() * upgradable.length)];
           card.upgraded = true;
           if (card.type === 'minion') { card.attack = (card.attack||0)+1; card.hp = (card.hp||0)+1; }
           else if (card.type === 'spell' && card.cost > 0) card.cost = Math.max(0, card.cost - 1);
@@ -110,7 +110,7 @@ const EVENTS = [
       } },
       { text: '许愿财富（消耗10金币，获得随机宝物）', cond: g => g.gold >= 10, action: g => {
         g.gold -= 10;
-        g.gold += Math.floor(Math.random() * 40) + 15;
+        g.gold += Math.floor(rng() * 40) + 15;
         log('池水泛起金光，你获得了金币！');
       } },
       { text: '许愿健康（消耗15金币，恢复20点生命）', cond: g => g.gold >= 15, action: g => {
@@ -135,7 +135,7 @@ const EVENTS = [
         for (let i = 0; i < 3; i++) g.player.deck.pop();
         const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
         for (let i = 0; i < 2; i++) {
-          const card = pool[Math.floor(Math.random() * pool.length)];
+          const card = pool[Math.floor(rng() * pool.length)];
           g.player.deck.push({ ...card, uid: uid() });
         }
         log('你完成了黑暗交易');
@@ -149,7 +149,7 @@ const EVENTS = [
     choices: [
       { text: '分享补给（获得15金币和1张牌）', cond: g => true, action: g => {
         g.gold += 15;
-        const card = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+        const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`冒险者给了你 ${card.name} 和15金币`);
       } },
@@ -159,7 +159,7 @@ const EVENTS = [
         log(`冒险者为你疗伤，恢复${heal}点生命`);
       } },
       { text: '抢夺他的装备', cond: g => true, action: g => {
-        const dmg = Math.floor(Math.random() * 6) + 3;
+        const dmg = Math.floor(rng() * 6) + 3;
         g.player.hp -= dmg;
         g.gold += 35;
         log(`冒险者反抗！你受到${dmg}点伤害，但抢到了35金币`);
@@ -171,18 +171,18 @@ const EVENTS = [
     text: '空间在你面前扭曲，一个闪光的裂隙悬浮在空中。你能感受到其中蕴含的强大能量，但靠近它也充满危险。',
     choices: [
       { text: '进入裂隙（随机正负面效果）', cond: g => g.player.hp > 5, action: g => {
-        const roll = Math.random();
+        const roll = rng();
         if (roll < 0.35) {
           g.player.maxHp += 5; g.player.hp = g.player.maxHp;
           log('时空能量强化了你！最大生命值+5');
         } else if (roll < 0.65) {
           for (let i = 0; i < 2; i++) {
-            const card = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+            const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
             g.player.deck.push({ ...card, uid: uid() });
           }
           log('裂隙中飘出2张卡牌！');
         } else {
-          const dmg = Math.floor(Math.random() * 8) + 5;
+          const dmg = Math.floor(rng() * 8) + 5;
           g.player.hp -= dmg;
           log(`时空能量失控！你受到${dmg}点伤害`);
         }
@@ -201,14 +201,14 @@ const EVENTS = [
       { text: '阅读卷轴（随机获得1张史诗牌，但失去5生命）', cond: g => g.player.hp > 5, action: g => {
         g.player.hp -= 5;
         const epics = CARD_POOL.filter(c => c.rarity === 'epic' || c.rarity === 'legendary');
-        const card = epics[Math.floor(Math.random() * epics.length)];
+        const card = epics[Math.floor(rng() * epics.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`卷轴化为 ${card.name}！`);
       } },
       { text: '抄录卷轴（花费20金币，获得1张稀有牌）', cond: g => g.gold >= 20, action: g => {
         g.gold -= 20;
         const rares = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-        const card = rares[Math.floor(Math.random() * rares.length)];
+        const card = rares[Math.floor(rng() * rares.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`你抄录了 ${card.name}`);
       } },
@@ -225,7 +225,7 @@ const EVENTS = [
       { text: '接受挑战（战斗：1/1随从，胜则获2张牌+30金）', cond: g => g.player.hp > 8, action: g => {
         g.player.hp -= 4;
         for (let i = 0; i < 2; i++) {
-          const card = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)];
+          const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)];
           g.player.deck.push({ ...card, uid: uid() });
         }
         g.gold += 30;
@@ -243,21 +243,21 @@ const EVENTS = [
     text: '一位炼金术士正在帐篷里忙碌。桌上摆满了五颜六色的药剂。"想要力量？那就帮我试一瓶吧！"',
     choices: [
       { text: '喝蓝色药剂（可能恢复或受伤）', cond: g => true, action: g => {
-        if (Math.random() < 0.6) {
+        if (rng() < 0.6) {
           const heal = Math.min(20, g.player.maxHp - g.player.hp);
           g.player.hp += heal;
           log(`药剂生效！恢复${heal}点生命`);
         } else {
-          const dmg = Math.floor(Math.random() * 6) + 4;
+          const dmg = Math.floor(rng() * 6) + 4;
           g.player.hp -= dmg;
           log(`药剂变质！受到${dmg}点伤害`);
         }
       } },
       { text: '喝红色药剂（随机升级1张牌或失去8生命）', cond: g => g.player.hp > 8, action: g => {
-        if (Math.random() < 0.5) {
+        if (rng() < 0.5) {
           const upgradable = g.player.deck.filter(c => !c.upgraded);
           if (upgradable.length > 0) {
-            const card = upgradable[Math.floor(Math.random() * upgradable.length)];
+            const card = upgradable[Math.floor(rng() * upgradable.length)];
             upgradeCard(card);
             log(`${card.name} 被强化了！`);
           } else { log('没有可升级的牌'); }
@@ -270,12 +270,12 @@ const EVENTS = [
         g.gold -= 40;
         for (let i = 0; i < 2; i++) {
           const rarePool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-          const card = rarePool[Math.floor(Math.random() * rarePool.length)];
+          const card = rarePool[Math.floor(rng() * rarePool.length)];
           if (card) g.player.deck.push({ ...card, uid: uid() });
         }
         const upgradable = g.player.deck.filter(c => !c.upgraded);
         if (upgradable.length > 0) {
-          const c = upgradable[Math.floor(Math.random() * upgradable.length)];
+          const c = upgradable[Math.floor(rng() * upgradable.length)];
           upgradeCard(c);
           log(`炼金术士帮你强化了 ${c.name}！`);
         }
@@ -294,17 +294,17 @@ const EVENTS = [
       { text: '力量之路（升级1张牌+获得1张稀有牌）', cond: g => true, action: g => {
         const upgradable = g.player.deck.filter(c => !c.upgraded);
         if (upgradable.length > 0) {
-          const c = upgradable[Math.floor(Math.random() * upgradable.length)];
+          const c = upgradable[Math.floor(rng() * upgradable.length)];
           upgradeCard(c);
           log(`${c.name} 被强化了`);
         }
         const pool = CARD_POOL.filter(c => c.rarity === 'rare' || c.rarity === 'epic');
-        const card = pool[Math.floor(Math.random() * pool.length)];
+        const card = pool[Math.floor(rng() * pool.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`你获得了 ${card.name}`);
       } },
       { text: '命运之路（随机大奖励或大惩罚）', cond: g => g.player.hp > 10, action: g => {
-        const roll = Math.random();
+        const roll = rng();
         if (roll < 0.3) { g.player.maxHp += 5; g.player.hp += 5; log('命运眷顾你！最大生命值+5'); }
         else if (roll < 0.55) { grantRelic(g); log('命运赐予你一件遗物！'); }
         else { g.player.hp -= 12; log('命运重击！失去12点生命'); }
@@ -316,7 +316,7 @@ const EVENTS = [
     text: '一座精灵泉水隐藏在密林深处。泉水散发着柔和的光芒，据说拥有净化与增幅的双重力量。',
     choices: [
       { text: '净化（删除1张牌，恢复15生命）', cond: g => g.player.deck.length > 1, action: g => {
-        g.player.deck.splice(Math.floor(Math.random() * g.player.deck.length), 1);
+        g.player.deck.splice(Math.floor(rng() * g.player.deck.length), 1);
         const heal = Math.min(15, g.player.maxHp - g.player.hp);
         g.player.hp += heal;
         log(`泉水净化了你的牌组，恢复${heal}点生命`);
@@ -337,7 +337,7 @@ const EVENTS = [
     text: '一棵参天古树的树皮上浮现出一张苍老的面孔："旅人，留下你的贡品，我将以森林之力回馈于你。"',
     choices: [
       { text: '献上10生命换取生命精华（最大生命+6）', cond: g => g.player.hp > 10, action: g => { g.player.hp -= 10; g.player.maxHp += 6; g.player.hp += 6; log('古树赐予你生命精华，最大生命+6'); } },
-      { text: '献上20金币换取随机卡牌', cond: g => g.gold >= 20, action: g => { g.gold -= 20; const card = CARD_POOL[Math.floor(Math.random() * CARD_POOL.length)]; g.player.deck.push({ ...card, uid: uid() }); log(`古树赠予你 ${card.name}`); } },
+      { text: '献上20金币换取随机卡牌', cond: g => g.gold >= 20, action: g => { g.gold -= 20; const card = CARD_POOL[Math.floor(rng() * CARD_POOL.length)]; g.player.deck.push({ ...card, uid: uid() }); log(`古树赠予你 ${card.name}`); } },
       { text: '恭敬离开', cond: g => true, action: g => { log('古树微微晃动枝叶，似在道别'); } },
     ]
   },
@@ -346,10 +346,10 @@ const EVENTS = [
     text: '一条扭曲的回廊在你眼前展开。两侧的镜子映出不同的自己——一个伤痕累累，一个满载珍宝。',
     choices: [
       { text: '直面梦魇（六成几率强化一张牌，否则受5伤）', cond: g => true, action: g => {
-        if (Math.random() < 0.6) {
+        if (rng() < 0.6) {
           const upgradable = g.player.deck.filter(c => !c.upgraded);
           if (upgradable.length > 0) {
-            const c = upgradable[Math.floor(Math.random() * upgradable.length)];
+            const c = upgradable[Math.floor(rng() * upgradable.length)];
             upgradeCard(c);
             log(`你在梦魇中战胜了自己，${c.name} 被强化！`);
           } else {
@@ -373,7 +373,7 @@ const EVENTS = [
       { text: '献上30金币换取强大卡牌', cond: g => g.gold >= 30, action: g => {
         g.gold -= 30;
         const pool = CARD_POOL.filter(c => c.rarity === 'epic' || c.rarity === 'legendary');
-        const card = pool[Math.floor(Math.random() * pool.length)];
+        const card = pool[Math.floor(rng() * pool.length)];
         g.player.deck.push({ ...card, uid: uid() });
         log(`虚空赐予你 ${card.name}`);
       } },
@@ -403,7 +403,7 @@ const EVENTS = [
       { text: '献祭金币（花费40金币，升级一张随机牌）', cond: g => g.gold >= 40 && g.player.deck.some(c => !c.upgraded), action: g => {
         g.gold -= 40;
         const upgradable = g.player.deck.filter(c => !c.upgraded);
-        if (upgradable.length) { const card = upgradable[Math.floor(Math.random()*upgradable.length)]; upgradeCard(card); log(`祭坛的力量注入了 ${card.name}！`); }
+        if (upgradable.length) { const card = upgradable[Math.floor(rng()*upgradable.length)]; upgradeCard(card); log(`祭坛的力量注入了 ${card.name}！`); }
       } },
       { text: '离开祭坛', cond: g => true, action: g => { log('你不敢触碰这古老的力量，悄然离去'); } },
     ]
@@ -431,7 +431,7 @@ const EVENTS = [
         g.gold -= 50;
         const upgradable = g.player.deck.filter(c => !c.upgraded);
         for (let i = 0; i < 2 && upgradable.length > 0; i++) {
-          const idx = Math.floor(Math.random() * upgradable.length);
+          const idx = Math.floor(rng() * upgradable.length);
           const card = upgradable.splice(idx, 1)[0];
           upgradeCard(card);
         }
