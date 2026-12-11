@@ -432,7 +432,7 @@ function challengeModDetailHtml() {
   const parts = [];
   G.challengeMods.forEach(id => {
     const mod = CHALLENGE_MODS.find(x => x.id === id);
-    if (mod) { bonus += mod.shardBonus; parts.push(mod.name + ' +' + mod.shardBonus.toFixed(1)); }
+    if (mod) { bonus += mod.shardBonus; parts.push(escapeHtml(mod.name) + ' +' + mod.shardBonus.toFixed(1)); }
   });
   let endlessNote = '';
   if (G.mode === 'endless') {
@@ -530,14 +530,16 @@ function showMetaShop() {
     const canBuy = !maxed && (meta.shards || 0) >= cost;
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,0.3);' + (maxed ? 'opacity:0.6;' : '');
+    // 局外强化数据来自内置 META_UPGRADES；文本上下文统一转义（level / cost 是数字，
+    // escapeHtml 对 number 恒等，显示不变），canBuy 只参与结构（禁用态 / 颜色）。
     row.innerHTML = `
-      <div style="font-size:24px;">${upg.icon}</div>
+      <div style="font-size:24px;">${escapeHtml(upg.icon)}</div>
       <div style="flex:1;">
-        <div style="font-size:14px;color:var(--gold);font-weight:bold;">${upg.name} <span style="color:#666;font-weight:normal;font-size:12px;">Lv.${level}/${upg.maxLevel}</span></div>
-        <div style="font-size:11px;color:#888;">${upg.desc}</div>
+        <div style="font-size:14px;color:var(--gold);font-weight:bold;">${escapeHtml(upg.name)} <span style="color:#666;font-weight:normal;font-size:12px;">Lv.${escapeHtml(level)}/${escapeHtml(upg.maxLevel)}</span></div>
+        <div style="font-size:11px;color:#888;">${escapeHtml(upg.desc)}</div>
       </div>
       <div style="text-align:right;min-width:70px;">
-        ${maxed ? '<span style="color:#27ae60;font-size:13px;">已满级</span>' : `<div style="color:${canBuy ? 'var(--gold)' : '#666'};font-size:14px;">💎 ${cost}</div><button class="overlay-btn" style="padding:4px 12px;font-size:12px;margin-top:4px;min-height:28px;${canBuy ? '' : 'opacity:0.4;cursor:not-allowed;'}" ${canBuy ? '' : 'disabled'}>升级</button>`}
+        ${maxed ? '<span style="color:#27ae60;font-size:13px;">已满级</span>' : `<div style="color:${canBuy ? 'var(--gold)' : '#666'};font-size:14px;">💎 ${escapeHtml(cost)}</div><button class="overlay-btn" style="padding:4px 12px;font-size:12px;margin-top:4px;min-height:28px;${canBuy ? '' : 'opacity:0.4;cursor:not-allowed;'}" ${canBuy ? '' : 'disabled'}>升级</button>`}
       </div>
     `;
     if (canBuy) {
@@ -704,7 +706,9 @@ function updateMainMenu() {
   if (statsEl) {
     const meta = getMetaProgress();
     if (meta.totalRuns > 0) {
-      statsEl.innerHTML = `总冒险 ${meta.totalRuns} 次 | 通关 ${meta.victories || 0} 次<br>💎 裂境碎晶: ${meta.shards || 0}`;
+      // meta 来自 localStorage（META_KEY），字段值可被同源页面或手改存档写成字符串，
+      // 因此统计数字也要转义后再拼 innerHTML。
+      statsEl.innerHTML = `总冒险 ${escapeHtml(meta.totalRuns)} 次 | 通关 ${escapeHtml(meta.victories || 0)} 次<br>💎 裂境碎晶: ${escapeHtml(meta.shards || 0)}`;
     } else {
       statsEl.innerHTML = '';
     }
@@ -761,10 +765,11 @@ function buildCardTooltipHtml(card) {
   const name = escapeHtml(card.name || '未知');
   const text = card.text ? escapeHtml(card.text) : '';
   const rarity = card.rarity ? escapeHtml(rarityNames[card.rarity] || card.rarity) : '';
+  const typeText = escapeHtml(typeNames[card.type] || '');
   let h = `<div style="font-size:14px;font-weight:bold;color:var(--gold);">${name}${card.upgraded ? ' ✨' : ''}</div>`;
-  h += `<div style="font-size:11px;color:#888;margin-top:2px;">${typeNames[card.type] || ''}${card.rarity ? ' · ' + rarity : ''} · 费用${card.cost || 0}</div>`;
-  if (card.type === 'minion') h += `<div style="font-size:12px;color:#aaa;">攻击${card.attack} / 生命${card.hp}</div>`;
-  else if (card.type === 'weapon') h += `<div style="font-size:12px;color:#aaa;">攻击${card.attack} / 耐久${card.durability}</div>`;
+  h += `<div style="font-size:11px;color:#888;margin-top:2px;">${typeText}${card.rarity ? ' · ' + rarity : ''} · 费用${escapeHtml(card.cost || 0)}</div>`;
+  if (card.type === 'minion') h += `<div style="font-size:12px;color:#aaa;">攻击${escapeHtml(card.attack)} / 生命${escapeHtml(card.hp)}</div>`;
+  else if (card.type === 'weapon') h += `<div style="font-size:12px;color:#aaa;">攻击${escapeHtml(card.attack)} / 耐久${escapeHtml(card.durability)}</div>`;
   if (text) h += `<div style="font-size:12px;color:#ccc;margin-top:4px;line-height:1.5;">${text}</div>`;
   if (card.lifesteal) h += '<div style="font-size:11px;color:#ff6464;">🩸 吸血</div>';
   if (card.poisonous) h += '<div style="font-size:11px;color:#66ff66;">☠ 剧毒</div>';
@@ -773,7 +778,7 @@ function buildCardTooltipHtml(card) {
   if (card.charge) h += '<div style="font-size:11px;color:#ffd700;">⚡ 冲锋</div>';
   if (card.windfury) h += '<div style="font-size:11px;color:#ffd700;">🌀 风怒</div>';
   if (card.freezeOnHit) h += '<div style="font-size:11px;color:#7ec8e3;">❄ 冰冻攻击</div>';
-  if (card.overload) h += '<div style="font-size:11px;color:#9b59b6;">⚡ 过载' + card.overload + '</div>';
+  if (card.overload) h += '<div style="font-size:11px;color:#9b59b6;">⚡ 过载' + escapeHtml(card.overload) + '</div>';
   return h;
 }
 

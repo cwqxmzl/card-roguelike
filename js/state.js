@@ -109,17 +109,21 @@ function renderClassSelect() {
   const container = document.getElementById('class-cards-container');
   if (!container) return;
   const frag = document.createDocumentFragment();
+  // 文本上下文统一转义：这里的职业数据来自内置 CLASSES，但渲染规则保持一致，
+  // 避免将来数据外置 / 存档携带同名字段时重新长出注入面。
+  // color / portraitImg 是结构值（CSS 颜色与 URL）：只出现在 style 属性里，数据来自静态
+  // 数据表、不随存档变化，因此不做文本转义（见 README S19 的取舍说明）。
   Object.entries(CLASSES).forEach(([key, cls]) => {
     const card = document.createElement('div');
     card.className = 'class-card';
     card.style.borderColor = cls.color + '44';
     card.innerHTML = `
-      <div class="class-card-portrait" style="${cls.portraitImg ? `background-image:url('${cls.portraitImg}');background-size:cover;background-position:center;` : `color:${cls.color}`}">${cls.portraitImg ? '' : cls.portrait}</div>
-      <div class="class-card-name" style="color:${cls.color}">${cls.name}</div>
-      <div class="class-card-power">技能: ${cls.heroPower.name} (${cls.heroPower.cost}费)</div>
-      <div class="class-card-desc">${cls.heroPower.description}</div>
-      <div class="class-card-deck">初始卡组: ${cls.starterDeck.length}张 · 专属卡池: ${cls.cardPool.length}张</div>
-      <div class="class-card-archetypes" style="font-size:10px;color:#aaa;margin-top:4px;">流派: ${(cls.archetypes || []).join(' / ')}</div>
+      <div class="class-card-portrait" style="${cls.portraitImg ? `background-image:url('${cls.portraitImg}');background-size:cover;background-position:center;` : `color:${cls.color}`}">${cls.portraitImg ? '' : escapeHtml(cls.portrait)}</div>
+      <div class="class-card-name" style="color:${cls.color}">${escapeHtml(cls.name)}</div>
+      <div class="class-card-power">技能: ${escapeHtml(cls.heroPower.name)} (${escapeHtml(cls.heroPower.cost)}费)</div>
+      <div class="class-card-desc">${escapeHtml(cls.heroPower.description)}</div>
+      <div class="class-card-deck">初始卡组: ${escapeHtml(cls.starterDeck.length)}张 · 专属卡池: ${escapeHtml(cls.cardPool.length)}张</div>
+      <div class="class-card-archetypes" style="font-size:10px;color:#aaa;margin-top:4px;">流派: ${escapeHtml((cls.archetypes || []).join(' / '))}</div>
       <div class="select-hint">▶ 选择此职业</div>
     `;
     card.onclick = () => selectClass(key);
@@ -158,9 +162,9 @@ function showInitialReward() {
     card.className = 'reward-type-card';
     card.style.cssText = 'width:200px;min-height:120px;display:flex;flex-direction:column;align-items:center;gap:6px;';
     card.innerHTML = `
-      <div class="reward-type-icon" style="font-size:36px;">${bonus.icon}</div>
-      <div class="reward-type-title" style="font-size:16px;color:var(--gold);">${bonus.name}</div>
-      <div class="reward-type-desc" style="font-size:12px;color:#aaa;line-height:1.4;">${bonus.desc}</div>
+      <div class="reward-type-icon" style="font-size:36px;">${escapeHtml(bonus.icon)}</div>
+      <div class="reward-type-title" style="font-size:16px;color:var(--gold);">${escapeHtml(bonus.name)}</div>
+      <div class="reward-type-desc" style="font-size:12px;color:#aaa;line-height:1.4;">${escapeHtml(bonus.desc)}</div>
     `;
     card.onclick = () => applyStartingBonus(bonus.id);
     frag.appendChild(card);

@@ -1265,6 +1265,260 @@ async function main() {
     'set(ACHIEVEMENT_KEY, o.ach); set(SAVE_KEY, o.save); set(META_KEY, o.meta);' +
     'window.__p28.set = 0; window.__p28.get = 0; })(' + origP28 + ')');
 
+  // ---------- 16. 渲染层的持久化 HTML 注入面（存档 / 局外进度可写字符串） ----------
+  section('16. 渲染层文本转义（存档注入面 S19）');
+
+  // 背景：卡牌 / 遗物随 continueRun 从 localStorage 快照恢复，局外进度与每日成绩也在
+  // localStorage；同源任意页面都能改写这些 key。旧实现把名称 / 描述直接拼进 innerHTML，
+  // 于是「名字里写 <img onerror=...>」会在读档渲染时执行。这里走真实 saveGame → continueRun
+  // 往返，逐一渲染战斗手牌 / 牌组面板 / 卡牌详情 / 遗物提示 / 商店 / 奖励 六个真实路径。
+  const XSS_IMG = '<img src=x onerror=window.__xss=1>';
+  const XSS_TEXT = '<script>window.__xss=2</script><b>坏描述</b>';
+  const XSS_RARITY = 'common"><img src=x onerror=window.__xss=3>';
+  const origS19 = ev('JSON.stringify({save: localStorage.getItem(SAVE_KEY),' +
+    'meta: localStorage.getItem(META_KEY), ach: localStorage.getItem(ACHIEVEMENT_KEY),' +
+    'daily: localStorage.getItem(DAILY_KEY),' +
+    'menu: document.getElementById("menu-stats") ? document.getElementById("menu-stats").innerHTML : ""})');
+
+  // 16.1 真实存档往返：evil 名称 / 描述 / 非法 rarity 写进 deck 与 relics，save → continueRun
+  let s19Inject = null;
+  try {
+    ev('window.__xss = undefined;');
+    s19Inject = JSON.parse(ev([
+      '(function(){',
+      '  initGame("mage"); G.tutorial = false; generateMap(0);',
+      '  var evilCard = Object.assign({}, getCardData("wisp"), {',
+      '    uid: "evil-card-1", name: ' + JSON.stringify(XSS_IMG) + ', text: ' + JSON.stringify(XSS_TEXT) + ' });',
+      '  G.player.deck.push(evilCard);',
+      '  G.relics = [{ id: "evil-relic-1", name: ' + JSON.stringify(XSS_IMG) + ',',
+      '    icon: "☠", desc: ' + JSON.stringify(XSS_TEXT) + ', rarity: ' + JSON.stringify(XSS_RARITY) + ' }];',
+      '  saveGame();',
+      '  continueRun();',
+      '  var deckEvil = G.player.deck.filter(function(c){ return c && c.uid === "evil-card-1"; });',
+      '  var relicEvil = G.relics.filter(function(r){ return r && r.id === "evil-relic-1"; });',
+      '  return JSON.stringify({ deck: deckEvil.length, relic: relicEvil.length,',
+      '    deckName: deckEvil.length ? deckEvil[0].name : null,',
+      '    relicName: relicEvil.length ? relicEvil[0].name : null });',
+      '})()',
+    ].join('\n')));
+  } catch (e) {
+    ok('存档往返注入恶意名称', false, e.message);
+  }
+  ok('恶意卡名 / 描述经 saveGame → continueRun 真实进入对局（注入前置条件）',
+    !!s19Inject && s19Inject.deck === 1 && s19Inject.relic === 1 &&
+      s19Inject.deckName === XSS_IMG && s19Inject.relicName === XSS_IMG,
+    JSON.stringify(s19Inject));
+
+  // 16.2 渲染受影响的真实界面，统计每个容器里被解析出的元素与可见文本
+  let s19Render = null;
+  if (s19Inject) {
+    try {
+      s19Render = JSON.parse(ev([
+        '(function(){',
+        '  var evil = G.player.deck.filter(function(c){ return c.uid === "evil-card-1"; })[0];',
+        '  startBattle("normal");',
+        '  G.player.hand = [evil];',
+        '  renderBattle();',
+        '  viewDeck();',
+        '  var deckView = document.getElementById("deck-view-content");',
+        '  var deckInfo = { imgs: deckView.querySelectorAll("img").length,',
+        '    scripts: deckView.querySelectorAll("script").length, text: deckView.textContent };',
+        '  showCardDetail(evil);',
+        '  var detailEl = document.getElementById("card-detail-inner");',
+        '  var detailInfo = { imgs: detailEl.querySelectorAll("img").length,',
+        '    scripts: detailEl.querySelectorAll("script").length, text: detailEl.textContent };',
+        '  closeCardDetail();',
+        '  G.shopInventory = { cards: [evil],',
+        '    relics: [{ id: "evil-relic-shop", name: ' + JSON.stringify(XSS_IMG) + ', icon: "☠",',
+        '      desc: ' + JSON.stringify(XSS_TEXT) + ', rarity: "common", price: 10, sold: false }],',
+        '    healCost: 50, discoverCost: 40, discoverSold: false, rerollCount: 0,',
+        '    removeCost: 50, removeSold: false };',
+        '  renderShop();',
+        '  renderRewardCards([Object.assign({}, evil, { uid: "evil-card-2" })], "奖励回归");',
+        '  renderRelics("map-relics");',
+        '  var hand = document.getElementById("hand-area");',
+        '  var shop = document.getElementById("shop-content");',
+        '  var reward = document.getElementById("reward-cards");',
+        '  var relics = document.getElementById("map-relics");',
+        '  var tipProbe = document.createElement("div");',
+        '  tipProbe.innerHTML = buildCardTooltipHtml(evil);',
+        '  var rarityEl = relics.querySelector(".relic-tooltip .relic-rarity");',
+        '  function snap(el){ return { imgs: el.querySelectorAll("img").length,',
+        '    scripts: el.querySelectorAll("script").length, text: el.textContent }; }',
+        '  return JSON.stringify({ hand: snap(hand), deck: deckInfo, detail: detailInfo,',
+        '    shop: snap(shop), reward: snap(reward), relic: snap(relics),',
+        '    tip: { imgs: tipProbe.querySelectorAll("img").length,',
+        '      scripts: tipProbe.querySelectorAll("script").length,',
+        '      html: tipProbe.innerHTML, text: tipProbe.textContent },',
+        '    rarityClass: rarityEl ? rarityEl.className : null });',
+        '})()',
+      ].join('\n')));
+    } catch (e) {
+      ok('渲染存档注入内容', false, e.message);
+    }
+    // 若转义缺失，<img> 的 error 事件是异步派发的；留出时间窗口再断言全局副作用
+    await sleep(250);
+  }
+
+  const s19 = s19Render || {};
+  const s19Clean = (part) => !!(part && part.imgs === 0 && part.scripts === 0);
+  ok('战斗手牌：恶意卡名 / 描述不产生 img / script，文本里可见原始尖括号',
+    s19Clean(s19.hand) && !!s19.hand && s19.hand.text.indexOf(XSS_IMG) >= 0,
+    JSON.stringify(s19.hand));
+  ok('牌组面板（renderCardStatic）：不产生 img / script，文本里可见原始尖括号',
+    s19Clean(s19.deck) && !!s19.deck && s19.deck.text.indexOf(XSS_IMG) >= 0,
+    JSON.stringify(s19.deck));
+  ok('卡牌详情弹窗（innerHTML 拼接）：不产生 img / script，名称与描述按文本显示',
+    s19Clean(s19.detail) && !!s19.detail &&
+      s19.detail.text.indexOf(XSS_IMG) >= 0 && s19.detail.text.indexOf(XSS_TEXT) >= 0,
+    JSON.stringify(s19.detail));
+  ok('遗物提示气泡（innerHTML 拼接）：名称 / 描述被转义，非法 rarity 被白名单化',
+    s19Clean(s19.relic) && !!s19.relic && s19.relic.text.indexOf(XSS_IMG) >= 0 &&
+      s19.rarityClass === 'relic-rarity relic-rarity-common',
+    JSON.stringify({ relic: s19.relic, rarityClass: s19.rarityClass }));
+  ok('商店面板：恶意卡名 / 描述不产生 img / script，文本里可见原始尖括号',
+    s19Clean(s19.shop) && !!s19.shop && s19.shop.text.indexOf(XSS_IMG) >= 0,
+    JSON.stringify(s19.shop));
+  ok('奖励面板：恶意卡名 / 描述不产生 img / script，文本里可见原始尖括号',
+    s19Clean(s19.reward) && !!s19.reward && s19.reward.text.indexOf(XSS_IMG) >= 0,
+    JSON.stringify(s19.reward));
+  ok('桌面悬浮提示（buildCardTooltipHtml）：HTML 中无可执行 <img>，输出保留转义实体',
+    !!s19.tip && s19.tip.imgs === 0 && s19.tip.scripts === 0 &&
+      s19.tip.html.indexOf('&lt;img') >= 0 && s19.tip.text.indexOf(XSS_IMG) >= 0,
+    JSON.stringify({ imgs: s19.tip && s19.tip.imgs, scripts: s19.tip && s19.tip.scripts }));
+
+  // 16.3 局外进度（META_KEY）同样是同源可写 storage：数字字段也必须按文本转义
+  let s19Meta = null;
+  try {
+    ev('localStorage.setItem(META_KEY, JSON.stringify({ totalRuns: 5, victories: 1,' +
+      ' shards: ' + JSON.stringify(XSS_TEXT) + ', upgrades: {} }));' +
+      '_metaCache = null; _metaCacheRaw = null; updateMainMenu();');
+    await sleep(150);
+    s19Meta = JSON.parse(ev('(function(){ var el = document.getElementById("menu-stats");' +
+      'return JSON.stringify({ imgs: el.querySelectorAll("img").length,' +
+      'scripts: el.querySelectorAll("script").length, text: el.textContent }); })()'));
+    ok('局外进度（META_KEY）数字字段被转义：不产生元素，文本里可见原始尖括号',
+      s19Meta.imgs === 0 && s19Meta.scripts === 0 && s19Meta.text.indexOf(XSS_TEXT) >= 0,
+      JSON.stringify(s19Meta));
+  } catch (e) {
+    ok('局外进度数字字段转义', false, e.message);
+  }
+
+  // 所有恶意渲染都不得产生全局副作用（onerror 只会在元素真的被创建时才执行）
+  ok('恶意名称未设置 window.__xss（无 DOM 执行副作用）',
+    ev('typeof window.__xss') === 'undefined', String(ev('typeof window.__xss')));
+
+  // 16.4 正常数据回归：转义不得造成双重转义 / 显示异常
+  const wisp = JSON.parse(ev('JSON.stringify(getCardData("wisp"))'));
+  const normalRender = JSON.parse(ev([
+    '(function(){',
+    '  var w = getCardData("wisp");',
+    '  var el = renderCardStatic(w);',
+    '  var semi = renderCardStatic({ name: "A&B Co", text: "x < y & z", type: "spell", cost: 1 });',
+    '  var probe = document.createElement("div");',
+    '  probe.innerHTML = buildCardTooltipHtml(w);',
+    '  showCardDetail(w);',
+    '  var det = document.getElementById("card-detail-inner").textContent;',
+    '  var atkEl = el.querySelector(".card-attack"), hpEl = el.querySelector(".card-hp");',
+    '  return JSON.stringify({',
+    '    name: el.querySelector(".card-name").textContent,',
+    '    text: el.querySelector(".card-text").textContent,',
+    '    cost: el.querySelector(".card-cost").textContent,',
+    '    atk: atkEl ? atkEl.textContent : null, hp: hpEl ? hpEl.textContent : null,',
+    '    semiName: semi.querySelector(".card-name").textContent,',
+    '    semiText: semi.querySelector(".card-text").textContent,',
+    '    tipHasName: probe.textContent.indexOf(w.name) >= 0,',
+    '    tipHasText: !w.text || probe.textContent.indexOf(w.text) >= 0,',
+    '    detailHasName: det.indexOf(w.name) >= 0,',
+    '    detailHasText: !w.text || det.indexOf(w.text) >= 0 });',
+    '})()',
+  ].join('\n')));
+  ok('正常卡牌名称 / 描述渲染后与原始数据逐字一致（无双重转义）',
+    normalRender.name === wisp.name && normalRender.text === (wisp.text || ''),
+    JSON.stringify(normalRender));
+  ok('含特殊字符的文本按原样显示（A&B / x < y 不被二次转义）',
+    normalRender.semiName === 'A&B Co' && normalRender.semiText === 'x < y & z',
+    JSON.stringify({ name: normalRender.semiName, text: normalRender.semiText }));
+  ok('正常卡牌的数字字段（费用 / 攻击 / 生命）显示不变',
+    normalRender.cost === String(wisp.cost || 0) &&
+      normalRender.atk === String(wisp.attack) && normalRender.hp === String(wisp.hp),
+    JSON.stringify({ cost: normalRender.cost, atk: normalRender.atk, hp: normalRender.hp }));
+  ok('提示气泡 / 详情弹窗仍展示正常卡牌的名称与描述',
+    normalRender.tipHasName && normalRender.tipHasText &&
+      normalRender.detailHasName && normalRender.detailHasText,
+    JSON.stringify(normalRender));
+  ok('escapeHtml 覆盖 & < > " \' 五个字符',
+    ev('escapeHtml(' + JSON.stringify('&<>"\'') + ')') === '&amp;&lt;&gt;&quot;&#39;');
+
+  // 16.5 内置文本不含 HTML 标签：这是「全量转义不会破坏样式」的前提
+  let dataScan = null;
+  try {
+    dataScan = JSON.parse(ev([
+      '(function(){',
+      '  var bad = [];',
+      '  var tagRe = /<\\s*[a-zA-Z\\/!]/;',
+      '  function scan(label, list, fields) {',
+      '    (list || []).forEach(function(item, i){',
+      '      if (!item) return;',
+      '      fields.forEach(function(f){',
+      '        var v = item[f];',
+      '        if (typeof v === "string" && tagRe.test(v))',
+      '          bad.push(label + "[" + i + "]." + f + "=" + v.slice(0, 40));',
+      '      });',
+      '    });',
+      '  }',
+      '  scan("CARD_POOL", CARD_POOL, ["name", "text", "race"]);',
+      '  scan("RELICS", RELICS, ["name", "desc", "description"]);',
+      '  scan("PASSIVE_TREASURES", PASSIVE_TREASURES, ["name", "desc", "description"]);',
+      '  scan("ACTIVE_TREASURES", ACTIVE_TREASURES, ["name", "text", "desc", "description"]);',
+      '  scan("EVENTS", EVENTS, ["title", "text"]);',
+      '  (EVENTS || []).forEach(function(e, i){ scan("EVENTS[" + i + "].choices", e.choices, ["text"]); });',
+      '  scan("META_UPGRADES", META_UPGRADES, ["name", "desc"]);',
+      '  scan("ACHIEVEMENTS", ACHIEVEMENTS, ["name", "desc"]);',
+      '  scan("STARTING_BONUSES", STARTING_BONUSES, ["name", "desc"]);',
+      '  scan("TUTORIAL_ENEMIES", TUTORIAL_ENEMIES, ["name", "tutorialMsg"]);',
+      '  Object.keys(CLASSES || {}).forEach(function(k){',
+      '    scan("CLASSES." + k, [CLASSES[k]], ["name"]);',
+      '    var hp = CLASSES[k] && CLASSES[k].heroPower;',
+      '    if (hp && tagRe.test(String(hp.name) + String(hp.description))) bad.push("CLASSES." + k + ".heroPower");',
+      '  });',
+      '  return JSON.stringify({ bad: bad, cards: CARD_POOL.length, events: EVENTS.length,',
+      '    relics: RELICS.length, achievements: ACHIEVEMENTS.length });',
+      '})()',
+    ].join('\n')));
+    ok('内置卡牌 / 遗物 / 事件 / 成就 / 职业文本均不含 HTML 标签（全量转义不破坏样式）',
+      dataScan.bad.length === 0,
+      '扫描 ' + dataScan.cards + ' 卡 / ' + dataScan.events + ' 事件 / ' +
+        dataScan.relics + ' 遗物 / ' + dataScan.achievements + ' 成就；违规=' +
+        JSON.stringify(dataScan.bad.slice(0, 5)));
+  } catch (e) {
+    ok('内置数据文本标签扫描', false, e.message);
+  }
+
+  // 16.6 回归副产物：读档后首战（G.battle 为 null）时创建随从不得抛错。
+  // startBattle 在为 G.battle 赋值之前就会给「战斗开始召唤小怪」的敌人 createMinion，
+  // 旧实现直接读 G.battle.turn 会抛 TypeError —— 真实表现是「继续游戏后进入这类战斗
+  // 直接开不了局」。该缺陷由本节新增的读档往返渲染测试随机命中后暴露（原先所有测试都是
+  // initGame 之后立刻 startBattle，此时 G.battle 是占位对象）。
+  try {
+    ok('读档后首战（G.battle 为空）创建随从不抛错（带召唤被动的敌人可正常开局）',
+      ev('(function(){ var saved = G.battle; G.battle = null;' +
+        'try { var m = createMinion(getCardData("wisp"), false);' +
+        'return !!(m && m.turnPlayed === 0); } finally { G.battle = saved; } })()') === true);
+  } catch (e) {
+    ok('读档后首战创建随从', false, e.message);
+  }
+
+  // 还原存档 / 局外进度 / 成就 / 每日成绩 / 主菜单文案，避免污染后续断言
+  ev('(function(o){ var set = function(k, v){ if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); };' +
+    'set(SAVE_KEY, o.save); set(META_KEY, o.meta); set(ACHIEVEMENT_KEY, o.ach); set(DAILY_KEY, o.daily);' +
+    'var menu = document.getElementById("menu-stats"); if (menu) menu.innerHTML = o.menu;' +
+    'window.__xss = undefined; _metaCache = null; _metaCacheRaw = null;' +
+    'if (G && G.battle) { G.battle.ended = true;' +
+    '  if (G.battle.safetyTimer) { clearTimeout(G.battle.safetyTimer); G.battle.safetyTimer = null; }' +
+    '  if (G.battle.attackSafetyTimer) { clearTimeout(G.battle.attackSafetyTimer); G.battle.attackSafetyTimer = null; } }' +
+    '})(' + origS19 + ')');
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));

@@ -4933,17 +4933,21 @@ function renderClassSelect() {
   const container = document.getElementById('class-cards-container');
   if (!container) return;
   const frag = document.createDocumentFragment();
+  // 文本上下文统一转义：这里的职业数据来自内置 CLASSES，但渲染规则保持一致，
+  // 避免将来数据外置 / 存档携带同名字段时重新长出注入面。
+  // color / portraitImg 是结构值（CSS 颜色与 URL）：只出现在 style 属性里，数据来自静态
+  // 数据表、不随存档变化，因此不做文本转义（见 README S19 的取舍说明）。
   Object.entries(CLASSES).forEach(([key, cls]) => {
     const card = document.createElement('div');
     card.className = 'class-card';
     card.style.borderColor = cls.color + '44';
     card.innerHTML = `
-      <div class="class-card-portrait" style="${cls.portraitImg ? `background-image:url('${cls.portraitImg}');background-size:cover;background-position:center;` : `color:${cls.color}`}">${cls.portraitImg ? '' : cls.portrait}</div>
-      <div class="class-card-name" style="color:${cls.color}">${cls.name}</div>
-      <div class="class-card-power">技能: ${cls.heroPower.name} (${cls.heroPower.cost}费)</div>
-      <div class="class-card-desc">${cls.heroPower.description}</div>
-      <div class="class-card-deck">初始卡组: ${cls.starterDeck.length}张 · 专属卡池: ${cls.cardPool.length}张</div>
-      <div class="class-card-archetypes" style="font-size:10px;color:#aaa;margin-top:4px;">流派: ${(cls.archetypes || []).join(' / ')}</div>
+      <div class="class-card-portrait" style="${cls.portraitImg ? `background-image:url('${cls.portraitImg}');background-size:cover;background-position:center;` : `color:${cls.color}`}">${cls.portraitImg ? '' : escapeHtml(cls.portrait)}</div>
+      <div class="class-card-name" style="color:${cls.color}">${escapeHtml(cls.name)}</div>
+      <div class="class-card-power">技能: ${escapeHtml(cls.heroPower.name)} (${escapeHtml(cls.heroPower.cost)}费)</div>
+      <div class="class-card-desc">${escapeHtml(cls.heroPower.description)}</div>
+      <div class="class-card-deck">初始卡组: ${escapeHtml(cls.starterDeck.length)}张 · 专属卡池: ${escapeHtml(cls.cardPool.length)}张</div>
+      <div class="class-card-archetypes" style="font-size:10px;color:#aaa;margin-top:4px;">流派: ${escapeHtml((cls.archetypes || []).join(' / '))}</div>
       <div class="select-hint">▶ 选择此职业</div>
     `;
     card.onclick = () => selectClass(key);
@@ -4982,9 +4986,9 @@ function showInitialReward() {
     card.className = 'reward-type-card';
     card.style.cssText = 'width:200px;min-height:120px;display:flex;flex-direction:column;align-items:center;gap:6px;';
     card.innerHTML = `
-      <div class="reward-type-icon" style="font-size:36px;">${bonus.icon}</div>
-      <div class="reward-type-title" style="font-size:16px;color:var(--gold);">${bonus.name}</div>
-      <div class="reward-type-desc" style="font-size:12px;color:#aaa;line-height:1.4;">${bonus.desc}</div>
+      <div class="reward-type-icon" style="font-size:36px;">${escapeHtml(bonus.icon)}</div>
+      <div class="reward-type-title" style="font-size:16px;color:var(--gold);">${escapeHtml(bonus.name)}</div>
+      <div class="reward-type-desc" style="font-size:12px;color:#aaa;line-height:1.4;">${escapeHtml(bonus.desc)}</div>
     `;
     card.onclick = () => applyStartingBonus(bonus.id);
     frag.appendChild(card);
@@ -5254,10 +5258,12 @@ function showNodeDetail(node, info) {
   };
   const inner = document.getElementById('card-detail-inner');
   if (!inner) return;
+  // info 来自 NODE_TYPES（内置结构表），但文本上下文统一转义；color 是结构值（CSS 颜色），
+  // 只在 style 属性里使用，不经过 escapeHtml —— 它来自静态数据表，不随存档变化。
   let html = '<div style="text-align:center;">';
-  html += `<div style="font-size:36px;margin-bottom:6px;">${info.icon}</div>`;
-  html += `<div style="font-size:16px;font-weight:bold;color:${info.color || 'var(--gold)'};">${info.label}</div>`;
-  html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${nodeDesc[node.type] || '未知节点'}</div>`;
+  html += `<div style="font-size:36px;margin-bottom:6px;">${escapeHtml(info.icon)}</div>`;
+  html += `<div style="font-size:16px;font-weight:bold;color:${info.color || 'var(--gold)'};">${escapeHtml(info.label)}</div>`;
+  html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${escapeHtml(nodeDesc[node.type] || '未知节点')}</div>`;
   if (node.completed) html += '<div style="font-size:12px;color:#888;margin-top:6px;">✓ 已完成</div>';
   else if (node.available) html += '<div style="font-size:12px;color:#ffd700;margin-top:6px;">▶ 可进入</div>';
   else html += '<div style="font-size:12px;color:#666;margin-top:6px;">🔒 未解锁</div>';
@@ -5352,7 +5358,7 @@ function completeNode() {
       checkAchievements();
       // P2-8：终局（胜利结算）不经过 saveGame，这里显式把本局统计落盘
       if (typeof flushStatWrites === 'function') flushStatWrites();
-      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || 8} 裂境碎晶</span>${challengeModDetailHtml()}`;
+      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span>${challengeModDetailHtml()}`;
       playSfx('victory');
       showOverlay('overlay-victory');
     } else {
@@ -6329,7 +6335,10 @@ function createMinion(card, isPlayer) {
     frozen: false,
     canAttack: card.charge || false,
     attacksLeft: card.charge ? (card.windfury ? 2 : 1) : 0,
-    turnPlayed: G.battle.turn,
+    // turnPlayed 用于「同回合召唤的随从不能立刻攻击」判定。读档后首战 / startBattle 的
+    // 敌人被动召唤发生在 G.battle 赋值之前，此时 G.battle 为 null；旧实现直接读
+    // G.battle.turn 会抛 TypeError，让「读档 → 进入带召唤被动的战斗」直接开不了局。
+    turnPlayed: (G && G.battle) ? G.battle.turn : 0,
     windfury: card.windfury || false,
     charge: card.charge || false,
     stealth: card.stealth || false,
@@ -7661,13 +7670,14 @@ function showDiscoverModal(candidates, onChoose) {
   html += '<div style="font-size:18px;font-weight:bold;color:#ffd700;margin-bottom:12px;">🔍 发现一张卡牌</div>';
   html += '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:520px;margin:0 auto;">';
   candidates.forEach((c, i) => {
+    // 候选卡来自内置卡池；名称 / 描述等文本统一转义，数字同样走 escapeHtml（恒等显示）。
     html += `<div onclick="onDiscoverChoose(${i})" style="flex:1;min-width:120px;max-width:150px;cursor:pointer;background:rgba(0,0,0,0.4);border:2px solid #555;border-radius:10px;padding:10px;transition:all 0.2s;text-align:center;" onmouseover="this.style.borderColor='#ffd700';this.style.transform='translateY(-4px)'" onmouseout="this.style.borderColor='#555';this.style.transform='none'">`;
-    html += `<div style="font-size:36px;margin-bottom:6px;">${c.art || '🃏'}</div>`;
-    html += `<div style="font-size:13px;color:#fff;font-weight:bold;">${c.name}</div>`;
-    html += `<div style="font-size:10px;color:#ffd700;margin:3px 0;">${c.cost}费 · ${c.rarity}</div>`;
-    html += `<div style="font-size:10px;color:#aaa;line-height:1.4;">${c.text || ''}</div>`;
-    if (c.type === 'minion') html += `<div style="font-size:12px;color:#e67e22;margin-top:4px;">${c.attack}/${c.hp}</div>`;
-    if (c.type === 'weapon') html += `<div style="font-size:12px;color:#e67e22;margin-top:4px;">${c.attack}/${c.durability}</div>`;
+    html += `<div style="font-size:36px;margin-bottom:6px;">${escapeHtml(c.art || '🃏')}</div>`;
+    html += `<div style="font-size:13px;color:#fff;font-weight:bold;">${escapeHtml(c.name)}</div>`;
+    html += `<div style="font-size:10px;color:#ffd700;margin:3px 0;">${escapeHtml(c.cost)}费 · ${escapeHtml(c.rarity || '')}</div>`;
+    html += `<div style="font-size:10px;color:#aaa;line-height:1.4;">${escapeHtml(c.text || '')}</div>`;
+    if (c.type === 'minion') html += `<div style="font-size:12px;color:#e67e22;margin-top:4px;">${escapeHtml(c.attack)}/${escapeHtml(c.hp)}</div>`;
+    if (c.type === 'weapon') html += `<div style="font-size:12px;color:#e67e22;margin-top:4px;">${escapeHtml(c.attack)}/${escapeHtml(c.durability)}</div>`;
     html += '</div>';
   });
   html += '</div></div>';
@@ -7843,7 +7853,9 @@ function getStatusIcons(target) {
     .filter(([t, s]) => s && s.stacks > 0 && STATUS_INFO[t])
     .map(([t, s]) => {
       const info = STATUS_INFO[t];
-      return `<span class="status-icon" title="${info.name}（${s.stacks}）：${info.desc}">${info.icon}${s.stacks}</span>`;
+      // 状态被 applyStatus 白名单校验过，info 来自内置表；s.stacks 是数字。
+      // 统一转义，保证 title 属性里的引号不会提前闭合属性（文本上下文规则）。
+      return `<span class="status-icon" title="${escapeHtml(info.name)}（${escapeHtml(s.stacks)}）：${escapeHtml(info.desc)}">${escapeHtml(info.icon)}${escapeHtml(s.stacks)}</span>`;
     })
     .join('');
 }
@@ -8544,12 +8556,12 @@ function renderCard(card, index) {
   if (card.type === 'minion') {
     const stats = document.createElement('div');
     stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${card.attack}</span><span class="card-hp">${card.hp}</span>`;
+    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.hp)}</span>`;
     div.appendChild(stats);
   } else if (card.type === 'weapon') {
     const stats = document.createElement('div');
     stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${card.attack}</span><span class="card-hp">${card.durability}</span>`;
+    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.durability)}</span>`;
     div.appendChild(stats);
   }
   
@@ -8956,7 +8968,8 @@ function floatText(elementId, text, type) {
 
 // ===================== CARD DETAIL VIEW =====================
 function getSpellEffectInfo(effect, sp) {
-  const spNote = sp > 0 ? ` <span style="color:#ffd700;">(+${sp} 法术强度)</span>` : '';
+  // sp 来自玩家法术强度（战斗状态），数字显示仍统一转义，避免任何数字字段被存档写成字符串。
+  const spNote = sp > 0 ? ` <span style="color:#ffd700;">(+${escapeHtml(sp)} 法术强度)</span>` : '';
   const entries = {
     'deal_1': `造成 1 点伤害${spNote}`,
     'deal_1_face': `对敌方英雄造成 1 点伤害${spNote}`,
@@ -9002,18 +9015,26 @@ function showCardDetail(card) {
   if (!inner) return;
   const typeNames = { minion: '随从', spell: '法术', weapon: '武器' };
   const rarityNames = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
+  // 文本上下文统一转义：卡牌可由 continueRun 从 localStorage 快照恢复，名称 / 描述 /
+  // 种族 / 稀有度文案都能被存档改写，直接拼 innerHTML 就是持久化 HTML 注入面。
+  // 数字字段也走 escapeHtml（对 number 是恒等变换，不改变显示），保持规则一致；
+  // 颜色 / class 等结构值不经过这里。
+  const name = escapeHtml(card.name || '未知卡牌');
+  const art = escapeHtml(card.art || '🃏');
+  const typeText = escapeHtml(typeNames[card.type] || '未知');
+  const rarityText = card.rarity ? escapeHtml(rarityNames[card.rarity] || card.rarity) : '';
   let html = '<div style="text-align:center;">';
-  html += `<div style="font-size:32px;margin-bottom:6px;">${card.art || '🃏'}</div>`;
-  html += `<div style="font-size:16px;font-weight:bold;color:var(--gold);">${card.name || '未知卡牌'}${card.upgraded ? ' ✨' : ''}</div>`;
-  html += `<div style="font-size:12px;color:#888;margin-top:4px;">${typeNames[card.type] || '未知'}${card.rarity ? ' · ' + (rarityNames[card.rarity] || card.rarity) : ''}</div>`;
-  html += `<div style="font-size:14px;color:#aaa;margin-top:8px;">费用: ${card.cost || 0}</div>`;
+  html += `<div style="font-size:32px;margin-bottom:6px;">${art}</div>`;
+  html += `<div style="font-size:16px;font-weight:bold;color:var(--gold);">${name}${card.upgraded ? ' ✨' : ''}</div>`;
+  html += `<div style="font-size:12px;color:#888;margin-top:4px;">${typeText}${card.rarity ? ' · ' + rarityText : ''}</div>`;
+  html += `<div style="font-size:14px;color:#aaa;margin-top:8px;">费用: ${escapeHtml(card.cost || 0)}</div>`;
   if (card.type === 'minion') {
-    html += `<div style="font-size:14px;color:#aaa;">攻击: ${card.attack} | 生命: ${card.hp}</div>`;
+    html += `<div style="font-size:14px;color:#aaa;">攻击: ${escapeHtml(card.attack)} | 生命: ${escapeHtml(card.hp)}</div>`;
   } else if (card.type === 'weapon') {
-    html += `<div style="font-size:14px;color:#aaa;">攻击: ${card.attack} | 耐久: ${card.durability}</div>`;
+    html += `<div style="font-size:14px;color:#aaa;">攻击: ${escapeHtml(card.attack)} | 耐久: ${escapeHtml(card.durability)}</div>`;
   }
   if (card.text) {
-    html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${card.text}</div>`;
+    html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${escapeHtml(card.text)}</div>`;
   }
   if (card.type === 'spell' && card.effect) {
     const sp = getSpellPower(G.player);
@@ -9023,7 +9044,7 @@ function showCardDetail(card) {
     }
   }
   if (card.race) {
-    html += `<div style="font-size:12px;color:#888;margin-top:6px;">种族: ${card.race}</div>`;
+    html += `<div style="font-size:12px;color:#888;margin-top:6px;">种族: ${escapeHtml(card.race)}</div>`;
   }
   if (card.battlecry) {
     const bcInfo = getSpellEffectInfo(card.battlecry, 0);
@@ -9040,16 +9061,16 @@ function showCardDetail(card) {
   if (card.lifesteal) html += '<div style="font-size:12px;color:#ff6464;margin-top:4px;">🩸 吸血 — 造成伤害时恢复英雄生命</div>';
   if (card.poisonous) html += '<div style="font-size:12px;color:#66ff66;margin-top:4px;">☠ 剧毒 — 消灭任何受伤随从</div>';
   if (card.freezeOnHit) html += '<div style="font-size:12px;color:#7ec8e3;margin-top:4px;">❄ 冰冻攻击 — 命中后冻结目标</div>';
-  if (card.overload) html += '<div style="font-size:12px;color:#9b59b6;margin-top:4px;">⚡ 过载' + card.overload + ' — 下回合开始时法力-' + card.overload + '</div>';
+  if (card.overload) html += '<div style="font-size:12px;color:#9b59b6;margin-top:4px;">⚡ 过载' + escapeHtml(card.overload) + ' — 下回合开始时法力-' + escapeHtml(card.overload) + '</div>';
   if (card.evolve) html += `<div style="font-size:12px;color:#40e0d0;margin-top:4px;">⚡ 进化 — 进化时+2/+2${card.evolveEffect ? '并获得进化效果' : ''}（每场战斗${2}次）</div>`;
-  if (card.rebirth) html += `<div style="font-size:12px;color:#e040c0;margin-top:4px;">💫 复生 — 死亡时以${card.rebirthHp || 1}点生命复活一次</div>`;
+  if (card.rebirth) html += `<div style="font-size:12px;color:#e040c0;margin-top:4px;">💫 复生 — 死亡时以${escapeHtml(card.rebirthHp || 1)}点生命复活一次</div>`;
   if (card.discoverFrom) html += '<div style="font-size:12px;color:#ffd700;margin-top:4px;">🔍 发现 — 从3张候选中选择1张加入手牌</div>';
   if (card.echo) html += '<div style="font-size:12px;color:#7ec8e3;margin-top:4px;">🔁 回响 — 打出后返回手牌，本回合可再次打出</div>';
-  if (card.chain) html += `<div style="font-size:12px;color:#ff8c42;margin-top:4px;">⛓️ 连锁 — 本回合第${card.chain}张打出时触发额外效果</div>`;
-  if (card.spellboost) html += `<div style="font-size:12px;color:#a78bfa;margin-top:4px;">📈 魔力增幅 — 每使用一张法术，费用-1（最多减${card.spellboost}）</div>`;
+  if (card.chain) html += `<div style="font-size:12px;color:#ff8c42;margin-top:4px;">⛓️ 连锁 — 本回合第${escapeHtml(card.chain)}张打出时触发额外效果</div>`;
+  if (card.spellboost) html += `<div style="font-size:12px;color:#a78bfa;margin-top:4px;">📈 魔力增幅 — 每使用一张法术，费用-1（最多减${escapeHtml(card.spellboost)}）</div>`;
   if (card.frozen) html += '<div style="font-size:12px;color:#7ec8e3;margin-top:4px;">❄ 已冻结 — 无法攻击，下回合解冻</div>';
   if (card.currentAttack !== undefined && card.currentHp !== undefined && (card.currentAttack !== card.attack || card.currentHp !== card.maxHp)) {
-    html += `<div style="font-size:12px;color:#aaa;margin-top:6px;padding:4px 10px;background:rgba(0,0,0,0.2);border-radius:6px;">当前: ${card.currentAttack}/${card.currentHp}${card.currentAttack !== card.attack ? ' (攻+' + (card.currentAttack - card.attack) + ')' : ''}${card.currentHp < card.maxHp ? ' (损血' + (card.maxHp - card.currentHp) + ')' : card.currentHp > card.maxHp ? ' (增益+' + (card.currentHp - card.maxHp) + ')' : ''}</div>`;
+    html += `<div style="font-size:12px;color:#aaa;margin-top:6px;padding:4px 10px;background:rgba(0,0,0,0.2);border-radius:6px;">当前: ${escapeHtml(card.currentAttack)}/${escapeHtml(card.currentHp)}${card.currentAttack !== card.attack ? ' (攻+' + escapeHtml(card.currentAttack - card.attack) + ')' : ''}${card.currentHp < card.maxHp ? ' (损血' + escapeHtml(card.maxHp - card.currentHp) + ')' : card.currentHp > card.maxHp ? ' (增益+' + escapeHtml(card.currentHp - card.maxHp) + ')' : ''}</div>`;
   }
   html += '</div>';
   inner.innerHTML = html;
@@ -9158,9 +9179,9 @@ function showRewardTypeSelection(title) {
     const card = document.createElement('div');
     card.className = 'reward-type-card';
     card.innerHTML = `
-      <div class="reward-type-icon">${t.icon}</div>
-      <div class="reward-type-title">${t.title}</div>
-      <div class="reward-type-desc">${t.desc}</div>
+      <div class="reward-type-icon">${escapeHtml(t.icon)}</div>
+      <div class="reward-type-title">${escapeHtml(t.title)}</div>
+      <div class="reward-type-desc">${escapeHtml(t.desc)}</div>
     `;
     card.onclick = () => {
       if (t.type === 'card_pack') showCardPackReward();
@@ -9286,9 +9307,9 @@ function showPassiveTreasureReward() {
     wrapper.className = 'reward-type-card';
     wrapper.style.width = '220px';
     wrapper.innerHTML = `
-      <div class="reward-type-icon">${treasure.icon}</div>
-      <div class="reward-type-title">${treasure.name}</div>
-      <div class="reward-type-desc">${treasure.description}</div>
+      <div class="reward-type-icon">${escapeHtml(treasure.icon)}</div>
+      <div class="reward-type-title">${escapeHtml(treasure.name)}</div>
+      <div class="reward-type-desc">${escapeHtml(treasure.description)}</div>
     `;
     wrapper.onclick = () => {
       G.relics.push({ ...treasure });
@@ -9381,21 +9402,24 @@ function showEnemyDetail() {
     vampiric: '🩸 吸血', frenzy: '🔥 狂怒', guardian: '🛡️ 守护',
     commander: '⚔️ 指挥官', swarm: '🐝 群聚', reflect: '🪞 反伤'
   };
-  // Build enemy deck summary
-  const deckInfo = e.deck ? e.deck.length + ' 张牌' : '未知';
+  // 敌人资料来自本局战斗对象（由内置数据构建）；名称 / 特性等仍是文本上下文，统一转义。
+  // AI 策略 / 特性映射只输出内置中文文案，未命中的原始值也一并转义。
+  const portrait = escapeHtml(e.portrait || '👹');
+  const enemyName = escapeHtml(e.name);
+  const deckInfo = e.deck ? escapeHtml(e.deck.length) + ' 张牌' : '未知';
   const minionCount = e.minions ? e.minions.filter(m => !m.dead).length : 0;
   let html = '<div style="text-align:center;">';
-  html += `<div style="font-size:48px;margin-bottom:8px;">${e.portrait || '👹'}</div>`;
-  html += `<div style="font-size:18px;font-weight:bold;color:#ffd700;margin-bottom:4px;">${e.name}</div>`;
+  html += `<div style="font-size:48px;margin-bottom:8px;">${portrait}</div>`;
+  html += `<div style="font-size:18px;font-weight:bold;color:#ffd700;margin-bottom:4px;">${enemyName}</div>`;
   html += `<div style="font-size:12px;color:#aaa;margin-bottom:12px;">${e.isBoss ? '💀 首领' : e.ai === 'elite' ? '🔥 精英' : '👾 普通敌人'}</div>`;
   html += '<div style="text-align:left;background:rgba(0,0,0,0.3);border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.9;color:#ddd;">';
-  html += `<div>❤️ 生命值：<b>${e.hp}/${e.maxHp}</b></div>`;
-  html += `<div>🛡️ 护甲：<b>${e.armor || 0}</b></div>`;
+  html += `<div>❤️ 生命值：<b>${escapeHtml(e.hp)}/${escapeHtml(e.maxHp)}</b></div>`;
+  html += `<div>🛡️ 护甲：<b>${escapeHtml(e.armor || 0)}</b></div>`;
   html += `<div>🧠 AI策略：<b>${aiNames[e.ai] || '未知'}</b></div>`;
-  if (e.personality) html += `<div>✨ 特性：<b style="color:#ffd700;">${personalityNames[e.personality] || e.personality}</b></div>`;
-  html += `<div>🃏 牌库：<b>${deckInfo}</b>（已抽${e.drawPile ? e.drawPile.length : 0}张/手牌${e.hand ? e.hand.length : 0}张）</div>`;
-  html += `<div>🛡️ 场上随从：<b>${minionCount}个</b></div>`;
-  if (e.weapon) html += `<div>🗡️ 武器：<b>${e.weapon.name}</b>（攻击${e.weapon.attack}/耐久${e.weapon.currentDurability}）</div>`;
+  if (e.personality) html += `<div>✨ 特性：<b style="color:#ffd700;">${escapeHtml(personalityNames[e.personality] || e.personality)}</b></div>`;
+  html += `<div>🃏 牌库：<b>${deckInfo}</b>（已抽${escapeHtml(e.drawPile ? e.drawPile.length : 0)}张/手牌${escapeHtml(e.hand ? e.hand.length : 0)}张）</div>`;
+  html += `<div>🛡️ 场上随从：<b>${escapeHtml(minionCount)}个</b></div>`;
+  if (e.weapon) html += `<div>🗡️ 武器：<b>${escapeHtml(e.weapon.name)}</b>（攻击${escapeHtml(e.weapon.attack)}/耐久${escapeHtml(e.weapon.currentDurability)}）</div>`;
   html += `</div>`;
   html += `<div style="font-size:11px;color:#666;margin-top:10px;">再次点击可关闭</div>`;
   html += '</div>';
@@ -9436,7 +9460,7 @@ function confirmSurrender() {
   checkAchievements();
   if (typeof flushStatWrites === 'function') flushStatWrites();
   const meta = getMetaProgress();
-  document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || shards} 裂境碎晶</span>${challengeModDetailHtml()}`;
+  document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || shards)} 裂境碎晶</span>${challengeModDetailHtml()}`;
   playSfx('defeat');
   showOverlay('overlay-gameover');
 }
@@ -9494,7 +9518,7 @@ function onBattleLost() {
 
   setTimeout(() => {
     const meta = getMetaProgress();
-    document.getElementById('gameover-info').innerHTML = `你在第${G.act + 1}幕的战斗中倒下，坚持了${Math.ceil(G.battle.turn / 2)}个回合。<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || 2} 裂境碎晶</span>${challengeModDetailHtml()}`;
+    document.getElementById('gameover-info').innerHTML = `你在第${escapeHtml(G.act + 1)}幕的战斗中倒下，坚持了${escapeHtml(Math.ceil(G.battle.turn / 2))}个回合。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 2)} 裂境碎晶</span>${challengeModDetailHtml()}`;
     playSfx('defeat');
     showOverlay('overlay-gameover');
   }, 800);
@@ -9541,12 +9565,12 @@ function renderCardStatic(card) {
   if (card.type === 'minion') {
     const stats = document.createElement('div');
     stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${card.attack}</span><span class="card-hp">${card.hp}</span>`;
+    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.hp)}</span>`;
     div.appendChild(stats);
   } else if (card.type === 'weapon') {
     const stats = document.createElement('div');
     stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${card.attack}</span><span class="card-hp">${card.durability}</span>`;
+    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.durability)}</span>`;
     div.appendChild(stats);
   }
 
@@ -10100,10 +10124,10 @@ function restChangePower() {
     card.className = 'tavern-option';
     card.style.minWidth = '140px';
     card.innerHTML = `
-      <div style="font-size:40px;">${power.icon}</div>
-      <div style="color:var(--gold);font-size:14px;margin-top:6px;font-weight:bold;">${power.name}</div>
-      <div style="color:#888;font-size:11px;margin-top:4px;">${power.description}</div>
-      <div style="color:var(--blue);font-size:12px;margin-top:4px;">💎 ${power.cost}</div>
+      <div style="font-size:40px;">${escapeHtml(power.icon)}</div>
+      <div style="color:var(--gold);font-size:14px;margin-top:6px;font-weight:bold;">${escapeHtml(power.name)}</div>
+      <div style="color:#888;font-size:11px;margin-top:4px;">${escapeHtml(power.description)}</div>
+      <div style="color:var(--blue);font-size:12px;margin-top:4px;">💎 ${escapeHtml(power.cost)}</div>
     `;
     card.onclick = () => {
       G.player.heroPower = { used: false, cost: power.cost, type: power.type, name: power.name };
@@ -10325,16 +10349,21 @@ function renderRelics(containerId) {
   const container = document.getElementById(containerId);
   if (!container) return;
   const frag = document.createDocumentFragment();
+  // 遗物数组来自存档快照（continueRun 直接恢复 state.relics），名称 / 描述是用户可写来源。
+  // rarity 会进入 class 属性（relic-rarity-xxx）+ tooltip 文案：class 值走白名单，
+  // 避免存档里的任意字符串从 class 属性里逃逸成标签；文案单独转义。
+  const RELIC_RARITY_CLASSES = ['common', 'rare', 'epic', 'boss', 'legendary'];
+  const RELIC_RARITY_NAMES = { common: '普通', rare: '稀有', epic: '史诗', boss: 'Boss', legendary: '传说' };
   G.relics.forEach(r => {
-    const _rr = r.rarity || 'common';
+    const _rr = RELIC_RARITY_CLASSES.indexOf(r.rarity) >= 0 ? r.rarity : 'common';
     const icon = document.createElement('div');
     icon.className = 'relic-icon relic-' + _rr;
     icon.textContent = r.icon;
     icon.style.touchAction = 'manipulation';
     const tooltip = document.createElement('div');
     tooltip.className = 'relic-tooltip';
-    const _rn = { common: '普通', rare: '稀有', epic: '史诗', boss: 'Boss' }[_rr] || '普通';
-    tooltip.innerHTML = `<b>${r.name}</b><br><span class="relic-rarity relic-rarity-${_rr}">【${_rn}】</span><br>${r.desc || r.description || ''}`;
+    const _rn = RELIC_RARITY_NAMES[_rr] || '普通';
+    tooltip.innerHTML = `<b>${escapeHtml(r.name)}</b><br><span class="relic-rarity relic-rarity-${_rr}">【${escapeHtml(_rn)}】</span><br>${escapeHtml(r.desc || r.description || '')}`;
     icon.appendChild(tooltip);
     icon.onclick = () => {
       document.querySelectorAll('.relic-tooltip').forEach(t => { if (t !== tooltip) t.style.display = ''; });
@@ -10407,9 +10436,9 @@ function showTutorialDemo() {
       card.className = 'reward-type-card';
       card.style.cssText = 'width:210px;cursor:pointer;';
       card.innerHTML = `
-        <div class="reward-type-icon" style="font-size:30px;">${enemy.portrait}</div>
+        <div class="reward-type-icon" style="font-size:30px;">${escapeHtml(enemy.portrait)}</div>
         <div class="reward-type-title">教学关 ${i + 1}</div>
-        <div class="reward-type-desc" style="font-size:11px;line-height:1.5;">${enemy.tutorialMsg || '练习核心机制'}</div>
+        <div class="reward-type-desc" style="font-size:11px;line-height:1.5;">${escapeHtml(enemy.tutorialMsg || '练习核心机制')}</div>
       `;
       card.onclick = () => startTutorialDemo(type);
       frag.appendChild(card);
@@ -10892,7 +10921,7 @@ function challengeModDetailHtml() {
   const parts = [];
   G.challengeMods.forEach(id => {
     const mod = CHALLENGE_MODS.find(x => x.id === id);
-    if (mod) { bonus += mod.shardBonus; parts.push(mod.name + ' +' + mod.shardBonus.toFixed(1)); }
+    if (mod) { bonus += mod.shardBonus; parts.push(escapeHtml(mod.name) + ' +' + mod.shardBonus.toFixed(1)); }
   });
   let endlessNote = '';
   if (G.mode === 'endless') {
@@ -10990,14 +11019,16 @@ function showMetaShop() {
     const canBuy = !maxed && (meta.shards || 0) >= cost;
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;gap:10px;padding:12px;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,0.3);' + (maxed ? 'opacity:0.6;' : '');
+    // 局外强化数据来自内置 META_UPGRADES；文本上下文统一转义（level / cost 是数字，
+    // escapeHtml 对 number 恒等，显示不变），canBuy 只参与结构（禁用态 / 颜色）。
     row.innerHTML = `
-      <div style="font-size:24px;">${upg.icon}</div>
+      <div style="font-size:24px;">${escapeHtml(upg.icon)}</div>
       <div style="flex:1;">
-        <div style="font-size:14px;color:var(--gold);font-weight:bold;">${upg.name} <span style="color:#666;font-weight:normal;font-size:12px;">Lv.${level}/${upg.maxLevel}</span></div>
-        <div style="font-size:11px;color:#888;">${upg.desc}</div>
+        <div style="font-size:14px;color:var(--gold);font-weight:bold;">${escapeHtml(upg.name)} <span style="color:#666;font-weight:normal;font-size:12px;">Lv.${escapeHtml(level)}/${escapeHtml(upg.maxLevel)}</span></div>
+        <div style="font-size:11px;color:#888;">${escapeHtml(upg.desc)}</div>
       </div>
       <div style="text-align:right;min-width:70px;">
-        ${maxed ? '<span style="color:#27ae60;font-size:13px;">已满级</span>' : `<div style="color:${canBuy ? 'var(--gold)' : '#666'};font-size:14px;">💎 ${cost}</div><button class="overlay-btn" style="padding:4px 12px;font-size:12px;margin-top:4px;min-height:28px;${canBuy ? '' : 'opacity:0.4;cursor:not-allowed;'}" ${canBuy ? '' : 'disabled'}>升级</button>`}
+        ${maxed ? '<span style="color:#27ae60;font-size:13px;">已满级</span>' : `<div style="color:${canBuy ? 'var(--gold)' : '#666'};font-size:14px;">💎 ${escapeHtml(cost)}</div><button class="overlay-btn" style="padding:4px 12px;font-size:12px;margin-top:4px;min-height:28px;${canBuy ? '' : 'opacity:0.4;cursor:not-allowed;'}" ${canBuy ? '' : 'disabled'}>升级</button>`}
       </div>
     `;
     if (canBuy) {
@@ -11164,7 +11195,9 @@ function updateMainMenu() {
   if (statsEl) {
     const meta = getMetaProgress();
     if (meta.totalRuns > 0) {
-      statsEl.innerHTML = `总冒险 ${meta.totalRuns} 次 | 通关 ${meta.victories || 0} 次<br>💎 裂境碎晶: ${meta.shards || 0}`;
+      // meta 来自 localStorage（META_KEY），字段值可被同源页面或手改存档写成字符串，
+      // 因此统计数字也要转义后再拼 innerHTML。
+      statsEl.innerHTML = `总冒险 ${escapeHtml(meta.totalRuns)} 次 | 通关 ${escapeHtml(meta.victories || 0)} 次<br>💎 裂境碎晶: ${escapeHtml(meta.shards || 0)}`;
     } else {
       statsEl.innerHTML = '';
     }
@@ -11221,10 +11254,11 @@ function buildCardTooltipHtml(card) {
   const name = escapeHtml(card.name || '未知');
   const text = card.text ? escapeHtml(card.text) : '';
   const rarity = card.rarity ? escapeHtml(rarityNames[card.rarity] || card.rarity) : '';
+  const typeText = escapeHtml(typeNames[card.type] || '');
   let h = `<div style="font-size:14px;font-weight:bold;color:var(--gold);">${name}${card.upgraded ? ' ✨' : ''}</div>`;
-  h += `<div style="font-size:11px;color:#888;margin-top:2px;">${typeNames[card.type] || ''}${card.rarity ? ' · ' + rarity : ''} · 费用${card.cost || 0}</div>`;
-  if (card.type === 'minion') h += `<div style="font-size:12px;color:#aaa;">攻击${card.attack} / 生命${card.hp}</div>`;
-  else if (card.type === 'weapon') h += `<div style="font-size:12px;color:#aaa;">攻击${card.attack} / 耐久${card.durability}</div>`;
+  h += `<div style="font-size:11px;color:#888;margin-top:2px;">${typeText}${card.rarity ? ' · ' + rarity : ''} · 费用${escapeHtml(card.cost || 0)}</div>`;
+  if (card.type === 'minion') h += `<div style="font-size:12px;color:#aaa;">攻击${escapeHtml(card.attack)} / 生命${escapeHtml(card.hp)}</div>`;
+  else if (card.type === 'weapon') h += `<div style="font-size:12px;color:#aaa;">攻击${escapeHtml(card.attack)} / 耐久${escapeHtml(card.durability)}</div>`;
   if (text) h += `<div style="font-size:12px;color:#ccc;margin-top:4px;line-height:1.5;">${text}</div>`;
   if (card.lifesteal) h += '<div style="font-size:11px;color:#ff6464;">🩸 吸血</div>';
   if (card.poisonous) h += '<div style="font-size:11px;color:#66ff66;">☠ 剧毒</div>';
@@ -11233,7 +11267,7 @@ function buildCardTooltipHtml(card) {
   if (card.charge) h += '<div style="font-size:11px;color:#ffd700;">⚡ 冲锋</div>';
   if (card.windfury) h += '<div style="font-size:11px;color:#ffd700;">🌀 风怒</div>';
   if (card.freezeOnHit) h += '<div style="font-size:11px;color:#7ec8e3;">❄ 冰冻攻击</div>';
-  if (card.overload) h += '<div style="font-size:11px;color:#9b59b6;">⚡ 过载' + card.overload + '</div>';
+  if (card.overload) h += '<div style="font-size:11px;color:#9b59b6;">⚡ 过载' + escapeHtml(card.overload) + '</div>';
   return h;
 }
 
@@ -11420,6 +11454,9 @@ function showDailyChallenge() {
   const container = document.getElementById('daily-content');
   if (!container) return;
 
+  // 文本上下文统一转义：职业 / 难度 / 修正文案来自内置数据，但 progress.lastScore /
+  // getBestDailyScore 来自 DAILY_KEY（localStorage，可被同源页面改写），必须转义。
+  // cls.color 是结构值（style 属性里的颜色），来自静态数据表，不做文本转义。
   let html = `
     <div style="text-align:center;margin-bottom:16px;">
       <div style="font-size:28px;">📅 每日挑战</div>
@@ -11427,15 +11464,15 @@ function showDailyChallenge() {
     </div>
     <div style="background:rgba(0,0,0,0.4);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px;">
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
-        <div style="font-size:32px;">${cls.portraitImg ? '' : cls.portrait}</div>
+        <div style="font-size:32px;">${cls.portraitImg ? '' : escapeHtml(cls.portrait)}</div>
         <div>
-          <div style="color:${cls.color};font-weight:bold;font-size:15px;">${cls.name}</div>
-          <div style="font-size:11px;color:#888;">${diff.name} · ${{standard:'标准',endless:'无限',sprint:'极速'}[rules.mode]}</div>
+          <div style="color:${cls.color};font-weight:bold;font-size:15px;">${escapeHtml(cls.name)}</div>
+          <div style="font-size:11px;color:#888;">${escapeHtml(diff.name)} · ${{standard:'标准',endless:'无限',sprint:'极速'}[rules.mode]}</div>
         </div>
       </div>
       <div style="border-top:1px solid var(--border);padding-top:10px;">
         <div style="font-size:12px;color:var(--gold);margin-bottom:6px;">特殊规则</div>
-        ${rules.modifiers.map(m => `<div style="font-size:12px;color:#ccc;margin-bottom:3px;">• <span style="color:${cls.color};">${m.name}</span>：${m.desc}</div>`).join('')}
+        ${rules.modifiers.map(m => `<div style="font-size:12px;color:#ccc;margin-bottom:3px;">• <span style="color:${cls.color};">${escapeHtml(m.name)}</span>：${escapeHtml(m.desc)}</div>`).join('')}
       </div>
     </div>
   `;
@@ -11444,7 +11481,7 @@ function showDailyChallenge() {
     html += `
       <div style="text-align:center;padding:10px;background:rgba(39,174,96,0.15);border:1px solid #27ae60;border-radius:8px;margin-bottom:12px;">
         <div style="color:#27ae60;font-size:14px;">✅ 今日已完成</div>
-        <div style="color:#888;font-size:12px;margin-top:4px;">${progress.lastResult === 'victory' ? '通关' : '失败'} · 得分 ${progress.lastScore || 0}</div>
+        <div style="color:#888;font-size:12px;margin-top:4px;">${progress.lastResult === 'victory' ? '通关' : '失败'} · 得分 ${escapeHtml(progress.lastScore || 0)}</div>
       </div>
     `;
   }
@@ -11460,7 +11497,7 @@ function showDailyChallenge() {
     </div>
     <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:16px;">
       <div style="font-size:12px;color:#888;">历史最佳得分</div>
-      <div style="font-size:20px;color:var(--gold);font-weight:bold;">${getBestDailyScore()}</div>
+      <div style="font-size:20px;color:var(--gold);font-weight:bold;">${escapeHtml(getBestDailyScore())}</div>
     </div>
   `;
 
@@ -11667,11 +11704,11 @@ function _showNextAchievement() {
 
   container.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;">
-      <div style="font-size:32px;">${ach.icon}</div>
+      <div style="font-size:32px;">${escapeHtml(ach.icon)}</div>
       <div>
         <div style="font-size:11px;color:var(--gold);">🏆 成就解锁</div>
-        <div style="font-size:14px;font-weight:bold;color:#fff;">${ach.name}</div>
-        <div style="font-size:11px;color:#aaa;">${ach.desc}</div>
+        <div style="font-size:14px;font-weight:bold;color:#fff;">${escapeHtml(ach.name)}</div>
+        <div style="font-size:11px;color:#aaa;">${escapeHtml(ach.desc)}</div>
       </div>
     </div>
   `;
@@ -11778,10 +11815,10 @@ function showAchievements() {
     const row = document.createElement('div');
     row.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,0.3);${isUnlocked ? '' : 'opacity:0.5;'}`;
     row.innerHTML = `
-      <div style="font-size:24px;${isUnlocked ? '' : 'filter:grayscale(1);'}">${isUnlocked ? ach.icon : (ach.hidden ? '❓' : ach.icon)}</div>
+      <div style="font-size:24px;${isUnlocked ? '' : 'filter:grayscale(1);'}">${escapeHtml(isUnlocked ? ach.icon : (ach.hidden ? '❓' : ach.icon))}</div>
       <div style="flex:1;">
-        <div style="font-size:13px;color:${isUnlocked ? 'var(--gold)' : '#666'};font-weight:bold;">${isUnlocked ? ach.name : (ach.hidden ? '隐藏成就' : ach.name)}</div>
-        <div style="font-size:11px;color:#888;">${isUnlocked ? ach.desc : (ach.hidden ? '满足特定条件解锁' : ach.desc)}</div>
+        <div style="font-size:13px;color:${isUnlocked ? 'var(--gold)' : '#666'};font-weight:bold;">${escapeHtml(isUnlocked ? ach.name : (ach.hidden ? '隐藏成就' : ach.name))}</div>
+        <div style="font-size:11px;color:#888;">${escapeHtml(isUnlocked ? ach.desc : (ach.hidden ? '满足特定条件解锁' : ach.desc))}</div>
       </div>
       <div style="font-size:18px;">${isUnlocked ? '✅' : '🔒'}</div>
     `;

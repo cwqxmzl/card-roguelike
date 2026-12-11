@@ -380,12 +380,12 @@ function renderCard(card, index) {
   if (card.type === 'minion') {
     const stats = document.createElement('div');
     stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${card.attack}</span><span class="card-hp">${card.hp}</span>`;
+    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.hp)}</span>`;
     div.appendChild(stats);
   } else if (card.type === 'weapon') {
     const stats = document.createElement('div');
     stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${card.attack}</span><span class="card-hp">${card.durability}</span>`;
+    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.durability)}</span>`;
     div.appendChild(stats);
   }
   

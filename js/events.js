@@ -151,10 +151,10 @@ function restChangePower() {
     card.className = 'tavern-option';
     card.style.minWidth = '140px';
     card.innerHTML = `
-      <div style="font-size:40px;">${power.icon}</div>
-      <div style="color:var(--gold);font-size:14px;margin-top:6px;font-weight:bold;">${power.name}</div>
-      <div style="color:#888;font-size:11px;margin-top:4px;">${power.description}</div>
-      <div style="color:var(--blue);font-size:12px;margin-top:4px;">💎 ${power.cost}</div>
+      <div style="font-size:40px;">${escapeHtml(power.icon)}</div>
+      <div style="color:var(--gold);font-size:14px;margin-top:6px;font-weight:bold;">${escapeHtml(power.name)}</div>
+      <div style="color:#888;font-size:11px;margin-top:4px;">${escapeHtml(power.description)}</div>
+      <div style="color:var(--blue);font-size:12px;margin-top:4px;">💎 ${escapeHtml(power.cost)}</div>
     `;
     card.onclick = () => {
       G.player.heroPower = { used: false, cost: power.cost, type: power.type, name: power.name };
@@ -376,16 +376,21 @@ function renderRelics(containerId) {
   const container = document.getElementById(containerId);
   if (!container) return;
   const frag = document.createDocumentFragment();
+  // 遗物数组来自存档快照（continueRun 直接恢复 state.relics），名称 / 描述是用户可写来源。
+  // rarity 会进入 class 属性（relic-rarity-xxx）+ tooltip 文案：class 值走白名单，
+  // 避免存档里的任意字符串从 class 属性里逃逸成标签；文案单独转义。
+  const RELIC_RARITY_CLASSES = ['common', 'rare', 'epic', 'boss', 'legendary'];
+  const RELIC_RARITY_NAMES = { common: '普通', rare: '稀有', epic: '史诗', boss: 'Boss', legendary: '传说' };
   G.relics.forEach(r => {
-    const _rr = r.rarity || 'common';
+    const _rr = RELIC_RARITY_CLASSES.indexOf(r.rarity) >= 0 ? r.rarity : 'common';
     const icon = document.createElement('div');
     icon.className = 'relic-icon relic-' + _rr;
     icon.textContent = r.icon;
     icon.style.touchAction = 'manipulation';
     const tooltip = document.createElement('div');
     tooltip.className = 'relic-tooltip';
-    const _rn = { common: '普通', rare: '稀有', epic: '史诗', boss: 'Boss' }[_rr] || '普通';
-    tooltip.innerHTML = `<b>${r.name}</b><br><span class="relic-rarity relic-rarity-${_rr}">【${_rn}】</span><br>${r.desc || r.description || ''}`;
+    const _rn = RELIC_RARITY_NAMES[_rr] || '普通';
+    tooltip.innerHTML = `<b>${escapeHtml(r.name)}</b><br><span class="relic-rarity relic-rarity-${_rr}">【${escapeHtml(_rn)}】</span><br>${escapeHtml(r.desc || r.description || '')}`;
     icon.appendChild(tooltip);
     icon.onclick = () => {
       document.querySelectorAll('.relic-tooltip').forEach(t => { if (t !== tooltip) t.style.display = ''; });
@@ -458,9 +463,9 @@ function showTutorialDemo() {
       card.className = 'reward-type-card';
       card.style.cssText = 'width:210px;cursor:pointer;';
       card.innerHTML = `
-        <div class="reward-type-icon" style="font-size:30px;">${enemy.portrait}</div>
+        <div class="reward-type-icon" style="font-size:30px;">${escapeHtml(enemy.portrait)}</div>
         <div class="reward-type-title">教学关 ${i + 1}</div>
-        <div class="reward-type-desc" style="font-size:11px;line-height:1.5;">${enemy.tutorialMsg || '练习核心机制'}</div>
+        <div class="reward-type-desc" style="font-size:11px;line-height:1.5;">${escapeHtml(enemy.tutorialMsg || '练习核心机制')}</div>
       `;
       card.onclick = () => startTutorialDemo(type);
       frag.appendChild(card);

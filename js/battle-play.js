@@ -134,7 +134,10 @@ function createMinion(card, isPlayer) {
     frozen: false,
     canAttack: card.charge || false,
     attacksLeft: card.charge ? (card.windfury ? 2 : 1) : 0,
-    turnPlayed: G.battle.turn,
+    // turnPlayed 用于「同回合召唤的随从不能立刻攻击」判定。读档后首战 / startBattle 的
+    // 敌人被动召唤发生在 G.battle 赋值之前，此时 G.battle 为 null；旧实现直接读
+    // G.battle.turn 会抛 TypeError，让「读档 → 进入带召唤被动的战斗」直接开不了局。
+    turnPlayed: (G && G.battle) ? G.battle.turn : 0,
     windfury: card.windfury || false,
     charge: card.charge || false,
     stealth: card.stealth || false,

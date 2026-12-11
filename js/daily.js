@@ -170,6 +170,9 @@ function showDailyChallenge() {
   const container = document.getElementById('daily-content');
   if (!container) return;
 
+  // 文本上下文统一转义：职业 / 难度 / 修正文案来自内置数据，但 progress.lastScore /
+  // getBestDailyScore 来自 DAILY_KEY（localStorage，可被同源页面改写），必须转义。
+  // cls.color 是结构值（style 属性里的颜色），来自静态数据表，不做文本转义。
   let html = `
     <div style="text-align:center;margin-bottom:16px;">
       <div style="font-size:28px;">📅 每日挑战</div>
@@ -177,15 +180,15 @@ function showDailyChallenge() {
     </div>
     <div style="background:rgba(0,0,0,0.4);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px;">
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
-        <div style="font-size:32px;">${cls.portraitImg ? '' : cls.portrait}</div>
+        <div style="font-size:32px;">${cls.portraitImg ? '' : escapeHtml(cls.portrait)}</div>
         <div>
-          <div style="color:${cls.color};font-weight:bold;font-size:15px;">${cls.name}</div>
-          <div style="font-size:11px;color:#888;">${diff.name} · ${{standard:'标准',endless:'无限',sprint:'极速'}[rules.mode]}</div>
+          <div style="color:${cls.color};font-weight:bold;font-size:15px;">${escapeHtml(cls.name)}</div>
+          <div style="font-size:11px;color:#888;">${escapeHtml(diff.name)} · ${{standard:'标准',endless:'无限',sprint:'极速'}[rules.mode]}</div>
         </div>
       </div>
       <div style="border-top:1px solid var(--border);padding-top:10px;">
         <div style="font-size:12px;color:var(--gold);margin-bottom:6px;">特殊规则</div>
-        ${rules.modifiers.map(m => `<div style="font-size:12px;color:#ccc;margin-bottom:3px;">• <span style="color:${cls.color};">${m.name}</span>：${m.desc}</div>`).join('')}
+        ${rules.modifiers.map(m => `<div style="font-size:12px;color:#ccc;margin-bottom:3px;">• <span style="color:${cls.color};">${escapeHtml(m.name)}</span>：${escapeHtml(m.desc)}</div>`).join('')}
       </div>
     </div>
   `;
@@ -194,7 +197,7 @@ function showDailyChallenge() {
     html += `
       <div style="text-align:center;padding:10px;background:rgba(39,174,96,0.15);border:1px solid #27ae60;border-radius:8px;margin-bottom:12px;">
         <div style="color:#27ae60;font-size:14px;">✅ 今日已完成</div>
-        <div style="color:#888;font-size:12px;margin-top:4px;">${progress.lastResult === 'victory' ? '通关' : '失败'} · 得分 ${progress.lastScore || 0}</div>
+        <div style="color:#888;font-size:12px;margin-top:4px;">${progress.lastResult === 'victory' ? '通关' : '失败'} · 得分 ${escapeHtml(progress.lastScore || 0)}</div>
       </div>
     `;
   }
@@ -210,7 +213,7 @@ function showDailyChallenge() {
     </div>
     <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:16px;">
       <div style="font-size:12px;color:#888;">历史最佳得分</div>
-      <div style="font-size:20px;color:var(--gold);font-weight:bold;">${getBestDailyScore()}</div>
+      <div style="font-size:20px;color:var(--gold);font-weight:bold;">${escapeHtml(getBestDailyScore())}</div>
     </div>
   `;
 
@@ -417,11 +420,11 @@ function _showNextAchievement() {
 
   container.innerHTML = `
     <div style="display:flex;align-items:center;gap:10px;">
-      <div style="font-size:32px;">${ach.icon}</div>
+      <div style="font-size:32px;">${escapeHtml(ach.icon)}</div>
       <div>
         <div style="font-size:11px;color:var(--gold);">🏆 成就解锁</div>
-        <div style="font-size:14px;font-weight:bold;color:#fff;">${ach.name}</div>
-        <div style="font-size:11px;color:#aaa;">${ach.desc}</div>
+        <div style="font-size:14px;font-weight:bold;color:#fff;">${escapeHtml(ach.name)}</div>
+        <div style="font-size:11px;color:#aaa;">${escapeHtml(ach.desc)}</div>
       </div>
     </div>
   `;
@@ -528,10 +531,10 @@ function showAchievements() {
     const row = document.createElement('div');
     row.style.cssText = `display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:8px;background:rgba(0,0,0,0.3);${isUnlocked ? '' : 'opacity:0.5;'}`;
     row.innerHTML = `
-      <div style="font-size:24px;${isUnlocked ? '' : 'filter:grayscale(1);'}">${isUnlocked ? ach.icon : (ach.hidden ? '❓' : ach.icon)}</div>
+      <div style="font-size:24px;${isUnlocked ? '' : 'filter:grayscale(1);'}">${escapeHtml(isUnlocked ? ach.icon : (ach.hidden ? '❓' : ach.icon))}</div>
       <div style="flex:1;">
-        <div style="font-size:13px;color:${isUnlocked ? 'var(--gold)' : '#666'};font-weight:bold;">${isUnlocked ? ach.name : (ach.hidden ? '隐藏成就' : ach.name)}</div>
-        <div style="font-size:11px;color:#888;">${isUnlocked ? ach.desc : (ach.hidden ? '满足特定条件解锁' : ach.desc)}</div>
+        <div style="font-size:13px;color:${isUnlocked ? 'var(--gold)' : '#666'};font-weight:bold;">${escapeHtml(isUnlocked ? ach.name : (ach.hidden ? '隐藏成就' : ach.name))}</div>
+        <div style="font-size:11px;color:#888;">${escapeHtml(isUnlocked ? ach.desc : (ach.hidden ? '满足特定条件解锁' : ach.desc))}</div>
       </div>
       <div style="font-size:18px;">${isUnlocked ? '✅' : '🔒'}</div>
     `;

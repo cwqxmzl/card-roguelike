@@ -126,10 +126,12 @@ function showNodeDetail(node, info) {
   };
   const inner = document.getElementById('card-detail-inner');
   if (!inner) return;
+  // info 来自 NODE_TYPES（内置结构表），但文本上下文统一转义；color 是结构值（CSS 颜色），
+  // 只在 style 属性里使用，不经过 escapeHtml —— 它来自静态数据表，不随存档变化。
   let html = '<div style="text-align:center;">';
-  html += `<div style="font-size:36px;margin-bottom:6px;">${info.icon}</div>`;
-  html += `<div style="font-size:16px;font-weight:bold;color:${info.color || 'var(--gold)'};">${info.label}</div>`;
-  html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${nodeDesc[node.type] || '未知节点'}</div>`;
+  html += `<div style="font-size:36px;margin-bottom:6px;">${escapeHtml(info.icon)}</div>`;
+  html += `<div style="font-size:16px;font-weight:bold;color:${info.color || 'var(--gold)'};">${escapeHtml(info.label)}</div>`;
+  html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${escapeHtml(nodeDesc[node.type] || '未知节点')}</div>`;
   if (node.completed) html += '<div style="font-size:12px;color:#888;margin-top:6px;">✓ 已完成</div>';
   else if (node.available) html += '<div style="font-size:12px;color:#ffd700;margin-top:6px;">▶ 可进入</div>';
   else html += '<div style="font-size:12px;color:#666;margin-top:6px;">🔒 未解锁</div>';
@@ -224,7 +226,7 @@ function completeNode() {
       checkAchievements();
       // P2-8：终局（胜利结算）不经过 saveGame，这里显式把本局统计落盘
       if (typeof flushStatWrites === 'function') flushStatWrites();
-      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || 8} 裂境碎晶</span>${challengeModDetailHtml()}`;
+      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span>${challengeModDetailHtml()}`;
       playSfx('victory');
       showOverlay('overlay-victory');
     } else {

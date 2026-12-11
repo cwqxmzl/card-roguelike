@@ -186,13 +186,14 @@ function showDiscoverModal(candidates, onChoose) {
   html += '<div style="font-size:18px;font-weight:bold;color:#ffd700;margin-bottom:12px;">🔍 发现一张卡牌</div>';
   html += '<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;max-width:520px;margin:0 auto;">';
   candidates.forEach((c, i) => {
+    // 候选卡来自内置卡池；名称 / 描述等文本统一转义，数字同样走 escapeHtml（恒等显示）。
     html += `<div onclick="onDiscoverChoose(${i})" style="flex:1;min-width:120px;max-width:150px;cursor:pointer;background:rgba(0,0,0,0.4);border:2px solid #555;border-radius:10px;padding:10px;transition:all 0.2s;text-align:center;" onmouseover="this.style.borderColor='#ffd700';this.style.transform='translateY(-4px)'" onmouseout="this.style.borderColor='#555';this.style.transform='none'">`;
-    html += `<div style="font-size:36px;margin-bottom:6px;">${c.art || '🃏'}</div>`;
-    html += `<div style="font-size:13px;color:#fff;font-weight:bold;">${c.name}</div>`;
-    html += `<div style="font-size:10px;color:#ffd700;margin:3px 0;">${c.cost}费 · ${c.rarity}</div>`;
-    html += `<div style="font-size:10px;color:#aaa;line-height:1.4;">${c.text || ''}</div>`;
-    if (c.type === 'minion') html += `<div style="font-size:12px;color:#e67e22;margin-top:4px;">${c.attack}/${c.hp}</div>`;
-    if (c.type === 'weapon') html += `<div style="font-size:12px;color:#e67e22;margin-top:4px;">${c.attack}/${c.durability}</div>`;
+    html += `<div style="font-size:36px;margin-bottom:6px;">${escapeHtml(c.art || '🃏')}</div>`;
+    html += `<div style="font-size:13px;color:#fff;font-weight:bold;">${escapeHtml(c.name)}</div>`;
+    html += `<div style="font-size:10px;color:#ffd700;margin:3px 0;">${escapeHtml(c.cost)}费 · ${escapeHtml(c.rarity || '')}</div>`;
+    html += `<div style="font-size:10px;color:#aaa;line-height:1.4;">${escapeHtml(c.text || '')}</div>`;
+    if (c.type === 'minion') html += `<div style="font-size:12px;color:#e67e22;margin-top:4px;">${escapeHtml(c.attack)}/${escapeHtml(c.hp)}</div>`;
+    if (c.type === 'weapon') html += `<div style="font-size:12px;color:#e67e22;margin-top:4px;">${escapeHtml(c.attack)}/${escapeHtml(c.durability)}</div>`;
     html += '</div>';
   });
   html += '</div></div>';
@@ -368,7 +369,9 @@ function getStatusIcons(target) {
     .filter(([t, s]) => s && s.stacks > 0 && STATUS_INFO[t])
     .map(([t, s]) => {
       const info = STATUS_INFO[t];
-      return `<span class="status-icon" title="${info.name}（${s.stacks}）：${info.desc}">${info.icon}${s.stacks}</span>`;
+      // 状态被 applyStatus 白名单校验过，info 来自内置表；s.stacks 是数字。
+      // 统一转义，保证 title 属性里的引号不会提前闭合属性（文本上下文规则）。
+      return `<span class="status-icon" title="${escapeHtml(info.name)}（${escapeHtml(s.stacks)}）：${escapeHtml(info.desc)}">${escapeHtml(info.icon)}${escapeHtml(s.stacks)}</span>`;
     })
     .join('');
 }

@@ -56,7 +56,8 @@ function floatText(elementId, text, type) {
 
 // ===================== CARD DETAIL VIEW =====================
 function getSpellEffectInfo(effect, sp) {
-  const spNote = sp > 0 ? ` <span style="color:#ffd700;">(+${sp} 法术强度)</span>` : '';
+  // sp 来自玩家法术强度（战斗状态），数字显示仍统一转义，避免任何数字字段被存档写成字符串。
+  const spNote = sp > 0 ? ` <span style="color:#ffd700;">(+${escapeHtml(sp)} 法术强度)</span>` : '';
   const entries = {
     'deal_1': `造成 1 点伤害${spNote}`,
     'deal_1_face': `对敌方英雄造成 1 点伤害${spNote}`,
@@ -102,18 +103,26 @@ function showCardDetail(card) {
   if (!inner) return;
   const typeNames = { minion: '随从', spell: '法术', weapon: '武器' };
   const rarityNames = { common: '普通', rare: '稀有', epic: '史诗', legendary: '传说' };
+  // 文本上下文统一转义：卡牌可由 continueRun 从 localStorage 快照恢复，名称 / 描述 /
+  // 种族 / 稀有度文案都能被存档改写，直接拼 innerHTML 就是持久化 HTML 注入面。
+  // 数字字段也走 escapeHtml（对 number 是恒等变换，不改变显示），保持规则一致；
+  // 颜色 / class 等结构值不经过这里。
+  const name = escapeHtml(card.name || '未知卡牌');
+  const art = escapeHtml(card.art || '🃏');
+  const typeText = escapeHtml(typeNames[card.type] || '未知');
+  const rarityText = card.rarity ? escapeHtml(rarityNames[card.rarity] || card.rarity) : '';
   let html = '<div style="text-align:center;">';
-  html += `<div style="font-size:32px;margin-bottom:6px;">${card.art || '🃏'}</div>`;
-  html += `<div style="font-size:16px;font-weight:bold;color:var(--gold);">${card.name || '未知卡牌'}${card.upgraded ? ' ✨' : ''}</div>`;
-  html += `<div style="font-size:12px;color:#888;margin-top:4px;">${typeNames[card.type] || '未知'}${card.rarity ? ' · ' + (rarityNames[card.rarity] || card.rarity) : ''}</div>`;
-  html += `<div style="font-size:14px;color:#aaa;margin-top:8px;">费用: ${card.cost || 0}</div>`;
+  html += `<div style="font-size:32px;margin-bottom:6px;">${art}</div>`;
+  html += `<div style="font-size:16px;font-weight:bold;color:var(--gold);">${name}${card.upgraded ? ' ✨' : ''}</div>`;
+  html += `<div style="font-size:12px;color:#888;margin-top:4px;">${typeText}${card.rarity ? ' · ' + rarityText : ''}</div>`;
+  html += `<div style="font-size:14px;color:#aaa;margin-top:8px;">费用: ${escapeHtml(card.cost || 0)}</div>`;
   if (card.type === 'minion') {
-    html += `<div style="font-size:14px;color:#aaa;">攻击: ${card.attack} | 生命: ${card.hp}</div>`;
+    html += `<div style="font-size:14px;color:#aaa;">攻击: ${escapeHtml(card.attack)} | 生命: ${escapeHtml(card.hp)}</div>`;
   } else if (card.type === 'weapon') {
-    html += `<div style="font-size:14px;color:#aaa;">攻击: ${card.attack} | 耐久: ${card.durability}</div>`;
+    html += `<div style="font-size:14px;color:#aaa;">攻击: ${escapeHtml(card.attack)} | 耐久: ${escapeHtml(card.durability)}</div>`;
   }
   if (card.text) {
-    html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${card.text}</div>`;
+    html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${escapeHtml(card.text)}</div>`;
   }
   if (card.type === 'spell' && card.effect) {
     const sp = getSpellPower(G.player);
@@ -123,7 +132,7 @@ function showCardDetail(card) {
     }
   }
   if (card.race) {
-    html += `<div style="font-size:12px;color:#888;margin-top:6px;">种族: ${card.race}</div>`;
+    html += `<div style="font-size:12px;color:#888;margin-top:6px;">种族: ${escapeHtml(card.race)}</div>`;
   }
   if (card.battlecry) {
     const bcInfo = getSpellEffectInfo(card.battlecry, 0);
@@ -140,16 +149,16 @@ function showCardDetail(card) {
   if (card.lifesteal) html += '<div style="font-size:12px;color:#ff6464;margin-top:4px;">🩸 吸血 — 造成伤害时恢复英雄生命</div>';
   if (card.poisonous) html += '<div style="font-size:12px;color:#66ff66;margin-top:4px;">☠ 剧毒 — 消灭任何受伤随从</div>';
   if (card.freezeOnHit) html += '<div style="font-size:12px;color:#7ec8e3;margin-top:4px;">❄ 冰冻攻击 — 命中后冻结目标</div>';
-  if (card.overload) html += '<div style="font-size:12px;color:#9b59b6;margin-top:4px;">⚡ 过载' + card.overload + ' — 下回合开始时法力-' + card.overload + '</div>';
+  if (card.overload) html += '<div style="font-size:12px;color:#9b59b6;margin-top:4px;">⚡ 过载' + escapeHtml(card.overload) + ' — 下回合开始时法力-' + escapeHtml(card.overload) + '</div>';
   if (card.evolve) html += `<div style="font-size:12px;color:#40e0d0;margin-top:4px;">⚡ 进化 — 进化时+2/+2${card.evolveEffect ? '并获得进化效果' : ''}（每场战斗${2}次）</div>`;
-  if (card.rebirth) html += `<div style="font-size:12px;color:#e040c0;margin-top:4px;">💫 复生 — 死亡时以${card.rebirthHp || 1}点生命复活一次</div>`;
+  if (card.rebirth) html += `<div style="font-size:12px;color:#e040c0;margin-top:4px;">💫 复生 — 死亡时以${escapeHtml(card.rebirthHp || 1)}点生命复活一次</div>`;
   if (card.discoverFrom) html += '<div style="font-size:12px;color:#ffd700;margin-top:4px;">🔍 发现 — 从3张候选中选择1张加入手牌</div>';
   if (card.echo) html += '<div style="font-size:12px;color:#7ec8e3;margin-top:4px;">🔁 回响 — 打出后返回手牌，本回合可再次打出</div>';
-  if (card.chain) html += `<div style="font-size:12px;color:#ff8c42;margin-top:4px;">⛓️ 连锁 — 本回合第${card.chain}张打出时触发额外效果</div>`;
-  if (card.spellboost) html += `<div style="font-size:12px;color:#a78bfa;margin-top:4px;">📈 魔力增幅 — 每使用一张法术，费用-1（最多减${card.spellboost}）</div>`;
+  if (card.chain) html += `<div style="font-size:12px;color:#ff8c42;margin-top:4px;">⛓️ 连锁 — 本回合第${escapeHtml(card.chain)}张打出时触发额外效果</div>`;
+  if (card.spellboost) html += `<div style="font-size:12px;color:#a78bfa;margin-top:4px;">📈 魔力增幅 — 每使用一张法术，费用-1（最多减${escapeHtml(card.spellboost)}）</div>`;
   if (card.frozen) html += '<div style="font-size:12px;color:#7ec8e3;margin-top:4px;">❄ 已冻结 — 无法攻击，下回合解冻</div>';
   if (card.currentAttack !== undefined && card.currentHp !== undefined && (card.currentAttack !== card.attack || card.currentHp !== card.maxHp)) {
-    html += `<div style="font-size:12px;color:#aaa;margin-top:6px;padding:4px 10px;background:rgba(0,0,0,0.2);border-radius:6px;">当前: ${card.currentAttack}/${card.currentHp}${card.currentAttack !== card.attack ? ' (攻+' + (card.currentAttack - card.attack) + ')' : ''}${card.currentHp < card.maxHp ? ' (损血' + (card.maxHp - card.currentHp) + ')' : card.currentHp > card.maxHp ? ' (增益+' + (card.currentHp - card.maxHp) + ')' : ''}</div>`;
+    html += `<div style="font-size:12px;color:#aaa;margin-top:6px;padding:4px 10px;background:rgba(0,0,0,0.2);border-radius:6px;">当前: ${escapeHtml(card.currentAttack)}/${escapeHtml(card.currentHp)}${card.currentAttack !== card.attack ? ' (攻+' + escapeHtml(card.currentAttack - card.attack) + ')' : ''}${card.currentHp < card.maxHp ? ' (损血' + escapeHtml(card.maxHp - card.currentHp) + ')' : card.currentHp > card.maxHp ? ' (增益+' + escapeHtml(card.currentHp - card.maxHp) + ')' : ''}</div>`;
   }
   html += '</div>';
   inner.innerHTML = html;
@@ -258,9 +267,9 @@ function showRewardTypeSelection(title) {
     const card = document.createElement('div');
     card.className = 'reward-type-card';
     card.innerHTML = `
-      <div class="reward-type-icon">${t.icon}</div>
-      <div class="reward-type-title">${t.title}</div>
-      <div class="reward-type-desc">${t.desc}</div>
+      <div class="reward-type-icon">${escapeHtml(t.icon)}</div>
+      <div class="reward-type-title">${escapeHtml(t.title)}</div>
+      <div class="reward-type-desc">${escapeHtml(t.desc)}</div>
     `;
     card.onclick = () => {
       if (t.type === 'card_pack') showCardPackReward();
@@ -386,9 +395,9 @@ function showPassiveTreasureReward() {
     wrapper.className = 'reward-type-card';
     wrapper.style.width = '220px';
     wrapper.innerHTML = `
-      <div class="reward-type-icon">${treasure.icon}</div>
-      <div class="reward-type-title">${treasure.name}</div>
-      <div class="reward-type-desc">${treasure.description}</div>
+      <div class="reward-type-icon">${escapeHtml(treasure.icon)}</div>
+      <div class="reward-type-title">${escapeHtml(treasure.name)}</div>
+      <div class="reward-type-desc">${escapeHtml(treasure.description)}</div>
     `;
     wrapper.onclick = () => {
       G.relics.push({ ...treasure });
@@ -481,21 +490,24 @@ function showEnemyDetail() {
     vampiric: '🩸 吸血', frenzy: '🔥 狂怒', guardian: '🛡️ 守护',
     commander: '⚔️ 指挥官', swarm: '🐝 群聚', reflect: '🪞 反伤'
   };
-  // Build enemy deck summary
-  const deckInfo = e.deck ? e.deck.length + ' 张牌' : '未知';
+  // 敌人资料来自本局战斗对象（由内置数据构建）；名称 / 特性等仍是文本上下文，统一转义。
+  // AI 策略 / 特性映射只输出内置中文文案，未命中的原始值也一并转义。
+  const portrait = escapeHtml(e.portrait || '👹');
+  const enemyName = escapeHtml(e.name);
+  const deckInfo = e.deck ? escapeHtml(e.deck.length) + ' 张牌' : '未知';
   const minionCount = e.minions ? e.minions.filter(m => !m.dead).length : 0;
   let html = '<div style="text-align:center;">';
-  html += `<div style="font-size:48px;margin-bottom:8px;">${e.portrait || '👹'}</div>`;
-  html += `<div style="font-size:18px;font-weight:bold;color:#ffd700;margin-bottom:4px;">${e.name}</div>`;
+  html += `<div style="font-size:48px;margin-bottom:8px;">${portrait}</div>`;
+  html += `<div style="font-size:18px;font-weight:bold;color:#ffd700;margin-bottom:4px;">${enemyName}</div>`;
   html += `<div style="font-size:12px;color:#aaa;margin-bottom:12px;">${e.isBoss ? '💀 首领' : e.ai === 'elite' ? '🔥 精英' : '👾 普通敌人'}</div>`;
   html += '<div style="text-align:left;background:rgba(0,0,0,0.3);border-radius:8px;padding:10px 14px;font-size:13px;line-height:1.9;color:#ddd;">';
-  html += `<div>❤️ 生命值：<b>${e.hp}/${e.maxHp}</b></div>`;
-  html += `<div>🛡️ 护甲：<b>${e.armor || 0}</b></div>`;
+  html += `<div>❤️ 生命值：<b>${escapeHtml(e.hp)}/${escapeHtml(e.maxHp)}</b></div>`;
+  html += `<div>🛡️ 护甲：<b>${escapeHtml(e.armor || 0)}</b></div>`;
   html += `<div>🧠 AI策略：<b>${aiNames[e.ai] || '未知'}</b></div>`;
-  if (e.personality) html += `<div>✨ 特性：<b style="color:#ffd700;">${personalityNames[e.personality] || e.personality}</b></div>`;
-  html += `<div>🃏 牌库：<b>${deckInfo}</b>（已抽${e.drawPile ? e.drawPile.length : 0}张/手牌${e.hand ? e.hand.length : 0}张）</div>`;
-  html += `<div>🛡️ 场上随从：<b>${minionCount}个</b></div>`;
-  if (e.weapon) html += `<div>🗡️ 武器：<b>${e.weapon.name}</b>（攻击${e.weapon.attack}/耐久${e.weapon.currentDurability}）</div>`;
+  if (e.personality) html += `<div>✨ 特性：<b style="color:#ffd700;">${escapeHtml(personalityNames[e.personality] || e.personality)}</b></div>`;
+  html += `<div>🃏 牌库：<b>${deckInfo}</b>（已抽${escapeHtml(e.drawPile ? e.drawPile.length : 0)}张/手牌${escapeHtml(e.hand ? e.hand.length : 0)}张）</div>`;
+  html += `<div>🛡️ 场上随从：<b>${escapeHtml(minionCount)}个</b></div>`;
+  if (e.weapon) html += `<div>🗡️ 武器：<b>${escapeHtml(e.weapon.name)}</b>（攻击${escapeHtml(e.weapon.attack)}/耐久${escapeHtml(e.weapon.currentDurability)}）</div>`;
   html += `</div>`;
   html += `<div style="font-size:11px;color:#666;margin-top:10px;">再次点击可关闭</div>`;
   html += '</div>';
@@ -536,7 +548,7 @@ function confirmSurrender() {
   checkAchievements();
   if (typeof flushStatWrites === 'function') flushStatWrites();
   const meta = getMetaProgress();
-  document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || shards} 裂境碎晶</span>${challengeModDetailHtml()}`;
+  document.getElementById('gameover-info').innerHTML = `你投降了，结束了本次冒险。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || shards)} 裂境碎晶</span>${challengeModDetailHtml()}`;
   playSfx('defeat');
   showOverlay('overlay-gameover');
 }
@@ -594,7 +606,7 @@ function onBattleLost() {
 
   setTimeout(() => {
     const meta = getMetaProgress();
-    document.getElementById('gameover-info').innerHTML = `你在第${G.act + 1}幕的战斗中倒下，坚持了${Math.ceil(G.battle.turn / 2)}个回合。<br><span style="color:var(--gold);">获得 💎 ${meta.lastShards || 2} 裂境碎晶</span>${challengeModDetailHtml()}`;
+    document.getElementById('gameover-info').innerHTML = `你在第${escapeHtml(G.act + 1)}幕的战斗中倒下，坚持了${escapeHtml(Math.ceil(G.battle.turn / 2))}个回合。<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 2)} 裂境碎晶</span>${challengeModDetailHtml()}`;
     playSfx('defeat');
     showOverlay('overlay-gameover');
   }, 800);
@@ -641,12 +653,12 @@ function renderCardStatic(card) {
   if (card.type === 'minion') {
     const stats = document.createElement('div');
     stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${card.attack}</span><span class="card-hp">${card.hp}</span>`;
+    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.hp)}</span>`;
     div.appendChild(stats);
   } else if (card.type === 'weapon') {
     const stats = document.createElement('div');
     stats.className = 'card-stats';
-    stats.innerHTML = `<span class="card-attack">${card.attack}</span><span class="card-hp">${card.durability}</span>`;
+    stats.innerHTML = `<span class="card-attack">${escapeHtml(card.attack)}</span><span class="card-hp">${escapeHtml(card.durability)}</span>`;
     div.appendChild(stats);
   }
 
