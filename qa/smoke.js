@@ -288,6 +288,128 @@ async function main() {
   ok('敌方卡组卡牌总数 > 0', enemyReport.total > 0, String(enemyReport.total));
   ok('敌方卡组无无法解析的卡', enemyReport.missing.length === 0, enemyReport.missing.slice(0, 5).join(','));
 
+  // ---------- 5. 真实战斗回合 ----------
+  section('5. 真实战斗回合（出牌 / 结束回合 / 回合推进）');
+
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function waitFor(expr, timeoutMs, stepMs) {
+    const deadline = Date.now() + timeoutMs;
+    while (Date.now() < deadline) {
+      if (ev(expr) === true) return true;
+      await sleep(stepMs || 250);
+    }
+    return false;
+  }
+
+  let battleInit = null;
+  try {
+    ev('applyStartingBonus(STARTING_BONUSES[0].id)');
+    await sleep(120);
+    ev('startBattle("normal")');
+    await sleep(320);
+    battleInit = JSON.parse(
+      ev(
+        'JSON.stringify({turn:G.battle.turn,pt:G.battle.isPlayerTurn,ended:G.battle.ended,' +
+          'hand:G.player.hand.length,mana:G.player.mana,enemyHp:G.enemy.hp,' +
+          'enemyMax:G.enemy.maxHp,drawPile:G.player.drawPile.length})'
+      )
+    );
+    ok('startBattle() 可进入战斗', true);
+  } catch (e) {
+    ok('startBattle() 可进入战斗', false, e.message);
+  }
+
+  if (battleInit) {
+    ok('进入后是玩家回合', battleInit.pt === true && battleInit.ended === false,
+      'pt=' + battleInit.pt + ' ended=' + battleInit.ended);
+    ok('玩家有初始手牌', battleInit.hand > 0, String(battleInit.hand));
+    ok('敌人生命值已初始化', battleInit.enemyHp > 0 && battleInit.enemyMax > 0,
+      battleInit.enemyHp + '/' + battleInit.enemyMax);
+    ok('玩家牌库已初始化', battleInit.drawPile >= 0, String(battleInit.drawPile));
+
+    // 给足法力后打出一张牌，不依赖随机抽到的具体牌。
+    // 关键点：部分牌（战吼随从 / 指向法术）调用 playCard 后只会进入「选目标」模式，
+    // 此时既不扣法力也不结算。这类牌直接跳过并清理指向状态，避免断言误判。
+    // 若手牌全都不可直接结算，兜底注入一张确定性的无战吼 1 费随从（wisp）验证出牌链路。
+    ev('G.player.mana = 10');
+    const playResult = JSON.parse(
+      ev(
+        '(function(){' +
+          'function snap(){ return {mana:G.player.mana,hand:G.player.hand.length,' +
+            'minions:G.player.minions.length,enemyHp:G.enemy.hp}; }' +
+          'function changed(b,a){ return a.mana!==b.mana || a.hand!==b.hand ||' +
+            'a.minions!==b.minions || a.enemyHp!==b.enemyHp; }' +
+          'function clearTargeting(){ if (G.battle && G.battle.targetingMode){' +
+            'G.battle.targetingMode=null; G.battle.selectedMinion=null; } }' +
+          'var tried=[];' +
+          'for (var i=0;i<G.player.hand.length;i++){' +
+            'var c=G.player.hand[i];' +
+            'if (getCardCost(c) > G.player.mana) continue;' +
+            'var before=snap();' +
+            'playCard(c,i);' +
+            'if (G.battle && G.battle.targetingMode){ clearTargeting(); tried.push(c.id+":targeted"); continue; }' +
+            'var after=snap();' +
+            'if (changed(before,after)) return JSON.stringify({played:true,source:"hand",' +
+              'id:c.id,type:c.type,before:before,after:after,tried:tried});' +
+            'tried.push(c.id+":noeffect");' +
+          '}' +
+          // 兜底：注入确定性 1 费无战吼随从
+          'G.player.hand.push(Object.assign({}, getCardData("wisp"), {uid: uid()}));' +
+          'var idx=G.player.hand.length-1, b2=snap();' +
+          'playCard(G.player.hand[idx], idx);' +
+          'clearTargeting();' +
+          'var a2=snap();' +
+          'return JSON.stringify({played:changed(b2,a2),source:"injected-wisp",id:"wisp",' +
+            'type:"minion",before:b2,after:a2,tried:tried});' +
+        '})()'
+      )
+    );
+    ok('找到并打出可用的牌', playResult.played === true,
+      (playResult.id || '无') + '（来源 ' + playResult.source + '）');
+
+    if (playResult.played) {
+      const cost = playResult.before.mana - playResult.after.mana;
+      ok('出牌消耗法力', cost > 0, '减少 ' + cost);
+      const effected =
+        playResult.after.minions > playResult.before.minions || // 随从上场
+        playResult.after.hand !== playResult.before.hand ||     // 抽牌 / 弃牌类效果
+        playResult.after.enemyHp < playResult.before.enemyHp;   // 直接伤害
+      ok('出牌产生了实际效果', effected,
+        JSON.stringify(playResult.before) + ' -> ' + JSON.stringify(playResult.after));
+    }
+
+    // 结束回合 → 敌方行动 → 回到玩家回合（或战斗结束）
+    await sleep(300);
+    const turnBefore = ev('G.battle.turn');
+    ev('endTurn()');
+    const settled = await waitFor(
+      '(G.battle && (G.battle.isPlayerTurn === true || G.battle.ended === true))',
+      12000
+    );
+    ok('敌方回合能在 12 秒内结算完', settled);
+    if (settled) {
+      const turnAfter = ev('G.battle.turn');
+      const ended = ev('G.battle.ended');
+      ok('回合数推进', ended === true || turnAfter > turnBefore, turnBefore + ' -> ' + turnAfter);
+    }
+
+    // 连续再打两个回合，确认循环稳定
+    for (let round = 1; round <= 2; round++) {
+      if (ev('G.battle.ended === true')) break;
+      ev('G.player.mana = 10');
+      ev('(function(){ for (var i=0;i<G.player.hand.length;i++){ var c=G.player.hand[i]; if (getCardCost(c) <= G.player.mana) { playCard(c,i); return; } } })()');
+      await sleep(250);
+      ev('endTurn()');
+      const okRound = await waitFor(
+        '(G.battle && (G.battle.isPlayerTurn === true || G.battle.ended === true))',
+        12000
+      );
+      ok('第 ' + round + ' 个连续回合稳定结算', okRound);
+    }
+
+    ok('战斗后状态仍自洽', ev('!!G.battle && typeof G.player.hp === "number" && G.player.hp > 0') === true);
+  }
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));

@@ -20,7 +20,14 @@ const SCRIPT_MARKER = '<!--__CARD_ROGUELIKE_SCRIPTS__-->';
 // 拼接顺序即脚本加载顺序，必须与既有依赖关系一致：
 // meta.js 必须在 daily.js 之前（daily.js 顶层调用 checkAchievements → getMetaProgress）。
 const MANIFEST = [
-  ['js/data.js', '卡牌 / 职业 / 敌人 / 遗物等静态数据'],
+  ['js/data-cards.js', '卡牌池与数值配置'],
+  ['js/data-classes.js', '职业定义（英雄技能 / 起始卡组 / 职业卡池）'],
+  ['js/data-treasures.js', '被动与主动宝藏'],
+  ['js/data-enemies.js', '敌人分档、教学关卡与教学卡组'],
+  ['js/data-meta.js', '遗物 / 局外强化 / 挑战词条 / 开局祝福'],
+  ['js/data-act.js', '幕名、节点类型'],
+  ['js/data-events.js', '随机事件池'],
+  ['js/data-cards-map.js', 'CARD_MAP 索引、敌人专属卡、幸运币与取卡/费用工具'],
   ['js/numeric-config.js', '数值配置'],
   ['js/i18n.js', '多语言'],
   ['js/state.js', '游戏状态、开局与选职业'],
