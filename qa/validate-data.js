@@ -284,6 +284,51 @@ async function main() {
   );
   ok('敌人专属卡字段合法', badEnemyOnly.length === 0, badEnemyOnly.map((c) => c.id).join(','));
 
+  // ---------- 6. 效果实现覆盖 ----------
+  section('6. 效果字符串是否都有实现');
+
+  // 纯数据模块只声明常量，不包含实现；其余源码视为实现层
+  const PURE_DATA_FILES = [
+    'data-cards.js',
+    'data-classes.js',
+    'data-treasures.js',
+    'data-enemies.js',
+    'data-meta.js',
+    'data-act.js',
+    'data-events.js',
+  ];
+  const jsDir = path.join(ROOT, 'js');
+  const implSource = fs
+    .readdirSync(jsDir)
+    .filter((f) => f.endsWith('.js') && !PURE_DATA_FILES.includes(f))
+    .map((f) => fs.readFileSync(path.join(jsDir, f), 'utf8'))
+    .join('\n');
+
+  // 效果以字符串字面量形式被实现层引用（case 'x' / hasRelic('x') / === 'x' 等）
+  const isReferenced = (val) =>
+    implSource.includes("'" + val + "'") || implSource.includes('"' + val + '"');
+
+  function checkEffects(label, rows) {
+    const withVal = rows.filter((r) => r.val);
+    const missing = withVal.filter((r) => !isReferenced(r.val));
+    ok(label + '均有实现引用', missing.length === 0,
+      missing.slice(0, 6).map((m) => m.id + '->' + m.val).join(', '));
+    return withVal.length;
+  }
+
+  const cardRows = (field) =>
+    cards.map((c) => ({ id: c.id, name: c.name, val: c[field] }));
+
+  let effectCount = 0;
+  effectCount += checkEffects('卡牌 effect', cardRows('effect'));
+  effectCount += checkEffects('卡牌 battlecry', cardRows('battlecry'));
+  effectCount += checkEffects('卡牌 deathrattle', cardRows('deathrattle'));
+  effectCount += checkEffects('卡牌 endTurn', cardRows('endTurn'));
+  effectCount += checkEffects('遗物 effect', relics.map((r) => ({ id: r.id, name: r.name, val: r.effect })));
+  effectCount += checkEffects('被动宝藏 effect', passive.map((p) => ({ id: p.id, name: p.name, val: p.effect })));
+  effectCount += checkEffects('主动宝藏 effect', active.map((p) => ({ id: p.id, name: p.name, val: p.effect })));
+  ok('效果条目总数合理', effectCount > 300, String(effectCount));
+
   finish();
 }
 

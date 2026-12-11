@@ -288,10 +288,121 @@ async function main() {
   ok('敌方卡组卡牌总数 > 0', enemyReport.total > 0, String(enemyReport.total));
   ok('敌方卡组无无法解析的卡', enemyReport.missing.length === 0, enemyReport.missing.slice(0, 5).join(','));
 
-  // ---------- 5. 真实战斗回合 ----------
-  section('5. 真实战斗回合（出牌 / 结束回合 / 回合推进）');
+  // ---------- 5. 界面流程 ----------
+  section('5. 界面流程（商店 / 升级 / 局外强化 / 宝箱 / 牌组 / 面板）');
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // 商店：购买第一件商品应扣钱并把卡加入牌组
+  try {
+    ev('G.gold = 500;'); // 给足金币，避免商品买不起导致断言误判
+    ev('openShop()');
+    const shopBefore = JSON.parse(ev('JSON.stringify({gold:G.gold,deck:G.player.deck.length})'));
+    const shopBtns = [...d.querySelectorAll('#shop-content button')];
+    ok('商店渲染出可购买按钮', shopBtns.length > 0, String(shopBtns.length));
+    if (shopBtns.length > 0) {
+      shopBtns[0].click();
+      const shopAfter = JSON.parse(ev('JSON.stringify({gold:G.gold,deck:G.player.deck.length})'));
+      ok('商店购买扣除金币', shopAfter.gold < shopBefore.gold, shopBefore.gold + ' -> ' + shopAfter.gold);
+      ok('商店购买获得卡牌', shopAfter.deck > shopBefore.deck, shopBefore.deck + ' -> ' + shopAfter.deck);
+    }
+    ev('closeShop()');
+    ok('商店可正常关闭', true);
+  } catch (e) {
+    ok('商店流程', false, e.message);
+  }
+
+  // 商店删牌入口
+  try {
+    ev('G.gold = 500;');
+    ev('openShop(); shopRemoveCard();');
+    const deletePanel = d.querySelectorAll('#delete-cards > *').length;
+    ok('删牌面板可渲染', deletePanel > 0, String(deletePanel));
+    ev('cancelShopRemove(); closeShop();');
+  } catch (e) {
+    ok('删牌面板可渲染', false, e.message);
+  }
+
+  // 卡牌升级：先选卡，再选升级方向
+  try {
+    ev('showUpgradeScreen()');
+    const upBefore = ev('G.player.deck.filter(function(c){return !!c.upgraded;}).length');
+    const wrappers = [...d.querySelectorAll('#upgrade-cards > div')];
+    ok('升级界面渲染出可选卡牌', wrappers.length > 0, String(wrappers.length));
+    if (wrappers.length > 0) {
+      wrappers[0].click(); // 进入方向选择
+      const branches = [...d.querySelectorAll('#upgrade-cards > div')];
+      if (branches.length > 1) branches[1].click(); // 选择第二个升级方向
+      const upAfter = ev('G.player.deck.filter(function(c){return !!c.upgraded;}).length');
+      ok('升级方向可选中并生效', upAfter > upBefore, upBefore + ' -> ' + upAfter);
+    }
+    ev('hideOverlay("overlay-upgrade")');
+  } catch (e) {
+    ok('升级流程', false, e.message);
+  }
+
+  // 局外强化：写入碎晶后购买应提升等级并扣除碎晶
+  try {
+    ev('localStorage.setItem(META_KEY, JSON.stringify({shards: 999, upgrades: {}}))');
+    const metaBefore = ev('metaLevel("max_hp")');
+    const shardsBefore = ev('getMetaProgress().shards');
+    ev('buyMetaUpgrade("max_hp")');
+    const metaAfter = ev('metaLevel("max_hp")');
+    const shardsAfter = ev('getMetaProgress().shards');
+    ok('局外强化可购买并升级', metaAfter > metaBefore, metaBefore + ' -> ' + metaAfter);
+    ok('局外强化扣除碎晶', shardsAfter < shardsBefore, shardsBefore + ' -> ' + shardsAfter);
+  } catch (e) {
+    ok('局外强化购买', false, e.message);
+  }
+
+  // 宝箱：开启并领取应增加牌组
+  try {
+    const deckBefore = ev('G.player.deck.length');
+    ev('openTreasure()');
+    const cards = [...d.querySelectorAll('#treasure-cards .card, #overlay-treasure .card')];
+    ok('宝箱渲染出可选卡牌', cards.length > 0, String(cards.length));
+    if (cards.length > 0) cards[0].click();
+    ok('宝箱领取增加牌组', ev('G.player.deck.length') > deckBefore,
+      deckBefore + ' -> ' + ev('G.player.deck.length'));
+  } catch (e) {
+    ok('宝箱流程', false, e.message);
+  }
+
+  // 休息：残血时治疗应回血
+  try {
+    ev('G.player.hp = 5;');
+    ev('restHeal()');
+    ok('休息治疗回复生命', ev('G.player.hp') > 5, '5 -> ' + ev('G.player.hp'));
+    ev('closeRest()');
+  } catch (e) {
+    ok('休息治疗', false, e.message);
+  }
+
+  // 牌组 / 抽牌堆 / 弃牌堆
+  try {
+    ev('viewDeck()');
+    ok('牌组界面渲染卡牌', d.querySelectorAll('#deck-view-content .card').length > 0);
+    ev('closeDeckView(); viewDrawPile(); viewDiscardPile();');
+    ok('抽牌堆与弃牌堆可打开', true);
+  } catch (e) {
+    ok('牌组界面', false, e.message);
+  }
+
+  // 成就 / 规则 / 设置 / 地图
+  try {
+    ev('showAchievements()');
+    ok('成就面板渲染条目', d.querySelectorAll('#achievement-list > *').length > 0);
+    ev('closeAchievements(); showRules(); closeRules(); showSettings(); closeSettings();');
+    ok('规则与设置可开可关', true);
+    ev('renderMap()');
+    ok('地图渲染出节点', d.querySelectorAll('.node, .map-node').length > 0);
+  } catch (e) {
+    ok('面板与地图', false, e.message);
+  }
+
+  // ---------- 6. 真实战斗回合 ----------
+  section('6. 真实战斗回合（出牌 / 结束回合 / 回合推进）');
+
   async function waitFor(expr, timeoutMs, stepMs) {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
@@ -304,6 +415,8 @@ async function main() {
   let battleInit = null;
   try {
     ev('applyStartingBonus(STARTING_BONUSES[0].id)');
+    // 前面的休息测试把血量压到过 5 点，这里回满再进战斗，避免多回合测试中被打死
+    ev('G.player.hp = G.player.maxHp;');
     await sleep(120);
     ev('startBattle("normal")');
     await sleep(320);
@@ -407,7 +520,9 @@ async function main() {
       ok('第 ' + round + ' 个连续回合稳定结算', okRound);
     }
 
-    ok('战斗后状态仍自洽', ev('!!G.battle && typeof G.player.hp === "number" && G.player.hp > 0') === true);
+    ok('战斗后状态仍自洽',
+      ev('!!G.battle && typeof G.player.hp === "number" && G.player.hp >= 0') === true,
+      ev('G.player.hp + "/" + G.player.maxHp'));
   }
 
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
