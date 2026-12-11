@@ -881,9 +881,11 @@
 
 <script src="js/events.js"></script>
 
-<script src="js/daily.js"></script>
-
+<!-- meta.js must load before daily.js: daily.js calls checkAchievements() at top level,
+     which uses getMetaProgress() defined in meta.js. -->
 <script src="js/meta.js"></script>
+
+<script src="js/daily.js"></script>
 
 </body>
 

@@ -2,7 +2,7 @@
 
 一款受《炉石传说》×《杀戮尖塔》启发的**单文件网页卡牌肉鸽**游戏。选择职业，穿越三幕随机地图，收集卡牌与遗物，击败首领，构筑属于你的专属牌组。
 
-![纯前端 · 零依赖](https://img.shields.io/badge/纯前端-零依赖-brightgreen) ![模块化](https://img.shields.io/badge/模块化-HTML+JS×11-blue) ![GitHub 许可证](https://img.shields.io/badge/许可证-MIT-orange)
+![纯前端 · 零运行时依赖](https://img.shields.io/badge/纯前端-零运行时依赖-brightgreen) ![模块化](https://img.shields.io/badge/模块化-HTML+JS×15-blue) ![GitHub 许可证](https://img.shields.io/badge/许可证-MIT-orange)
 
 ## 🎮 玩法简介
 
@@ -43,21 +43,60 @@ npx serve .
 
 ## 🛠 技术栈
 
-- 纯 HTML + CSS + 原生 JavaScript（单文件，约 5000 行，无任何外部依赖）
+- 纯 HTML + CSS + 原生 JavaScript，**运行时零依赖**：15 个 `js/` 模块通过 `<script src>` 按序加载，共享全局作用域
+- 无打包步骤：双击 `index.html` 即可运行，也可由任意静态服务器托管
 - Web Audio API（程序化生成音乐与音效）
 - `localStorage`（存档 / 设置 / 永久进度）
 - 响应式布局（桌面端 + 移动端）
+
+> 脚本加载顺序是有依赖的：`meta.js` 必须在 `daily.js` 之前加载，因为 `daily.js` 在顶层调用
+> `checkAchievements()`，而它依赖 `meta.js` 定义的 `getMetaProgress()`。
 
 ## 📁 文件说明
 
 ```
 card-roguelike/
-├── index.html            ← 主入口（与 card_roguelike.html 内容一致）
-├── card_roguelike.html   ← 完整游戏源码（单文件）
+├── index.html            ← 主入口（唯一推荐入口，加载全部 15 个模块）
+├── card_roguelike.html   ← 旧版单页快照（仅加载 11 个模块，缺 mechanics/daily/i18n/numeric-config）
+├── js/                   ← 游戏模块，按 index.html 中的顺序加载
+│   ├── data.js           卡牌 / 职业 / 敌人 / 遗物等静态数据
+│   ├── numeric-config.js 数值配置
+│   ├── i18n.js           多语言
+│   ├── state.js          游戏状态与开局、选职业
+│   ├── render-ui.js      界面渲染与屏切换
+│   ├── battle.js         战斗核心
+│   ├── mechanics.js      进阶机制（进化 / 回响 / 连锁等）
+│   ├── enemy-ai.js       敌方 AI
+│   ├── render-battle.js  战斗渲染
+│   ├── targeting.js      指向与目标选择
+│   ├── battle-misc.js    战斗杂项
+│   ├── shop.js           商店
+│   ├── events.js         随机事件
+│   ├── daily.js          每日挑战 / 成就
+│   └── meta.js           局外进度 / 设置 / 音频
+├── qa/smoke.js           ← 冒烟测试
+├── .github/workflows/ci.yml
 └── LICENSE
 ```
 
-> 注：`index.html` 与 `card_roguelike.html` 为同一份源码的两份拷贝，修改时请保持同步。
+> ⚠️ `card_roguelike.html` 是模块化拆分之前的旧版快照，**功能落后于 `index.html`**（缺进阶机制、
+> 每日挑战、多语言等）。请以 `index.html` 为准，不要把它当作等价入口。
+
+## ✅ 测试
+
+```bash
+npm install   # 仅安装测试用的 jsdom，游戏本身运行不需要它
+npm test      # 或 node qa/smoke.js
+```
+
+`qa/smoke.js` 分三层校验：
+
+1. **静态层**：`index.html` 引用的每个脚本 / 样式都存在，且所有脚本语法可解析
+2. **加载层**：用 jsdom 经真实 HTTP 启动页面，要求**零运行时错误**
+3. **交互层**：新开一局 → 选择职业 → 校验玩家对象、初始牌组、地图均正确初始化
+
+该测试能捕获“页面能部署但一打开就报错”的问题（例如脚本加载顺序错误会在这里直接失败）。
+CI 在每次 push / PR 时自动执行。
 
 ## 🧭 优化路线（已实施）
 
@@ -74,6 +113,9 @@ card-roguelike/
 - **S3.7 牧师职业 + 战斗统计**：新增第 5 职业「牧师」（治疗流，签名遗物神圣之泉）；战斗 HUD 新增「统计」面板（伤害/卡牌/法术/击杀实时统计）
 - **S3.8 模块化重构**：单文件拆分为 `js/` 下 11 个模块（data/state/battle/render 等），仍支持双击直接运行，便于维护
 - **S4 发布**：本 README、MIT 许可证
+- **S5 工程化补强**：修复 `daily.js` / `meta.js` 脚本加载顺序错误（旧版本每次打开都抛
+  `getMetaProgress is not defined`，且顶层成就检查从未生效）；新增 `qa/smoke.js` 冒烟测试与
+  GitHub Actions CI；纠正 README 中关于两个 HTML 入口“内容一致”的错误说明
 
 ## 📄 许可证
 
