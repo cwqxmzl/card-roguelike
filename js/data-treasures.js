@@ -36,4 +36,4 @@ const ACTIVE_TREASURES = [
   { id: 'treasure_storm', name: '风暴之眼', cost: 3, type: 'spell', art: '🌪️', text: '对所有敌方随从造成3点伤害，抽一张牌', effect: 'deal_3_draw_1' },
   { id: 'treasure_titan', name: '泰坦之拳', cost: 6, type: 'minion', attack: 8, hp: 8, art: '👊', text: '嘲讽', taunt: true },
 ];
-
+

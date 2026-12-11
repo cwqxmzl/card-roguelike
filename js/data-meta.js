@@ -53,4 +53,4 @@ const STARTING_BONUSES = [
   { id: 'draw', name: '洞察之眼', icon: '👁️', desc: '每场战斗第一回合多抽1张' },
   { id: 'mana', name: '法力核心', icon: '🔷', desc: '第一回合+1法力' },
 ];
-
+

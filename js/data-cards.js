@@ -586,4 +586,4 @@ const CARD_POOL = [
   { id: 'curse_mire', name: '泥沼诅咒', cost: 2, type: 'spell', art: '🟤', text: '打出时：向牌组加入1张朽木诅咒', effect: 'curse_mire', rarity: 'common'},
 ];
 
-// ===================== CLASS DEFINITIONS =====================
+// ===================== CLASS DEFINITIONS =====================

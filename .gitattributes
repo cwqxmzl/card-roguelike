@@ -1,0 +1,22 @@
+# 统一换行符，避免 Windows / Linux 检出差异导致构建产物不一致（CI 会校验产物同步）
+# 显式声明 text（而不是 text=auto），防止混合行尾的文件被 git 误判为二进制
+* text=auto eol=lf
+*.js text eol=lf
+*.html text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+.gitattributes text eol=lf
+
+# 二进制资源不做换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.woff binary
+*.woff2 binary

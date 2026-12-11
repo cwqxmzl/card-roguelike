@@ -47,7 +47,17 @@ const MANIFEST = [
 function readSource(rel) {
   const file = path.join(ROOT, rel);
   if (!fs.existsSync(file)) throw new Error('源码文件不存在：' + rel);
-  return fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, '');
+  return toLF(stripBom(fs.readFileSync(file, 'utf8')));
+}
+
+// 统一换行符：Windows 与 Linux 检出可能不同（CRLF / LF），
+// 若不归一化，同一份源码在不同平台会生成不同的 index.html，CI 的 --check 必然失败。
+function toLF(text) {
+  return text.replace(/\r\n?/g, '\n');
+}
+
+function stripBom(text) {
+  return text.replace(/^\uFEFF/, '');
 }
 
 function escapeForScript(source) {
@@ -68,7 +78,7 @@ function buildScripts() {
 }
 
 function render() {
-  const template = fs.readFileSync(TEMPLATE_FILE, 'utf8');
+  const template = toLF(stripBom(fs.readFileSync(TEMPLATE_FILE, 'utf8')));
   for (const [marker, name] of [[STYLE_MARKER, '样式'], [SCRIPT_MARKER, '脚本']]) {
     const count = template.split(marker).length - 1;
     if (count !== 1) throw new Error(`index.template.html 中${name}标记必须且只能出现一次（实际 ${count} 次）`);

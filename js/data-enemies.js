@@ -52,4 +52,4 @@ const TUTORIAL_ENEMIES = [
   { name: '训练傀儡', portrait: '🤖', hp: 16, deck: ['wisp','vampire_bat'], ai: 'control', personality: 'tutorial', tutorialMsg: '做得很好！左下角是你的英雄技能。合理分配法力，用随从顶住伤害、法术补足输出，就能击败它！' },
 ];
 const TUTORIAL_DECK = ['wisp','wisp','guardsman','archer','arcane_missiles','fireball','holy_light','stone_golem'];
-
+
