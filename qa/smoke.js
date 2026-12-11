@@ -141,9 +141,17 @@ async function main() {
   try {
     JSDOM = require('jsdom').JSDOM;
   } catch (e) {
+    // 区分“没装”和“装了但加载失败”（例如 Node 版本过低），否则会误导排查方向
+    const installed = fs.existsSync(path.join(ROOT, 'node_modules', 'jsdom'));
     fail++;
-    failures.push('缺少 jsdom 依赖');
-    console.log('  \u2717 缺少 jsdom 依赖，请先执行 npm install');
+    if (!installed) {
+      failures.push('缺少 jsdom 依赖');
+      console.log('  \u2717 缺少 jsdom 依赖，请先执行 npm install');
+    } else {
+      failures.push('jsdom 加载失败: ' + e.message);
+      console.log('  \u2717 jsdom 已安装但加载失败: ' + e.message);
+      console.log('    （jsdom 30 需要 Node ^22.22.2 || ^24.15.0 || >=26，当前 ' + process.version + '）');
+    }
     finish();
     return;
   }

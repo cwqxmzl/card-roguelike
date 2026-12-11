@@ -17,7 +17,8 @@ jobs:
       - name: 安装 Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # jsdom 30 要求 Node ^22.22.2 || ^24.15.0 || >=26，用 24 LTS
+          node-version: '24'
 
       - name: 安装依赖
         run: npm install --no-audit --no-fund
