@@ -571,6 +571,8 @@ function renderRewardCards(cards, title) {
     frag.appendChild(wrapper);
   });
   container.replaceChildren(frag);
+  // M3：奖励卡可 Tab 聚焦 / Enter 选择（此处只扫奖励容器，成本可忽略）
+  if (typeof a11yEnhance === 'function') a11yEnhance(container);
   showOverlay('overlay-reward');
 }
 

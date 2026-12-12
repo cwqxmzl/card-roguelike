@@ -191,6 +191,7 @@ function showInitialReward() {
     frag.appendChild(card);
   });
   container.replaceChildren(frag);
+  if (typeof a11yEnhance === 'function') a11yEnhance(container);
   showOverlay('overlay-initial-reward');
 }
 
