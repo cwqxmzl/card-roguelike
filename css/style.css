@@ -2067,9 +2067,9 @@ html.fast-forward *::after {
 .status-display { display:flex; gap:4px; flex-wrap:wrap; margin-top:4px; min-height:18px; justify-content:center; }
 .status-icon { font-size:12px; background:rgba(0,0,0,0.4); border:1px solid rgba(255,255,255,0.2); border-radius:4px; padding:1px 4px; cursor:default; line-height:1.4; }
 
-/* ===================== µÚ24ÂÖ£º½ÇÉ«µÈ¼¶ / Éı¼¶¶¯»­ / ¶¯Ğ§¿ª¹Ø ===================== */
+/* ===================== ç¬¬24è½®ï¼šè§’è‰²ç­‰çº§ / å‡çº§åŠ¨ç”» / åŠ¨æ•ˆå¼€å…³ ===================== */
 
-/* --- µØÍ¼Í·²¿£ºµÈ¼¶ + ¾­ÑéÌõ --- */
+/* --- åœ°å›¾å¤´éƒ¨ï¼šç­‰çº§ + ç»éªŒæ¡ --- */
 .level-stat { gap: 6px; }
 .xp-bar {
   display: inline-block;
@@ -2091,7 +2091,7 @@ html.fast-forward *::after {
 }
 .map-perk-count { font-size: 11px; color: #b9a4ff; white-space: nowrap; }
 
-/* Éı¼¶Ë²¼äµÈ¼¶Êı×ÖµÄµ¯Ìø£¨Ö»ÓÃ transform/color£¬²»Ó°Ïì²¼¾Ö£© */
+/* å‡çº§ç¬é—´ç­‰çº§æ•°å­—çš„å¼¹è·³ï¼ˆåªç”¨ transform/colorï¼Œä¸å½±å“å¸ƒå±€ï¼‰ */
 .level-up-pop { animation: level-up-pop 0.8s cubic-bezier(0.34, 1.56, 0.64, 1); }
 @keyframes level-up-pop {
   0% { transform: scale(1); }
@@ -2099,7 +2099,7 @@ html.fast-forward *::after {
   100% { transform: scale(1); }
 }
 
-/* --- Õ½¶·½Ç±ê --- */
+/* --- æˆ˜æ–—è§’æ ‡ --- */
 .battle-level-badge {
   display: inline-block;
   margin-bottom: 4px;
@@ -2111,7 +2111,7 @@ html.fast-forward *::after {
   background: rgba(0,0,0,0.35);
 }
 
-/* --- Éı¼¶ÈıÑ¡Ò»¸¡²ã --- */
+/* --- å‡çº§ä¸‰é€‰ä¸€æµ®å±‚ --- */
 .levelup-overlay { z-index: 650; }
 .levelup-panel {
   padding: 22px 26px;
@@ -2128,7 +2128,7 @@ html.fast-forward *::after {
 .levelup-perks { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; margin: 6px 0 12px; }
 .levelup-hint { font-size: 11px; color: #777; }
 
-/* ×£¸£¿¨Æ¬£º´í·åÈë³¡£¨animation-delay ÓÉ progression.js °´Ñ¡ÏîË³ĞòĞ´Èë£© */
+/* ç¥ç¦å¡ç‰‡ï¼šé”™å³°å…¥åœºï¼ˆanimation-delay ç”± progression.js æŒ‰é€‰é¡¹é¡ºåºå†™å…¥ï¼‰ */
 .perk-card {
   width: 190px;
   min-height: 150px;
@@ -2153,7 +2153,7 @@ html.fast-forward *::after {
 .perk-rarity-epic .perk-rarity-label { color: #c78bff; }
 .perk-stack { font-size: 10px; color: #99dd88; }
 
-/* --- Éı¼¶È«ÆÁÉÁ¹â --- */
+/* --- å‡çº§å…¨å±é—ªå…‰ --- */
 .levelup-flash {
   position: fixed;
   inset: 0;
@@ -2169,14 +2169,14 @@ html.fast-forward *::after {
   100% { opacity: 0; }
 }
 
-/* --- ¸¡²ãÈë³¡£¨ÇáÎ¢µ­Èë£¬²»¸Ä±äÈÎºÎ²¼¾Ö/½»»¥£© --- */
+/* --- æµ®å±‚å…¥åœºï¼ˆè½»å¾®æ·¡å…¥ï¼Œä¸æ”¹å˜ä»»ä½•å¸ƒå±€/äº¤äº’ï¼‰ --- */
 .overlay.active { animation: overlay-fade-in 0.18s ease-out; }
 @keyframes overlay-fade-in { from { opacity: 0.35; } to { opacity: 1; } }
 
-/* ¾­ÑéÆ®×Ö */
+/* ç»éªŒé£˜å­— */
 .float-xp { color: #ffd700; font-size: 15px; text-shadow: 0 0 8px rgba(255,215,0,0.8), 0 1px 3px #000; }
 
-/* --- ¡¸Õ½¶·¶¯»­¡¹¹Ø±Õ£º×°ÊÎĞÔ¶¯»­/¹ı¶ÉÍêÈ«²»Æô¶¯ --- */
+/* --- ã€Œæˆ˜æ–—åŠ¨ç”»ã€å…³é—­ï¼šè£…é¥°æ€§åŠ¨ç”»/è¿‡æ¸¡å®Œå…¨ä¸å¯åŠ¨ --- */
 html.animations-off .overlay.active,
 html.animations-off .levelup-panel,
 html.animations-off .levelup-flash,
@@ -2197,7 +2197,7 @@ html.animations-off .dying {
 }
 html.animations-off .xp-fill { transition: none !important; }
 
-/* --- ÏµÍ³¼¶¼õÉÙ¶¯Ì¬Ğ§¹ûÆ«ºÃ£ºÍ¬ÑùÖ»¹Ø×°ÊÎ¶¯»­ --- */
+/* --- ç³»ç»Ÿçº§å‡å°‘åŠ¨æ€æ•ˆæœåå¥½ï¼šåŒæ ·åªå…³è£…é¥°åŠ¨ç”» --- */
 @media (prefers-reduced-motion: reduce) {
   .overlay.active,
   .levelup-panel,
@@ -2209,9 +2209,9 @@ html.animations-off .xp-fill { transition: none !important; }
   .xp-fill { transition: none !important; }
 }
 
-/* ===================== µÚ25ÂÖ£ºÌåÑéÓÅ»¯£¨Toast / È·ÈÏµ¯´° / ½¹µã¿É´ïĞÔ£© ===================== */
+/* ===================== ç¬¬25è½®ï¼šä½“éªŒä¼˜åŒ–ï¼ˆToast / ç¡®è®¤å¼¹çª— / ç„¦ç‚¹å¯è¾¾æ€§ï¼‰ ===================== */
 
-/* --- ·Ç×èÈûÌáÊ¾£¨µ×²¿¾ÓÖĞ£¬×î¶à 3 Ìõ£¬×Ô¶¯µ­³ö£© --- */
+/* --- éé˜»å¡æç¤ºï¼ˆåº•éƒ¨å±…ä¸­ï¼Œæœ€å¤š 3 æ¡ï¼Œè‡ªåŠ¨æ·¡å‡ºï¼‰ --- */
 .toast-layer {
   position: fixed;
   left: 50%;
@@ -2244,7 +2244,7 @@ html.animations-off .xp-fill { transition: none !important; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
 html.animations-off .toast { animation: none !important; transition: none !important; }
 
-/* --- ²Ëµ¥´æµµÕªÒª --- */
+/* --- èœå•å­˜æ¡£æ‘˜è¦ --- */
 .menu-save-summary {
   font-size: 12px;
   color: #9a8fb8;
@@ -2253,7 +2253,7 @@ html.animations-off .toast { animation: none !important; transition: none !impor
   letter-spacing: 0.5px;
 }
 
-/* --- È·ÈÏµ¯´° --- */
+/* --- ç¡®è®¤å¼¹çª— --- */
 .overlay-btn.danger { border-color: #c0392b; color: #ff9a9a; background: rgba(120,20,30,0.35); }
 .overlay-btn.danger:hover { box-shadow: 0 0 15px rgba(192,57,43,0.5); }
 .confirm-panel { padding: 22px 24px; }
@@ -2261,7 +2261,7 @@ html.animations-off .toast { animation: none !important; transition: none !impor
 .confirm-title { font-size: 17px; color: var(--gold); font-weight: bold; margin-bottom: 10px; }
 .confirm-desc { font-size: 13px; color: #bbb; line-height: 1.7; }
 
-/* --- ¼üÅÌ¿É´ïĞÔ£º¼üÅÌµ¼º½Ê±²ÅÏÔÊ¾½¹µã»·£¨Êó±êµã»÷²»³öÏÖ£© --- */
+/* --- é”®ç›˜å¯è¾¾æ€§ï¼šé”®ç›˜å¯¼èˆªæ—¶æ‰æ˜¾ç¤ºç„¦ç‚¹ç¯ï¼ˆé¼ æ ‡ç‚¹å‡»ä¸å‡ºç°ï¼‰ --- */
 button:focus-visible,
 .menu-btn:focus-visible,
 .overlay-btn:focus-visible,
@@ -2272,7 +2272,7 @@ button:focus-visible,
   outline-offset: 2px;
 }
 
-/* ÒÆ¶¯¶Ë£ºToast ²»ÒªÑ¹×¡½áËã°´Å¥ */
+/* ç§»åŠ¨ç«¯ï¼šToast ä¸è¦å‹ä½ç»“ç®—æŒ‰é’® */
 @media (max-width: 640px) {
   .toast-layer { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 94vw; }
   .toast { font-size: 12px; padding: 8px 12px; }

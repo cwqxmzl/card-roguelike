@@ -65,6 +65,47 @@ function readScriptRefs(html) {
   return refs;
 }
 
+/**
+ * 模板标签开闭平衡检查（栈式）。
+ * 背景：第 26 轮发现 index.template.html 里多了一个 </div>，把
+ * #screen-class-select 提前闭合，导致提示 / 职业卡牌 / 返回按钮落到屏幕容器之外，
+ * 在菜单页也一直可见（职业卡牌盖住主菜单）。jsdom 会自动纠正这种结构错误，
+ * 所以「页面能加载」测不出来 —— 必须直接对模板源码做结构断言。
+ *
+ * 实现要点：把注释、<script>、<style> 的内容替换成等长空白（保留字符下标，
+ * 这样报错行号仍然准确），再按标签栈配对；void 元素与自闭合标签跳过。
+ */
+function checkHtmlTagBalance(source) {
+  const blank = (s) => s.replace(/[^\n]/g, ' ');
+  const preserved = source
+    .replace(/<!--[\s\S]*?-->/g, blank)
+    .replace(/(<script\b[^>]*>)[\s\S]*?(<\/script\s*>)/gi, (m, open, close) => open + blank(m.slice(open.length, m.length - close.length)) + close)
+    .replace(/(<style\b[^>]*>)[\s\S]*?(<\/style\s*>)/gi, (m, open, close) => open + blank(m.slice(open.length, m.length - close.length)) + close);
+  const voidTags = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr']);
+  const stack = [];
+  const errors = [];
+  const lineAt = (idx) => preserved.slice(0, idx).split('\n').length;
+  const re = /<(\/?)([a-zA-Z][\w:-]*)\b([^>]*)>/g;
+  let m;
+  while ((m = re.exec(preserved)) !== null) {
+    const closing = m[1] === '/';
+    const tag = m[2].toLowerCase();
+    const attrs = m[3] || '';
+    if (tag === '!doctype') continue;
+    if (!closing && (voidTags.has(tag) || /\/\s*$/.test(attrs))) continue;
+    if (!closing) {
+      stack.push({ tag, line: lineAt(m.index) });
+    } else if (stack.length === 0) {
+      errors.push(`L${lineAt(m.index)} 多余的闭合标签 </${tag}>`);
+    } else {
+      const top = stack.pop();
+      if (top.tag !== tag) errors.push(`L${lineAt(m.index)} 期望 </${top.tag}>（开于 L${top.line}）却遇到 </${tag}>`);
+    }
+  }
+  stack.forEach((s) => errors.push(`L${s.line} <${s.tag}> 未闭合`));
+  return errors;
+}
+
 function startServer() {
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
@@ -2252,6 +2293,66 @@ async function main() {
   ok('业务代码不再使用原生 alert / confirm（统一走页内确认弹窗与 Toast）',
     !/(^|[^A-Za-z0-9_.$])alert\s*\(/m.test(jsSourcesForNativeDialog) &&
       !/(^|[^A-Za-z0-9_.$])confirm\s*\(/m.test(jsSourcesForNativeDialog));
+
+  // ---------- 20. 文档结构完整性（屏幕容器归属） ----------
+  section('20. HTML 结构完整性（屏幕容器归属 / 标签平衡）');
+
+  // 20.1 模板源码标签必须成对闭合。
+  // jsdom 会自动修复结构错误，所以「多一个 </div>」在加载层完全测不出来，
+  // 只能直接对模板源码做栈式配对。第 26 轮的真实缺陷就是屏幕容器被提前闭合。
+  const templateSource = fs.readFileSync(path.join(ROOT, 'index.template.html'), 'utf8');
+  const tagErrors = checkHtmlTagBalance(templateSource);
+  ok('index.template.html 标签开闭平衡', tagErrors.length === 0, tagErrors.slice(0, 5).join(' | '));
+
+  // 20.2 所有屏幕都必须是 #game 的直接子元素（屏幕被提前闭合时，内容会漏到外面）
+  const gameEl = d.getElementById('game');
+  const screenEls = [...d.querySelectorAll('.screen')];
+  ok('存在 4 个游戏屏幕（菜单 / 选职业 / 地图 / 战斗）', screenEls.length === 4, String(screenEls.length));
+  ok('所有 .screen 都是 #game 的直接子元素',
+    screenEls.every((s) => s.parentElement === gameEl),
+    screenEls.filter((s) => s.parentElement !== gameEl).map((s) => s.id).join(','));
+  // 漏到屏幕外的典型节点（第 26 轮的真实缺陷：职业卡牌在菜单页也可见）
+  const strayNodes = d.querySelectorAll('#game > .class-cards, #game > .class-select-hint, #game > .class-select-back, #game > .menu-title, #game > .menu-btn');
+  ok('没有屏幕内容漏到 #game 直属层级（职业卡牌 / 提示 / 返回按钮）', strayNodes.length === 0,
+    [...strayNodes].map((n) => n.id || n.className).join(','));
+
+  // 20.3 职业选择屏幕内部结构完整，且提示 / 卡牌位于难度与挑战选项之后
+  const classSelectEl = d.getElementById('screen-class-select');
+  const requiredInClassSelect = ['.class-select-title', '.class-select-subtitle', '.class-select-hint', '#class-cards-container', '.class-select-back', '.difficulty-select'];
+  const missingInClassSelect = requiredInClassSelect.filter((sel) => !classSelectEl || !classSelectEl.querySelector(sel));
+  ok('职业选择屏幕包含标题 / 提示 / 卡牌容器 / 返回按钮', missingInClassSelect.length === 0, missingInClassSelect.join(','));
+  const hintEl = d.querySelector('#screen-class-select .class-select-hint');
+  const cardsEl = d.getElementById('class-cards-container');
+  const difficultyEls = d.querySelectorAll('#screen-class-select .difficulty-select');
+  const lastDifficultyEl = difficultyEls[difficultyEls.length - 1];
+  ok('提示文字排在难度 / 挑战选项之后（DOM 顺序）',
+    !!(hintEl && lastDifficultyEl && (lastDifficultyEl.compareDocumentPosition(hintEl) & w.Node.DOCUMENT_POSITION_FOLLOWING)));
+  ok('职业卡牌容器排在提示文字之后（DOM 顺序）',
+    !!(cardsEl && hintEl && (hintEl.compareDocumentPosition(cardsEl) & w.Node.DOCUMENT_POSITION_FOLLOWING)));
+
+  // 20.4 主菜单按钮与浮层都归属 #game
+  const menuEl = d.getElementById('screen-menu');
+  const menuButtons = menuEl ? menuEl.querySelectorAll('.menu-btn').length : 0;
+  ok('主菜单按钮都在 #screen-menu 内', menuButtons >= 8, String(menuButtons));
+  const overlays = [...d.querySelectorAll('.overlay')];
+  ok('所有浮层都在 #game 内', overlays.length > 0 && overlays.every((o) => gameEl && gameEl.contains(o)),
+    overlays.filter((o) => !gameEl || !gameEl.contains(o)).map((o) => o.id).join(','));
+
+  // 20.5 同一时间只有一个屏幕处于 active；菜单与职业选择互斥
+  ev('showScreen("class-select")');
+  ok('切换屏幕后只有 1 个 .screen.active', d.querySelectorAll('.screen.active').length === 1,
+    d.querySelectorAll('.screen.active').length + ' 个');
+  ok('进入职业选择时主菜单不再 active', !d.getElementById('screen-menu').classList.contains('active'));
+  ev('showScreen("menu")');
+  ok('返回主菜单后职业选择不再 active', !d.getElementById('screen-class-select').classList.contains('active'));
+
+  // 20.6 全文档 id 唯一（重复 id 会让 getElementById / querySelector 静默取错节点）
+  const duplicateIds = (() => {
+    const seen = new Set(); const dup = new Set();
+    d.querySelectorAll('[id]').forEach((el) => { if (seen.has(el.id)) dup.add(el.id); seen.add(el.id); });
+    return [...dup];
+  })();
+  ok('文档内 id 唯一', duplicateIds.length === 0, duplicateIds.join(','));
 
   // 收尾：清空提示与浮层，避免影响最终「无未捕获错误」判定
   clearToasts();
