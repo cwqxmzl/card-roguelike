@@ -42,6 +42,8 @@
 
     <div id="menu-continue-btn" class="menu-btn" style="display:none;" onclick="continueRun()" data-i18n="menu.continue">继续冒险</div>
 
+    <div id="menu-save-summary" class="menu-save-summary" style="display:none;"></div>
+
     <div class="menu-btn" onclick="startNewRun()" data-i18n="menu.new_run">开始新冒险</div>
 
     <div class="menu-btn secondary" onclick="showDailyChallenge()" data-i18n="menu.daily">📅 每日挑战</div>
@@ -157,6 +159,8 @@
         <div class="map-stat relic-bar" id="map-relics"></div>
 
         <div class="menu-btn secondary" style="width:auto;padding:6px 16px;font-size:13px;margin:0;" onclick="viewDeck()" data-i18n="map.view_deck">查看牌组</div>
+
+        <div class="menu-btn secondary" style="width:auto;padding:6px 16px;font-size:13px;margin:0;" onclick="saveAndExitToMenu()" data-i18n="map.save_exit">💾 保存退出</div>
 
       </div>
 
@@ -513,7 +517,13 @@
 
     <div id="gameover-info" style="font-size:15px;color:#aaa;margin-bottom:20px;"></div>
 
-    <button class="overlay-btn" onclick="returnToMenu()" data-i18n="common.back_menu">返回主菜单</button>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+
+      <button class="overlay-btn" onclick="returnToMenu()" data-i18n="common.back_menu">返回主菜单</button>
+
+      <button class="overlay-btn green" onclick="restartRun()" data-i18n="common.retry">🔄 再来一局</button>
+
+    </div>
 
   </div>
 
@@ -527,7 +537,13 @@
 
     <div id="victory-info" style="font-size:16px;color:#aaa;margin-bottom:20px;">你征服了暗影裂境！</div>
 
-    <button class="overlay-btn green" onclick="returnToMenu()" data-i18n="common.back_menu">返回主菜单</button>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+
+      <button class="overlay-btn" onclick="returnToMenu()" data-i18n="common.back_menu">返回主菜单</button>
+
+      <button class="overlay-btn green" onclick="restartRun()" data-i18n="common.retry">🔄 再来一局</button>
+
+    </div>
 
   </div>
 
@@ -735,6 +751,8 @@
 
         <div data-i18n="settings.tip3">· 📚 查看抽牌堆 · 🗑️ 查看弃牌堆</div>
 
+        <div data-i18n="settings.tip4">· ⌨️ 数字键 1~9 打出手牌 · 升级/奖励浮层用 1/2/3 选择 · Esc 关闭面板</div>
+
       </div>
 
     </div>
@@ -895,6 +913,38 @@
       <div class="levelup-perks" id="levelup-perks"></div>
 
       <div class="levelup-hint" data-i18n="levelup.hint">每次升级三选一；部分祝福可以叠加，上限后不再出现</div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- Toast 反馈层（非阻塞；aria-live 供读屏软件播报操作结果） -->
+
+  <div id="toast-layer" class="toast-layer" aria-live="polite" aria-atomic="false"></div>
+
+
+
+  <!-- OVERLAY: CONFIRM（替代原生 confirm/alert） -->
+
+  <div id="overlay-confirm" class="overlay confirm-overlay" style="z-index:700;">
+
+    <div class="overlay-content confirm-panel" style="max-width:380px;text-align:center;">
+
+      <div class="confirm-icon">⚠️</div>
+
+      <div class="confirm-title" id="confirm-title" data-i18n="confirm.reset_title">重置所有局外进度？</div>
+
+      <div class="confirm-desc" id="confirm-desc" data-i18n="confirm.reset_desc">裂境碎晶与全部永久升级都会被清除，且无法撤销。</div>
+
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+
+        <button class="overlay-btn" style="flex:1;" onclick="closeConfirm()" data-i18n="common.cancel">取消</button>
+
+        <button class="overlay-btn danger" id="confirm-yes-btn" style="flex:1;" onclick="confirmYes()" data-i18n="confirm.reset_yes">确认重置</button>
+
+      </div>
 
     </div>
 

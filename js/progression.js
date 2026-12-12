@@ -230,6 +230,15 @@ function showLevelUp() {
     const rarity = (perk.rarity === 'rare' || perk.rarity === 'epic') ? perk.rarity : 'common';
     card.className = 'reward-type-card perk-card perk-rarity-' + rarity;
     card.setAttribute('data-perk-id', perk.id);
+    // 键盘可达：Tab 聚焦后 Enter / 空格选择（数字键 1/2/3 由 meta.js 的全局键盘处理器负责）
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        chooseLevelUpPerk(perk.id);
+      }
+    });
     if (SETTINGS && SETTINGS.animations) card.style.animationDelay = (i * 90) + 'ms';
     const stacks = perk.kind === 'stat' ? perkStacks(perk.effect) : 0;
     const maxStacks = perk.maxStacks || 0;

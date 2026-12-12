@@ -76,14 +76,16 @@ function renderShop() {
     btn.className = 'shop-buy-btn';
     btn.textContent = '购买';
     btn.disabled = item.sold || G.gold < item.price;
+    if (!item.sold && G.gold < item.price) btn.title = '金币不足（需要 ' + item.price + '）';
     btn.onclick = () => {
       G.gold -= item.price;
       item.sold = true;
       G.player.deck.push({ ...item, uid: uid() });
+      if (typeof showToast === 'function') showToast('已购买：' + item.name, 'success');
       renderShop();
       renderMap();
     };
-    if (item.sold) { btn.textContent = '已售'; btn.disabled = true; }
+    if (item.sold) { btn.textContent = '已售'; btn.disabled = true; btn.title = '已售出'; }
     wrapper.appendChild(btn);
     cardFrag.appendChild(wrapper);
   });
@@ -114,6 +116,7 @@ function renderShop() {
   dBtn.className = 'shop-buy-btn';
   dBtn.textContent = '发现';
   dBtn.disabled = G.shopInventory.discoverSold || G.gold < G.shopInventory.discoverCost;
+  if (dBtn.disabled) dBtn.title = G.shopInventory.discoverSold ? '已购买' : '金币不足（需要 ' + G.shopInventory.discoverCost + '）';
   dBtn.onclick = () => {
     if (G.shopInventory.discoverSold || G.gold < G.shopInventory.discoverCost) return;
     hideOverlay('overlay-shop');
@@ -122,6 +125,7 @@ function renderShop() {
         G.gold -= G.shopInventory.discoverCost;
         G.shopInventory.discoverSold = true;
         G.player.deck.push({ ...card, uid: uid() });
+        if (typeof showToast === 'function') showToast('已获得：' + card.name, 'success');
       }
       showOverlay('overlay-shop');
       renderShop();
@@ -164,15 +168,17 @@ function renderShop() {
     btn.className = 'shop-buy-btn';
     btn.textContent = '购买';
     btn.disabled = item.sold || G.gold < item.price;
+    if (!item.sold && G.gold < item.price) btn.title = '金币不足（需要 ' + item.price + '）';
     btn.onclick = () => {
       G.gold -= item.price;
       item.sold = true;
       G.relics.push({ ...item });
       applyRelic(item);
+      if (typeof showToast === 'function') showToast('已获得遗物：' + item.name, 'success');
       renderShop();
       renderMap();
     };
-    if (item.sold) { btn.textContent = '已售'; btn.disabled = true; }
+    if (item.sold) { btn.textContent = '已售'; btn.disabled = true; btn.title = '已售出'; }
     wrapper.appendChild(btn);
     relicSection.appendChild(wrapper);
   });
@@ -201,14 +207,16 @@ function renderShop() {
   healBtn.className = 'shop-buy-btn';
   healBtn.textContent = '购买';
   healBtn.disabled = G.gold < G.shopInventory.healCost || G.player.hp >= G.player.maxHp;
+  if (healBtn.disabled) healBtn.title = G.player.hp >= G.player.maxHp ? '生命值已满' : '金币不足（需要 ' + G.shopInventory.healCost + '）';
   healBtn.onclick = () => {
     G.gold -= G.shopInventory.healCost;
     G.player.hp = Math.min(G.player.maxHp, G.player.hp + 15);
     G.shopInventory.healCost = 999;
+    if (typeof showToast === 'function') showToast('恢复了 15 点生命', 'success');
     renderShop();
     renderMap();
   };
-  if (G.shopInventory.healCost >= 999) { healBtn.textContent = '已用'; healBtn.disabled = true; }
+  if (G.shopInventory.healCost >= 999) { healBtn.textContent = '已用'; healBtn.disabled = true; healBtn.title = '本次商店已购买'; }
   healDiv.appendChild(healBtn);
   relicSection.appendChild(healDiv);
 
@@ -241,6 +249,7 @@ function renderShop() {
   const rBtn = document.createElement('button');
   rBtn.className = 'shop-buy-btn'; rBtn.textContent = '刷新';
   rBtn.disabled = G.gold < rerollCost;
+  if (rBtn.disabled) rBtn.title = '金币不足（需要 ' + rerollCost + '）';
   rBtn.onclick = () => rerollShop();
   rerollDiv.appendChild(rBtn);
   svcSection.appendChild(rerollDiv);
@@ -265,6 +274,7 @@ function renderShop() {
   const rmBtn = document.createElement('button');
   rmBtn.className = 'shop-buy-btn'; rmBtn.textContent = '移除';
   rmBtn.disabled = G.shopInventory.removeSold || G.gold < G.shopInventory.removeCost;
+  if (rmBtn.disabled) rmBtn.title = G.shopInventory.removeSold ? '本次商店已使用' : '金币不足（需要 ' + G.shopInventory.removeCost + '）';
   rmBtn.onclick = () => shopRemoveCard();
   if (G.shopInventory.removeSold) { rmBtn.textContent = '已用'; rmBtn.disabled = true; }
   removeDiv.appendChild(rmBtn);
@@ -275,7 +285,10 @@ function renderShop() {
 
 function rerollShop() {
   const cost = GAME_CONFIG.shop.rerollBaseCost + G.shopInventory.rerollCount * GAME_CONFIG.shop.rerollIncrement;
-  if (G.gold < cost) return;
+  if (G.gold < cost) {
+    if (typeof showToast === 'function') showToast(`金币不足：刷新需要 ${cost} 金币（当前 ${G.gold}）`, 'error');
+    return;
+  }
   G.gold -= cost;
   G.shopInventory.rerollCount++;
   const pool = CARD_POOL.filter(c => {
@@ -304,10 +317,18 @@ function rerollShop() {
   }
   renderShop();
   renderMap();
+  if (typeof showToast === 'function') showToast('商店已刷新', 'success');
 }
 
 function shopRemoveCard() {
-  if (G.shopInventory.removeSold || G.gold < G.shopInventory.removeCost) return;
+  if (G.shopInventory.removeSold || G.gold < G.shopInventory.removeCost) {
+    if (typeof showToast === 'function') {
+      showToast(G.shopInventory.removeSold
+        ? '本次商店的移除服务已经用过'
+        : `金币不足：移除卡牌需要 ${G.shopInventory.removeCost} 金币（当前 ${G.gold}）`, 'error');
+    }
+    return;
+  }
   hideOverlay('overlay-shop');
   const container = document.getElementById('delete-cards');
   const frag = document.createDocumentFragment();
@@ -333,6 +354,7 @@ function shopRemoveCard() {
       G.shopInventory.removeSold = true;
       G.player.deck.splice(i, 1);
       log(`商店移除了 ${card.name}`);
+      if (typeof showToast === 'function') showToast('已移除卡牌：' + card.name, 'success');
       hideOverlay('overlay-delete');
       showOverlay('overlay-shop');
       renderShop();

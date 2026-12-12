@@ -74,11 +74,13 @@ const I18N_TEXTS = {
 
     // ---- 地图 / 战斗（仅静态控件；战斗内动态文案仍由战斗渲染层写中文） ----
     'map.view_deck': '查看牌组',
+    'map.save_exit': '💾 保存退出',
     'battle.end_turn': '结束回合',
     'battle.stats': '📊 统计',
     'battle.fast_forward': '⏩ 快进',
     'battle.surrender': '🏳️ 投降',
     'battle.log_toggle': '📜 收起日志',
+    'battle.log_show': '📜 战斗日志',
     'battle.stat_dealt': '⚔️ 造成伤害：',
     'battle.stat_taken': '💥 受到伤害：',
     'battle.stat_cards': '🃏 打出卡牌：',
@@ -92,7 +94,7 @@ const I18N_TEXTS = {
     'reward.skip': '跳过',
     'levelup.title': '等级提升！',
     'levelup.desc': '选择一项成长祝福，效果会立即生效',
-    'levelup.hint': '每次升级三选一；部分祝福可以叠加，达到上限后不再出现',
+    'levelup.hint': '每次升级三选一（可按 1 / 2 / 3 快捷选择）；部分祝福可以叠加，达到上限后不再出现',
 
     // ---- 商店 / 酒馆 / 宝箱 / 升级 / 删牌 / 换技能 ----
     'shop.title': '商店',
@@ -180,6 +182,7 @@ const I18N_TEXTS = {
     'settings.tip1': '· 长按/右键卡牌或随从 → 查看详情',
     'settings.tip2': '· 点击遗物图标 → 查看遗物效果',
     'settings.tip3': '· 📚 查看抽牌堆 · 🗑️ 查看弃牌堆',
+    'settings.tip4': '· ⌨️ 数字键 1~9 打出手牌 · 升级/奖励浮层用 1/2/3 选择 · Esc 关闭面板',
 
     // ---- 其它面板 ----
     'initial_reward.title': '开局祝福',
@@ -194,6 +197,11 @@ const I18N_TEXTS = {
     'common.close': '关闭',
     'common.back': '返回',
     'common.back_menu': '返回主菜单',
+    'common.retry': '🔄 再来一局',
+    // ---- 确认弹窗（替代原生 confirm/alert） ----
+    'confirm.reset_title': '重置所有局外进度？',
+    'confirm.reset_desc': '裂境碎晶与全部永久升级都会被清除，且无法撤销。',
+    'confirm.reset_yes': '确认重置',
   },
   en: {
     // ---- document / main menu ----
@@ -243,11 +251,13 @@ const I18N_TEXTS = {
 
     // ---- map / battle (static controls only) ----
     'map.view_deck': 'View Deck',
+    'map.save_exit': '💾 Save & Exit',
     'battle.end_turn': 'End Turn',
     'battle.stats': '📊 Stats',
     'battle.fast_forward': '⏩ Fast Forward',
     'battle.surrender': '🏳️ Surrender',
     'battle.log_toggle': '📜 Hide Log',
+    'battle.log_show': '📜 Battle Log',
     'battle.stat_dealt': '⚔️ Damage dealt: ',
     'battle.stat_taken': '💥 Damage taken: ',
     'battle.stat_cards': '🃏 Cards played: ',
@@ -349,6 +359,7 @@ const I18N_TEXTS = {
     'settings.tip1': '· Long-press / right-click a card or minion → details',
     'settings.tip2': '· Click a relic icon → relic effect',
     'settings.tip3': '· 📚 View draw pile · 🗑️ View discard pile',
+    'settings.tip4': '· ⌨️ Keys 1–9 play hand cards · 1/2/3 pick level-up or rewards · Esc closes panels',
 
     // ---- other panels ----
     'initial_reward.title': 'Starting Blessing',
@@ -363,6 +374,11 @@ const I18N_TEXTS = {
     'common.close': 'Close',
     'common.back': 'Back',
     'common.back_menu': 'Back to Main Menu',
+    'common.retry': '🔄 Play Again',
+    // ---- confirm dialog (replaces native confirm/alert) ----
+    'confirm.reset_title': 'Reset all meta progress?',
+    'confirm.reset_desc': 'All Rift Shards and permanent upgrades will be wiped. This cannot be undone.',
+    'confirm.reset_yes': 'Reset Progress',
   },
 };
 

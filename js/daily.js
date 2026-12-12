@@ -259,24 +259,41 @@ function startCustomSeed(seedStr) {
 function importSeed() {
   const input = document.getElementById('seed-input');
   if (!input || !input.value.trim()) {
-    alert('请输入种子码');
+    if (typeof showToast === 'function') showToast('请输入种子码', 'error');
+    if (input) input.focus();
     return;
   }
   const seedStr = input.value.trim().toUpperCase();
   if (seedStr.length < 4) {
-    alert('种子码至少4个字符');
+    if (typeof showToast === 'function') showToast('种子码至少 4 个字符', 'error');
+    input.focus();
     return;
   }
   startCustomSeed(seedStr);
 }
 
+// 无 Clipboard API（file:// / 旧浏览器 / 非安全上下文）时的兜底：
+// 把种子码填进输入框并全选，玩家可以直接 Ctrl+C；不再弹 prompt 阻塞页面。
+function _fallbackCopySeed(seedStr) {
+  const input = document.getElementById('seed-input');
+  if (input) {
+    input.value = seedStr;
+    input.focus();
+    try { input.select(); } catch (e) { /* ignore */ }
+  }
+  if (typeof showToast === 'function') showToast('种子码已填入输入框，请手动复制：' + seedStr);
+}
+
 function copyDailySeed() {
   const seedStr = generateShareSeed();
-  navigator.clipboard?.writeText(seedStr).then(() => {
-    alert(`种子码已复制：${seedStr}`);
-  }).catch(() => {
-    prompt('复制种子码：', seedStr);
-  });
+  const done = () => { if (typeof showToast === 'function') showToast('种子码已复制：' + seedStr, 'success'); };
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(seedStr).then(done).catch(() => _fallbackCopySeed(seedStr));
+      return;
+    }
+  } catch (e) { /* 下面走兜底 */ }
+  _fallbackCopySeed(seedStr);
 }
 
 // ===================== ACHIEVEMENT SYSTEM =====================

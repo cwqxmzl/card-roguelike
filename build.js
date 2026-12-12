@@ -48,6 +48,7 @@ const MANIFEST = [
   ['js/shop.js', '商店'],
   ['js/events.js', '随机事件'],
   ['js/meta.js', '局外进度 / 设置 / 音频'],
+  ['js/ui-feedback.js', '体验层：Toast / 确认弹窗 / 存档摘要与退出'],
   ['js/progression.js', '角色等级 / 经验 / 升级三选一'],
   ['js/daily.js', '每日挑战 / 成就'],
 ];

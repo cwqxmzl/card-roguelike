@@ -1,6 +1,15 @@
 function playCard(card, index) {
-  if (!G.battle.isPlayerTurn || G.battle.ended) return;
-  if (getCardCost(card) > G.player.mana) return;
+  if (!G.battle.isPlayerTurn || G.battle.ended) {
+    if (typeof showToast === 'function') showToast('现在不是你的回合', 'error');
+    return;
+  }
+  if (getCardCost(card) > G.player.mana) {
+    // 费用不足：给出明确原因（需要多少 / 当前多少），而不是点击后毫无反应
+    if (typeof showToast === 'function') {
+      showToast(`法力不足：${card.name} 需要 ${getCardCost(card)} 点法力（当前 ${G.player.mana}）`, 'error');
+    }
+    return;
+  }
   // 连锁计数在打出时递增（结算在卡牌效果之后）
 
   // For targeted cards, enter targeting mode WITHOUT spending mana yet
@@ -15,6 +24,7 @@ function playCard(card, index) {
     // 只能靠 Esc / 点击空白处退出（战吼牌在同一位置已有同类检查）。
     if (!hasSpellTargets(card)) {
       addBattleLog(`没有可选目标，无法施放 ${card.name}`, 'system');
+      if (typeof showToast === 'function') showToast(`没有可选目标，无法施放 ${card.name}`, 'error');
       renderBattle();
       return;
     }
@@ -27,6 +37,7 @@ function playCard(card, index) {
   // Board full: refuse to summon before spending mana (keeps hand order intact)
   if (card.type === 'minion' && G.player.minions.length >= GAME_CONFIG.battle.maxMinions) {
     addBattleLog('战场已满，无法召唤更多随从', 'system');
+    if (typeof showToast === 'function') showToast('战场已满，无法召唤更多随从', 'error');
     return;
   }
 

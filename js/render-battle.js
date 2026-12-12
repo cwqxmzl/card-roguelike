@@ -337,6 +337,17 @@ function applyMinionDynamic(node, m, isPlayer) {
   // 攻击：玩家随从
   if (isPlayer && m.canAttack && m.attacksLeft > 0 && G.battle.isPlayerTurn && !G.battle.targetingMode) {
     node.onclick = () => selectAttacker(node.__m);
+  } else if (isPlayer && G.battle.isPlayerTurn && !G.battle.targetingMode) {
+    // 无法攻击时给出原因（冻结 / 刚上场 / 已攻击过），避免「点了没反应」
+    node.onclick = () => {
+      const mm = node.__m;
+      let reason;
+      if (mm.frozen) reason = '随从被冻结，本回合无法攻击';
+      else if (mm.turnPlayed === G.battle.turn && !mm.charge) reason = '随从本回合刚上场，下回合才能攻击';
+      else if (mm.attacksLeft <= 0) reason = '该随从本回合已经攻击过了';
+      else reason = '这个随从现在无法攻击';
+      if (typeof showToast === 'function') showToast(reason, 'error');
+    };
   }
   // 指向目标（随从攻击）
   if (G.battle.targetingMode === 'target' && G.battle.selectedMinion) {

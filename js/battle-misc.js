@@ -5,6 +5,32 @@
 // ===================== BATTLE LOG =====================
 let logOpen = true;
 
+// 把设置面板的「自动战斗日志」真正消费掉（此前该开关只存 localStorage、没有任何消费点，
+// 属于「点了没反应」的空转开关）。开启：每场战斗开始自动展开日志；关闭：默认折叠，
+// 战斗中仍可点 📜 按钮临时展开（只影响本场，下场重新按设置来）。
+function applyBattleLogSetting() {
+  logOpen = !!(typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.autolog);
+  syncBattleLogUI();
+}
+
+// 同步日志展开状态与按钮文案（文案走 i18n，语言切换后不会残留中文）
+function syncBattleLogUI() {
+  const log = document.getElementById('battle-log');
+  if (log) {
+    log.classList.toggle('closed', !logOpen);
+    if (logOpen) log.scrollTop = log.scrollHeight;
+  }
+  const text = document.getElementById('log-toggle-text');
+  if (text) {
+    // 两个 key 都写成字面量调用：i18n 的「死 key」静态扫描按 t('key') 字面量统计消费者
+    if (typeof t === 'function') {
+      text.textContent = logOpen ? t('battle.log_toggle') : t('battle.log_show');
+    } else {
+      text.textContent = logOpen ? '📜 收起日志' : '📜 战斗日志';
+    }
+  }
+}
+
 function addBattleLog(msg, type) {
   if (!G.battle || !G.battle.log) return;
   G.battle.log.push({ msg, type: type || 'system' });
@@ -14,16 +40,12 @@ function addBattleLog(msg, type) {
 
 function toggleBattleLog() {
   logOpen = !logOpen;
-  const log = document.getElementById('battle-log');
-  const text = document.getElementById('log-toggle-text');
+  syncBattleLogUI();
   if (logOpen) {
-    log.classList.remove('closed');
-    text.textContent = '📜 收起日志';
-    log.scrollTop = log.scrollHeight;
-  } else {
-    log.classList.add('closed');
-    text.textContent = '📜 战斗日志';
+    const log = document.getElementById('battle-log');
+    if (log) log.scrollTop = log.scrollHeight;
   }
+  if (typeof playSfx === 'function') playSfx('click');
 }
 
 // 战斗日志渲染缓存：日志只会 push（并用 shift 截断到 25 条），因此可以增量追加：

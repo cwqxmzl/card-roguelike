@@ -2208,3 +2208,77 @@ html.animations-off .xp-fill { transition: none !important; }
   }
   .xp-fill { transition: none !important; }
 }
+
+/* ===================== 第25轮：体验优化（Toast / 确认弹窗 / 焦点可达性） ===================== */
+
+/* --- 非阻塞提示（底部居中，最多 3 条，自动淡出） --- */
+.toast-layer {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+  width: min(92vw, 520px);
+}
+.toast {
+  max-width: 100%;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #fff;
+  background: rgba(20,14,34,0.96);
+  border: 1px solid rgba(212,175,55,0.45);
+  box-shadow: 0 6px 22px rgba(0,0,0,0.55);
+  animation: toast-in 0.22s ease-out;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.toast-error { border-color: rgba(230,80,80,0.7); background: rgba(48,14,20,0.96); color: #ffb3b3; }
+.toast-success { border-color: rgba(90,200,120,0.65); background: rgba(12,40,24,0.96); color: #a8f0bf; }
+.toast.hide { opacity: 0; transform: translateY(6px); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+html.animations-off .toast { animation: none !important; transition: none !important; }
+
+/* --- 菜单存档摘要 --- */
+.menu-save-summary {
+  font-size: 12px;
+  color: #9a8fb8;
+  margin-top: -6px;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+/* --- 确认弹窗 --- */
+.overlay-btn.danger { border-color: #c0392b; color: #ff9a9a; background: rgba(120,20,30,0.35); }
+.overlay-btn.danger:hover { box-shadow: 0 0 15px rgba(192,57,43,0.5); }
+.confirm-panel { padding: 22px 24px; }
+.confirm-icon { font-size: 34px; margin-bottom: 8px; }
+.confirm-title { font-size: 17px; color: var(--gold); font-weight: bold; margin-bottom: 10px; }
+.confirm-desc { font-size: 13px; color: #bbb; line-height: 1.7; }
+
+/* --- 键盘可达性：键盘导航时才显示焦点环（鼠标点击不出现） --- */
+button:focus-visible,
+.menu-btn:focus-visible,
+.overlay-btn:focus-visible,
+.difficulty-btn:focus-visible,
+.reward-type-card:focus-visible,
+.perk-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* 移动端：Toast 不要压住结算按钮 */
+@media (max-width: 640px) {
+  .toast-layer { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 94vw; }
+  .toast { font-size: 12px; padding: 8px 12px; }
+  .menu-save-summary { font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none !important; transition: none !important; }
+}

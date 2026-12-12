@@ -152,6 +152,8 @@ function startBattle(type) {
   
   G.battle = { __epoch: ++battleEpoch, turn: 1, isPlayerTurn: true, turnPhase: 'player', log: [], targetingMode: null, selectedMinion: null, isHeroAttacker: false, heroCanAttack: false, ended: false, enemyType: type, safetyTimer: null, attackSafetyTimer: null, spellTargeting: null, battlecryTargeting: null, heroPowerTargeting: null, firstCardPlayed: false, tutorialMsg: (isTut1 || isTut2) ? enemyData.tutorialMsg : null };
   G.battleStats = { dmgDealt: 0, dmgTaken: 0, cardsPlayed: 0, spellsCast: 0, minionsKilled: 0 };
+  // 每场战斗按「自动战斗日志」设置重置日志展开状态（战斗中手动切换只影响本场）
+  if (typeof applyBattleLogSetting === 'function') applyBattleLogSetting();
   
   // Start player turn
   startPlayerTurn();

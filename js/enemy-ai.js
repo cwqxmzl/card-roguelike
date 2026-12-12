@@ -125,9 +125,20 @@ function getPreviewIntentText() {
 
 // ===================== HERO POWER =====================
 function useHeroPower() {
-  if (!G.battle.isPlayerTurn || G.battle.ended) return;
-  if (G.player.heroPower.used) return;
-  if (G.player.mana < G.player.heroPower.cost) return;
+  if (!G.battle.isPlayerTurn || G.battle.ended) {
+    if (typeof showToast === 'function') showToast('现在不是你的回合', 'error');
+    return;
+  }
+  if (G.player.heroPower.used) {
+    if (typeof showToast === 'function') showToast('本回合已经使用过英雄技能', 'error');
+    return;
+  }
+  if (G.player.mana < G.player.heroPower.cost) {
+    if (typeof showToast === 'function') {
+      showToast(`法力不足：英雄技能需要 ${G.player.heroPower.cost} 点法力（当前 ${G.player.mana}）`, 'error');
+    }
+    return;
+  }
 
   const type = G.player.heroPower.type;
 
@@ -159,6 +170,7 @@ function useHeroPower() {
         addBattleLog(`你使用了英雄技能：${G.player.heroPower.name}，召唤一个1/1白银之手新兵`, 'player');
       } else {
         addBattleLog('战场已满，英雄技能无效', 'system');
+        if (typeof showToast === 'function') showToast('战场已满，英雄技能无法召唤随从', 'error');
         G.player.mana += G.player.heroPower.cost;
         G.player.heroPower.used = false;
         return;
@@ -188,6 +200,7 @@ function useHeroPower() {
         addBattleLog(`你使用了英雄技能：${G.player.heroPower.name}，召唤一个1/1冲锋幽灵狼`, 'player');
       } else {
         addBattleLog('战场已满，英雄技能无效', 'system');
+        if (typeof showToast === 'function') showToast('战场已满，英雄技能无法召唤随从', 'error');
         G.player.mana += G.player.heroPower.cost;
         G.player.heroPower.used = false;
         return;

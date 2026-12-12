@@ -2020,6 +2020,243 @@ async function main() {
   // 清理：关掉本轮打开的浮层，避免影响最终「无未捕获错误」判定
   ev('document.querySelectorAll(".overlay.active").forEach(function(o){o.classList.remove("active");});');
 
+  // ---------- 19. 体验优化（Toast / 确认弹窗 / 键盘可达性 / 存档摘要） ----------
+  section('19. 体验优化（操作反馈 / 确认弹窗 / 键盘 / 存档摘要）');
+
+  // 第25轮体验层：把「点了没反应」的静默失败变成非阻塞 Toast；原生 confirm/alert 换成
+  // 页内确认弹窗；升级 / 奖励支持数字键；菜单显示存档摘要；地图可保存退出；结算可再来一局。
+  const dispatchKey = (key) => d.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true }));
+  const clearToasts = () => ev('(function(){var l=document.getElementById("toast-layer");if(l)l.replaceChildren();})()');
+  const toastText = () => ev('(function(){var l=document.getElementById("toast-layer");return l?l.textContent:"";})()');
+
+  // 19.1 Toast：渲染 / 去重 / 数量上限 / 自动消失
+  try {
+    clearToasts();
+    ev('showToast("测试提示 A")');
+    const one = ev('document.querySelectorAll("#toast-layer .toast").length');
+    ev('showToast("测试提示 A")'); // 900ms 内相同文本 → 去重
+    const deduped = ev('document.querySelectorAll("#toast-layer .toast").length');
+    ev('showToast("错误提示", "error")');
+    const errClass = ev('!!document.querySelector("#toast-layer .toast-error")');
+    for (let i = 0; i < 5; i++) ev('showToast("批量提示 ' + i + '")');
+    const capped = ev('document.querySelectorAll("#toast-layer .toast").length');
+    ok('Toast 能渲染且 900ms 内相同文本自动去重', one === 1 && deduped === 1, one + '/' + deduped);
+    ok('Toast 支持 error 样式', errClass === true, String(errClass));
+    ok('Toast 同时最多 3 条（连续误点不刷屏）', capped <= 3, String(capped));
+  } catch (e) {
+    ok('Toast 基础能力', false, e.message);
+  }
+
+  try {
+    clearToasts();
+    ev('showToast("自动消失测试")');
+    await sleep(2800);
+    ok('Toast 会自动消失（不残留 DOM）',
+      ev('document.querySelectorAll("#toast-layer .toast").length') === 0,
+      String(ev('document.querySelectorAll("#toast-layer .toast").length')));
+  } catch (e) {
+    ok('Toast 自动消失', false, e.message);
+  }
+
+  // 19.2 操作反馈接入真实路径：法力不足 / 非玩家回合
+  try {
+    clearToasts();
+    ev('startNewRun(); selectClass("mage");');
+    await sleep(120);
+    ev('applyStartingBonus(STARTING_BONUSES[0].id)');
+    await sleep(120);
+    ev('startBattle("normal")');
+    await sleep(250);
+    ev('G.player.mana = 0; G.player.hand = [Object.assign({}, getCardData("wisp"), {uid: uid()})];');
+    ev('playCard(G.player.hand[0], 0)');
+    ok('法力不足时点击卡牌会说明原因', /法力不足/.test(toastText()), toastText());
+    ok('法力不足时卡牌仍在手上且法力不变',
+      ev('G.player.hand.length') === 1 && ev('G.player.mana') === 0,
+      ev('G.player.hand.length') + '/' + ev('G.player.mana'));
+    clearToasts();
+    ev('G.battle.isPlayerTurn = false; playCard(G.player.hand[0], 0); G.battle.isPlayerTurn = true;');
+    ok('非玩家回合操作给出提示', /不是你的回合/.test(toastText()), toastText());
+  } catch (e) {
+    ok('操作反馈接入真实路径', false, e.message);
+  }
+
+  // 19.3 点击无法攻击的随从 → 说明原因（冻结 / 刚上场 / 已攻击过）
+  try {
+    clearToasts();
+    ev('(function(){' +
+      'G.player.minions = [];' +
+      'var m = createMinion(getCardData("wisp"), true);' +
+      'm.turnPlayed = -1; m.attacksLeft = 0; m.canAttack = false;' +
+      'G.player.minions.push(m);' +
+      'renderBattle(true);' +
+    '})()');
+    const minionNode = d.querySelector('#player-minions .minion');
+    if (minionNode) minionNode.click();
+    const txt = toastText();
+    ok('点击无法攻击的随从会说明原因',
+      /攻击/.test(txt) || /上场/.test(txt) || /冻结/.test(txt), String(txt));
+  } catch (e) {
+    ok('无法攻击随从反馈', false, e.message);
+  }
+
+  // 19.4 确认弹窗：替代原生 confirm/alert；取消不清档，确认才清档并给 Toast
+  try {
+    clearToasts();
+    ev('localStorage.setItem(META_KEY, JSON.stringify({shards: 42, upgrades: {}}));' +
+      '_metaCache = null; _metaCacheRaw = null; showSettings(); resetMetaProgress();');
+    const opened = ev('document.getElementById("overlay-confirm").classList.contains("active")');
+    const notClearedYet = ev('localStorage.getItem(META_KEY) !== null');
+    ok('重置进度先弹确认弹窗、未立即清档', opened === true && notClearedYet === true,
+      String(opened) + '/' + String(notClearedYet));
+    ev('document.getElementById("overlay-confirm").querySelector(".overlay-btn").click();');
+    ok('取消确认不会清档',
+      ev('!document.getElementById("overlay-confirm").classList.contains("active")') === true &&
+        ev('localStorage.getItem(META_KEY) !== null') === true);
+    ev('resetMetaProgress(); document.getElementById("confirm-yes-btn").click();');
+    ok('确认后清空局外进度并给出成功提示',
+      ev('localStorage.getItem(META_KEY)') === null && /重置/.test(toastText()),
+      String(ev('localStorage.getItem(META_KEY)')) + ' / ' + toastText());
+    ev('closeSettings();');
+  } catch (e) {
+    ok('确认弹窗流程', false, e.message);
+  }
+
+  // 19.5 菜单存档摘要 + 地图「保存退出」
+  try {
+    ev('saveGame(); updateMainMenu();');
+    const summary = ev('(document.getElementById("menu-save-summary")||{}).textContent||""');
+    const visible = ev('(document.getElementById("menu-save-summary")||{}).style.display !== "none"');
+    ok('菜单「继续冒险」显示存档摘要（职业 / 幕 / 等级 / 生命 / 金币）',
+      visible === true && /Lv\./.test(summary) && /❤️/.test(summary) && /💰/.test(summary),
+      String(summary));
+    ev('showScreen("map"); saveAndExitToMenu();');
+    ok('地图「保存退出」回到主菜单且存档仍在',
+      ev('document.getElementById("screen-menu").classList.contains("active")') === true &&
+        ev('hasSave()') === true);
+  } catch (e) {
+    ok('存档摘要与保存退出', false, e.message);
+  }
+
+  // 19.6 结算页「再来一局」
+  try {
+    ev('showOverlay("overlay-gameover"); restartRun();');
+    ok('结算页「再来一局」关闭结算并回到职业选择',
+      ev('!document.getElementById("overlay-gameover").classList.contains("active")') === true &&
+        ev('document.getElementById("screen-class-select").classList.contains("active")') === true);
+  } catch (e) {
+    ok('再来一局', false, e.message);
+  }
+
+  // 19.7 键盘可达性：升级数字键、奖励数字键、Esc 行为
+  try {
+    ev('selectClass("mage"); applyStartingBonus(STARTING_BONUSES[0].id);');
+    await sleep(150);
+    ev('G.level = 1; G.xp = levelXpNeed(1) - 1; G.pendingPerks = 0; gainXp(2);');
+    const lvActive = ev('document.getElementById("overlay-levelup").classList.contains("active")');
+    dispatchKey('1');
+    ok('升级三选一支持数字键 1/2/3',
+      lvActive === true && ev('G.pendingPerks') === 0 &&
+        ev('!document.getElementById("overlay-levelup").classList.contains("active")') === true,
+      'active=' + String(lvActive) + ' pending=' + String(ev('G.pendingPerks')));
+  } catch (e) {
+    ok('升级数字键', false, e.message);
+  }
+
+  try {
+    ev('G.pendingPerks = 0; gainXp(levelXpNeed(G.level) + 1);');
+    dispatchKey('Escape');
+    const stillOpen = ev('document.getElementById("overlay-levelup").classList.contains("active")');
+    ev('chooseLevelUpPerk(0);');
+    ok('Esc 不会关闭必选的升级浮层（防软锁）', stillOpen === true, String(stillOpen));
+  } catch (e) {
+    ok('升级浮层 Esc 防软锁', false, e.message);
+  }
+
+  try {
+    ev('showSettings();');
+    dispatchKey('Escape');
+    ok('Esc 可关闭设置面板',
+      ev('!document.getElementById("overlay-settings").classList.contains("active")') === true);
+  } catch (e) {
+    ok('Esc 关闭设置', false, e.message);
+  }
+
+  try {
+    ev('(function(){' +
+      'var c = document.getElementById("reward-cards"); c.replaceChildren();' +
+      'window.__kbPick = -1;' +
+      'for (var i = 0; i < 3; i++) { (function(n) {' +
+        'var el = document.createElement("div"); el.className = "reward-type-card";' +
+        'el.onclick = function(){ window.__kbPick = n; }; c.appendChild(el);' +
+      '})(i); }' +
+      'showOverlay("overlay-reward");' +
+    '})()');
+    dispatchKey('2');
+    ok('奖励三选一支持数字键选择', ev('window.__kbPick') === 1, String(ev('window.__kbPick')));
+    ev('hideOverlay("overlay-reward"); document.getElementById("reward-cards").replaceChildren();');
+  } catch (e) {
+    ok('奖励数字键', false, e.message);
+  }
+
+  // 19.9 「自动战斗日志」开关真实生效（此前该设置只落盘、没有任何消费点）
+  try {
+    ev('SETTINGS.autolog = false; saveSettings();');
+    ev('startBattle("normal")');
+    await sleep(220);
+    const offClosed = ev('document.getElementById("battle-log").classList.contains("closed")');
+    const offText = ev('document.getElementById("log-toggle-text").textContent');
+    ev('toggleBattleLog();');
+    const manualOpen = ev('!document.getElementById("battle-log").classList.contains("closed")');
+    const openText = ev('document.getElementById("log-toggle-text").textContent');
+    ev('SETTINGS.autolog = true; saveSettings();');
+    ev('startBattle("normal")');
+    await sleep(220);
+    const onOpen = ev('!document.getElementById("battle-log").classList.contains("closed")');
+    ok('「自动战斗日志」关闭时战斗日志默认折叠', offClosed === true, String(offClosed));
+    ok('日志按钮文案随展开状态切换（走 i18n key）',
+      offText === ev('t("battle.log_show")') && openText === ev('t("battle.log_toggle")'),
+      offText + ' / ' + openText);
+    ok('战斗中点日志按钮可临时展开', manualOpen === true, String(manualOpen));
+    ok('「自动战斗日志」开启后新战斗自动展开', onOpen === true, String(onOpen));
+    // 恢复默认设置，避免影响后续断言
+    ev('SETTINGS.autolog = false; saveSettings(); applyBattleLogSetting();');
+  } catch (e) {
+    ok('自动战斗日志开关', false, e.message);
+  }
+
+  // 19.10 所有模板 onclick 都指向真实存在的函数（防「死按钮」回潮）
+  try {
+    const deadHandlers = JSON.parse(ev('(function(){' +
+      'var missing = [];' +
+      'document.querySelectorAll("[onclick]").forEach(function(el){' +
+        'var code = el.getAttribute("onclick") || "";' +
+        'var m = code.match(/^\\s*([A-Za-z_$][\\w$]*)\\s*\\(/);' +
+        'if (!m) return;' +
+        'if (typeof window[m[1]] !== "function") missing.push(m[1]);' +
+      '});' +
+      'return JSON.stringify(missing);' +
+    '})()'));
+    ok('模板中所有 onclick 都绑定到已存在的函数（无死按钮）',
+      deadHandlers.length === 0, deadHandlers.slice(0, 8).join(','));
+  } catch (e) {
+    ok('onclick 死按钮扫描', false, e.message);
+  }
+
+  // 19.11 静态回归：业务代码不应再出现原生 alert / confirm（统一走页内确认弹窗）
+  const jsSourcesForNativeDialog = fs.readdirSync(path.join(ROOT, 'js'))
+    .filter((f) => f.endsWith('.js'))
+    .map((f) => fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'))
+    .join('\n')
+    .replace(/\/\*[\s\S]*?\*\//g, '')  // 去块注释
+    .replace(/\/\/[^\n]*/g, '');       // 去行注释
+  ok('业务代码不再使用原生 alert / confirm（统一走页内确认弹窗与 Toast）',
+    !/(^|[^A-Za-z0-9_.$])alert\s*\(/m.test(jsSourcesForNativeDialog) &&
+      !/(^|[^A-Za-z0-9_.$])confirm\s*\(/m.test(jsSourcesForNativeDialog));
+
+  // 收尾：清空提示与浮层，避免影响最终「无未捕获错误」判定
+  clearToasts();
+  ev('document.querySelectorAll(".overlay.active").forEach(function(o){o.classList.remove("active");});');
+
   // 交互后不应引入新的运行时错误（排除 jsdom 不支持的音频/动画噪声）
   const afterErrors = [...new Set(runtimeErrors)];
   ok('全流程无未捕获错误', afterErrors.length === 0, afterErrors.slice(0, 3).join(' | '));

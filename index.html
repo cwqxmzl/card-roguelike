@@ -2225,6 +2225,80 @@ html.animations-off .xp-fill { transition: none !important; }
   }
   .xp-fill { transition: none !important; }
 }
+
+/* ===================== ��25�֣������Ż���Toast / ȷ�ϵ��� / ����ɴ��ԣ� ===================== */
+
+/* --- ��������ʾ���ײ����У���� 3 �����Զ������� --- */
+.toast-layer {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+  pointer-events: none;
+  width: min(92vw, 520px);
+}
+.toast {
+  max-width: 100%;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #fff;
+  background: rgba(20,14,34,0.96);
+  border: 1px solid rgba(212,175,55,0.45);
+  box-shadow: 0 6px 22px rgba(0,0,0,0.55);
+  animation: toast-in 0.22s ease-out;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.toast-error { border-color: rgba(230,80,80,0.7); background: rgba(48,14,20,0.96); color: #ffb3b3; }
+.toast-success { border-color: rgba(90,200,120,0.65); background: rgba(12,40,24,0.96); color: #a8f0bf; }
+.toast.hide { opacity: 0; transform: translateY(6px); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
+html.animations-off .toast { animation: none !important; transition: none !important; }
+
+/* --- �˵��浵ժҪ --- */
+.menu-save-summary {
+  font-size: 12px;
+  color: #9a8fb8;
+  margin-top: -6px;
+  margin-bottom: 8px;
+  letter-spacing: 0.5px;
+}
+
+/* --- ȷ�ϵ��� --- */
+.overlay-btn.danger { border-color: #c0392b; color: #ff9a9a; background: rgba(120,20,30,0.35); }
+.overlay-btn.danger:hover { box-shadow: 0 0 15px rgba(192,57,43,0.5); }
+.confirm-panel { padding: 22px 24px; }
+.confirm-icon { font-size: 34px; margin-bottom: 8px; }
+.confirm-title { font-size: 17px; color: var(--gold); font-weight: bold; margin-bottom: 10px; }
+.confirm-desc { font-size: 13px; color: #bbb; line-height: 1.7; }
+
+/* --- ���̿ɴ��ԣ����̵���ʱ����ʾ���㻷������������֣� --- */
+button:focus-visible,
+.menu-btn:focus-visible,
+.overlay-btn:focus-visible,
+.difficulty-btn:focus-visible,
+.reward-type-card:focus-visible,
+.perk-card:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* �ƶ��ˣ�Toast ��Ҫѹס���㰴ť */
+@media (max-width: 640px) {
+  .toast-layer { bottom: calc(16px + env(safe-area-inset-bottom, 0px)); width: 94vw; }
+  .toast { font-size: 12px; padding: 8px 12px; }
+  .menu-save-summary { font-size: 11px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast { animation: none !important; transition: none !important; }
+}
 </style>
 
 </head>
@@ -2248,6 +2322,8 @@ html.animations-off .xp-fill { transition: none !important; }
     <div class="menu-subtitle" data-i18n="menu.subtitle">卡牌肉鸽冒险</div>
 
     <div id="menu-continue-btn" class="menu-btn" style="display:none;" onclick="continueRun()" data-i18n="menu.continue">继续冒险</div>
+
+    <div id="menu-save-summary" class="menu-save-summary" style="display:none;"></div>
 
     <div class="menu-btn" onclick="startNewRun()" data-i18n="menu.new_run">开始新冒险</div>
 
@@ -2364,6 +2440,8 @@ html.animations-off .xp-fill { transition: none !important; }
         <div class="map-stat relic-bar" id="map-relics"></div>
 
         <div class="menu-btn secondary" style="width:auto;padding:6px 16px;font-size:13px;margin:0;" onclick="viewDeck()" data-i18n="map.view_deck">查看牌组</div>
+
+        <div class="menu-btn secondary" style="width:auto;padding:6px 16px;font-size:13px;margin:0;" onclick="saveAndExitToMenu()" data-i18n="map.save_exit">💾 保存退出</div>
 
       </div>
 
@@ -2720,7 +2798,13 @@ html.animations-off .xp-fill { transition: none !important; }
 
     <div id="gameover-info" style="font-size:15px;color:#aaa;margin-bottom:20px;"></div>
 
-    <button class="overlay-btn" onclick="returnToMenu()" data-i18n="common.back_menu">返回主菜单</button>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+
+      <button class="overlay-btn" onclick="returnToMenu()" data-i18n="common.back_menu">返回主菜单</button>
+
+      <button class="overlay-btn green" onclick="restartRun()" data-i18n="common.retry">🔄 再来一局</button>
+
+    </div>
 
   </div>
 
@@ -2734,7 +2818,13 @@ html.animations-off .xp-fill { transition: none !important; }
 
     <div id="victory-info" style="font-size:16px;color:#aaa;margin-bottom:20px;">你征服了暗影裂境！</div>
 
-    <button class="overlay-btn green" onclick="returnToMenu()" data-i18n="common.back_menu">返回主菜单</button>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+
+      <button class="overlay-btn" onclick="returnToMenu()" data-i18n="common.back_menu">返回主菜单</button>
+
+      <button class="overlay-btn green" onclick="restartRun()" data-i18n="common.retry">🔄 再来一局</button>
+
+    </div>
 
   </div>
 
@@ -2942,6 +3032,8 @@ html.animations-off .xp-fill { transition: none !important; }
 
         <div data-i18n="settings.tip3">· 📚 查看抽牌堆 · 🗑️ 查看弃牌堆</div>
 
+        <div data-i18n="settings.tip4">· ⌨️ 数字键 1~9 打出手牌 · 升级/奖励浮层用 1/2/3 选择 · Esc 关闭面板</div>
+
       </div>
 
     </div>
@@ -3102,6 +3194,38 @@ html.animations-off .xp-fill { transition: none !important; }
       <div class="levelup-perks" id="levelup-perks"></div>
 
       <div class="levelup-hint" data-i18n="levelup.hint">每次升级三选一；部分祝福可以叠加，上限后不再出现</div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- Toast 反馈层（非阻塞；aria-live 供读屏软件播报操作结果） -->
+
+  <div id="toast-layer" class="toast-layer" aria-live="polite" aria-atomic="false"></div>
+
+
+
+  <!-- OVERLAY: CONFIRM（替代原生 confirm/alert） -->
+
+  <div id="overlay-confirm" class="overlay confirm-overlay" style="z-index:700;">
+
+    <div class="overlay-content confirm-panel" style="max-width:380px;text-align:center;">
+
+      <div class="confirm-icon">⚠️</div>
+
+      <div class="confirm-title" id="confirm-title" data-i18n="confirm.reset_title">重置所有局外进度？</div>
+
+      <div class="confirm-desc" id="confirm-desc" data-i18n="confirm.reset_desc">裂境碎晶与全部永久升级都会被清除，且无法撤销。</div>
+
+      <div style="display:flex;gap:10px;justify-content:center;margin-top:16px;">
+
+        <button class="overlay-btn" style="flex:1;" onclick="closeConfirm()" data-i18n="common.cancel">取消</button>
+
+        <button class="overlay-btn danger" id="confirm-yes-btn" style="flex:1;" onclick="confirmYes()" data-i18n="confirm.reset_yes">确认重置</button>
+
+      </div>
 
     </div>
 
@@ -4976,11 +5100,13 @@ const I18N_TEXTS = {
 
     // ---- 地图 / 战斗（仅静态控件；战斗内动态文案仍由战斗渲染层写中文） ----
     'map.view_deck': '查看牌组',
+    'map.save_exit': '💾 保存退出',
     'battle.end_turn': '结束回合',
     'battle.stats': '📊 统计',
     'battle.fast_forward': '⏩ 快进',
     'battle.surrender': '🏳️ 投降',
     'battle.log_toggle': '📜 收起日志',
+    'battle.log_show': '📜 战斗日志',
     'battle.stat_dealt': '⚔️ 造成伤害：',
     'battle.stat_taken': '💥 受到伤害：',
     'battle.stat_cards': '🃏 打出卡牌：',
@@ -4994,7 +5120,7 @@ const I18N_TEXTS = {
     'reward.skip': '跳过',
     'levelup.title': '等级提升！',
     'levelup.desc': '选择一项成长祝福，效果会立即生效',
-    'levelup.hint': '每次升级三选一；部分祝福可以叠加，达到上限后不再出现',
+    'levelup.hint': '每次升级三选一（可按 1 / 2 / 3 快捷选择）；部分祝福可以叠加，达到上限后不再出现',
 
     // ---- 商店 / 酒馆 / 宝箱 / 升级 / 删牌 / 换技能 ----
     'shop.title': '商店',
@@ -5082,6 +5208,7 @@ const I18N_TEXTS = {
     'settings.tip1': '· 长按/右键卡牌或随从 → 查看详情',
     'settings.tip2': '· 点击遗物图标 → 查看遗物效果',
     'settings.tip3': '· 📚 查看抽牌堆 · 🗑️ 查看弃牌堆',
+    'settings.tip4': '· ⌨️ 数字键 1~9 打出手牌 · 升级/奖励浮层用 1/2/3 选择 · Esc 关闭面板',
 
     // ---- 其它面板 ----
     'initial_reward.title': '开局祝福',
@@ -5096,6 +5223,11 @@ const I18N_TEXTS = {
     'common.close': '关闭',
     'common.back': '返回',
     'common.back_menu': '返回主菜单',
+    'common.retry': '🔄 再来一局',
+    // ---- 确认弹窗（替代原生 confirm/alert） ----
+    'confirm.reset_title': '重置所有局外进度？',
+    'confirm.reset_desc': '裂境碎晶与全部永久升级都会被清除，且无法撤销。',
+    'confirm.reset_yes': '确认重置',
   },
   en: {
     // ---- document / main menu ----
@@ -5145,11 +5277,13 @@ const I18N_TEXTS = {
 
     // ---- map / battle (static controls only) ----
     'map.view_deck': 'View Deck',
+    'map.save_exit': '💾 Save & Exit',
     'battle.end_turn': 'End Turn',
     'battle.stats': '📊 Stats',
     'battle.fast_forward': '⏩ Fast Forward',
     'battle.surrender': '🏳️ Surrender',
     'battle.log_toggle': '📜 Hide Log',
+    'battle.log_show': '📜 Battle Log',
     'battle.stat_dealt': '⚔️ Damage dealt: ',
     'battle.stat_taken': '💥 Damage taken: ',
     'battle.stat_cards': '🃏 Cards played: ',
@@ -5251,6 +5385,7 @@ const I18N_TEXTS = {
     'settings.tip1': '· Long-press / right-click a card or minion → details',
     'settings.tip2': '· Click a relic icon → relic effect',
     'settings.tip3': '· 📚 View draw pile · 🗑️ View discard pile',
+    'settings.tip4': '· ⌨️ Keys 1–9 play hand cards · 1/2/3 pick level-up or rewards · Esc closes panels',
 
     // ---- other panels ----
     'initial_reward.title': 'Starting Blessing',
@@ -5265,6 +5400,11 @@ const I18N_TEXTS = {
     'common.close': 'Close',
     'common.back': 'Back',
     'common.back_menu': 'Back to Main Menu',
+    'common.retry': '🔄 Play Again',
+    // ---- confirm dialog (replaces native confirm/alert) ----
+    'confirm.reset_title': 'Reset all meta progress?',
+    'confirm.reset_desc': 'All Rift Shards and permanent upgrades will be wiped. This cannot be undone.',
+    'confirm.reset_yes': 'Reset Progress',
   },
 };
 
@@ -6073,6 +6213,8 @@ function startBattle(type) {
   
   G.battle = { __epoch: ++battleEpoch, turn: 1, isPlayerTurn: true, turnPhase: 'player', log: [], targetingMode: null, selectedMinion: null, isHeroAttacker: false, heroCanAttack: false, ended: false, enemyType: type, safetyTimer: null, attackSafetyTimer: null, spellTargeting: null, battlecryTargeting: null, heroPowerTargeting: null, firstCardPlayed: false, tutorialMsg: (isTut1 || isTut2) ? enemyData.tutorialMsg : null };
   G.battleStats = { dmgDealt: 0, dmgTaken: 0, cardsPlayed: 0, spellsCast: 0, minionsKilled: 0 };
+  // 每场战斗按「自动战斗日志」设置重置日志展开状态（战斗中手动切换只影响本场）
+  if (typeof applyBattleLogSetting === 'function') applyBattleLogSetting();
   
   // Start player turn
   startPlayerTurn();
@@ -6753,8 +6895,17 @@ function setEndTurnButtonState(state) {
 <!-- js/battle-play.js -->
 <script>
 function playCard(card, index) {
-  if (!G.battle.isPlayerTurn || G.battle.ended) return;
-  if (getCardCost(card) > G.player.mana) return;
+  if (!G.battle.isPlayerTurn || G.battle.ended) {
+    if (typeof showToast === 'function') showToast('现在不是你的回合', 'error');
+    return;
+  }
+  if (getCardCost(card) > G.player.mana) {
+    // 费用不足：给出明确原因（需要多少 / 当前多少），而不是点击后毫无反应
+    if (typeof showToast === 'function') {
+      showToast(`法力不足：${card.name} 需要 ${getCardCost(card)} 点法力（当前 ${G.player.mana}）`, 'error');
+    }
+    return;
+  }
   // 连锁计数在打出时递增（结算在卡牌效果之后）
 
   // For targeted cards, enter targeting mode WITHOUT spending mana yet
@@ -6769,6 +6920,7 @@ function playCard(card, index) {
     // 只能靠 Esc / 点击空白处退出（战吼牌在同一位置已有同类检查）。
     if (!hasSpellTargets(card)) {
       addBattleLog(`没有可选目标，无法施放 ${card.name}`, 'system');
+      if (typeof showToast === 'function') showToast(`没有可选目标，无法施放 ${card.name}`, 'error');
       renderBattle();
       return;
     }
@@ -6781,6 +6933,7 @@ function playCard(card, index) {
   // Board full: refuse to summon before spending mana (keeps hand order intact)
   if (card.type === 'minion' && G.player.minions.length >= GAME_CONFIG.battle.maxMinions) {
     addBattleLog('战场已满，无法召唤更多随从', 'system');
+    if (typeof showToast === 'function') showToast('战场已满，无法召唤更多随从', 'error');
     return;
   }
 
@@ -8557,9 +8710,20 @@ function getPreviewIntentText() {
 
 // ===================== HERO POWER =====================
 function useHeroPower() {
-  if (!G.battle.isPlayerTurn || G.battle.ended) return;
-  if (G.player.heroPower.used) return;
-  if (G.player.mana < G.player.heroPower.cost) return;
+  if (!G.battle.isPlayerTurn || G.battle.ended) {
+    if (typeof showToast === 'function') showToast('现在不是你的回合', 'error');
+    return;
+  }
+  if (G.player.heroPower.used) {
+    if (typeof showToast === 'function') showToast('本回合已经使用过英雄技能', 'error');
+    return;
+  }
+  if (G.player.mana < G.player.heroPower.cost) {
+    if (typeof showToast === 'function') {
+      showToast(`法力不足：英雄技能需要 ${G.player.heroPower.cost} 点法力（当前 ${G.player.mana}）`, 'error');
+    }
+    return;
+  }
 
   const type = G.player.heroPower.type;
 
@@ -8591,6 +8755,7 @@ function useHeroPower() {
         addBattleLog(`你使用了英雄技能：${G.player.heroPower.name}，召唤一个1/1白银之手新兵`, 'player');
       } else {
         addBattleLog('战场已满，英雄技能无效', 'system');
+        if (typeof showToast === 'function') showToast('战场已满，英雄技能无法召唤随从', 'error');
         G.player.mana += G.player.heroPower.cost;
         G.player.heroPower.used = false;
         return;
@@ -8620,6 +8785,7 @@ function useHeroPower() {
         addBattleLog(`你使用了英雄技能：${G.player.heroPower.name}，召唤一个1/1冲锋幽灵狼`, 'player');
       } else {
         addBattleLog('战场已满，英雄技能无效', 'system');
+        if (typeof showToast === 'function') showToast('战场已满，英雄技能无法召唤随从', 'error');
         G.player.mana += G.player.heroPower.cost;
         G.player.heroPower.used = false;
         return;
@@ -9068,6 +9234,17 @@ function applyMinionDynamic(node, m, isPlayer) {
   // 攻击：玩家随从
   if (isPlayer && m.canAttack && m.attacksLeft > 0 && G.battle.isPlayerTurn && !G.battle.targetingMode) {
     node.onclick = () => selectAttacker(node.__m);
+  } else if (isPlayer && G.battle.isPlayerTurn && !G.battle.targetingMode) {
+    // 无法攻击时给出原因（冻结 / 刚上场 / 已攻击过），避免「点了没反应」
+    node.onclick = () => {
+      const mm = node.__m;
+      let reason;
+      if (mm.frozen) reason = '随从被冻结，本回合无法攻击';
+      else if (mm.turnPlayed === G.battle.turn && !mm.charge) reason = '随从本回合刚上场，下回合才能攻击';
+      else if (mm.attacksLeft <= 0) reason = '该随从本回合已经攻击过了';
+      else reason = '这个随从现在无法攻击';
+      if (typeof showToast === 'function') showToast(reason, 'error');
+    };
   }
   // 指向目标（随从攻击）
   if (G.battle.targetingMode === 'target' && G.battle.selectedMinion) {
@@ -9686,6 +9863,32 @@ function heroAttack(target) {
 // ===================== BATTLE LOG =====================
 let logOpen = true;
 
+// 把设置面板的「自动战斗日志」真正消费掉（此前该开关只存 localStorage、没有任何消费点，
+// 属于「点了没反应」的空转开关）。开启：每场战斗开始自动展开日志；关闭：默认折叠，
+// 战斗中仍可点 📜 按钮临时展开（只影响本场，下场重新按设置来）。
+function applyBattleLogSetting() {
+  logOpen = !!(typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.autolog);
+  syncBattleLogUI();
+}
+
+// 同步日志展开状态与按钮文案（文案走 i18n，语言切换后不会残留中文）
+function syncBattleLogUI() {
+  const log = document.getElementById('battle-log');
+  if (log) {
+    log.classList.toggle('closed', !logOpen);
+    if (logOpen) log.scrollTop = log.scrollHeight;
+  }
+  const text = document.getElementById('log-toggle-text');
+  if (text) {
+    // 两个 key 都写成字面量调用：i18n 的「死 key」静态扫描按 t('key') 字面量统计消费者
+    if (typeof t === 'function') {
+      text.textContent = logOpen ? t('battle.log_toggle') : t('battle.log_show');
+    } else {
+      text.textContent = logOpen ? '📜 收起日志' : '📜 战斗日志';
+    }
+  }
+}
+
 function addBattleLog(msg, type) {
   if (!G.battle || !G.battle.log) return;
   G.battle.log.push({ msg, type: type || 'system' });
@@ -9695,16 +9898,12 @@ function addBattleLog(msg, type) {
 
 function toggleBattleLog() {
   logOpen = !logOpen;
-  const log = document.getElementById('battle-log');
-  const text = document.getElementById('log-toggle-text');
+  syncBattleLogUI();
   if (logOpen) {
-    log.classList.remove('closed');
-    text.textContent = '📜 收起日志';
-    log.scrollTop = log.scrollHeight;
-  } else {
-    log.classList.add('closed');
-    text.textContent = '📜 战斗日志';
+    const log = document.getElementById('battle-log');
+    if (log) log.scrollTop = log.scrollHeight;
   }
+  if (typeof playSfx === 'function') playSfx('click');
 }
 
 // 战斗日志渲染缓存：日志只会 push（并用 shift 截断到 25 条），因此可以增量追加：
@@ -10521,14 +10720,16 @@ function renderShop() {
     btn.className = 'shop-buy-btn';
     btn.textContent = '购买';
     btn.disabled = item.sold || G.gold < item.price;
+    if (!item.sold && G.gold < item.price) btn.title = '金币不足（需要 ' + item.price + '）';
     btn.onclick = () => {
       G.gold -= item.price;
       item.sold = true;
       G.player.deck.push({ ...item, uid: uid() });
+      if (typeof showToast === 'function') showToast('已购买：' + item.name, 'success');
       renderShop();
       renderMap();
     };
-    if (item.sold) { btn.textContent = '已售'; btn.disabled = true; }
+    if (item.sold) { btn.textContent = '已售'; btn.disabled = true; btn.title = '已售出'; }
     wrapper.appendChild(btn);
     cardFrag.appendChild(wrapper);
   });
@@ -10559,6 +10760,7 @@ function renderShop() {
   dBtn.className = 'shop-buy-btn';
   dBtn.textContent = '发现';
   dBtn.disabled = G.shopInventory.discoverSold || G.gold < G.shopInventory.discoverCost;
+  if (dBtn.disabled) dBtn.title = G.shopInventory.discoverSold ? '已购买' : '金币不足（需要 ' + G.shopInventory.discoverCost + '）';
   dBtn.onclick = () => {
     if (G.shopInventory.discoverSold || G.gold < G.shopInventory.discoverCost) return;
     hideOverlay('overlay-shop');
@@ -10567,6 +10769,7 @@ function renderShop() {
         G.gold -= G.shopInventory.discoverCost;
         G.shopInventory.discoverSold = true;
         G.player.deck.push({ ...card, uid: uid() });
+        if (typeof showToast === 'function') showToast('已获得：' + card.name, 'success');
       }
       showOverlay('overlay-shop');
       renderShop();
@@ -10609,15 +10812,17 @@ function renderShop() {
     btn.className = 'shop-buy-btn';
     btn.textContent = '购买';
     btn.disabled = item.sold || G.gold < item.price;
+    if (!item.sold && G.gold < item.price) btn.title = '金币不足（需要 ' + item.price + '）';
     btn.onclick = () => {
       G.gold -= item.price;
       item.sold = true;
       G.relics.push({ ...item });
       applyRelic(item);
+      if (typeof showToast === 'function') showToast('已获得遗物：' + item.name, 'success');
       renderShop();
       renderMap();
     };
-    if (item.sold) { btn.textContent = '已售'; btn.disabled = true; }
+    if (item.sold) { btn.textContent = '已售'; btn.disabled = true; btn.title = '已售出'; }
     wrapper.appendChild(btn);
     relicSection.appendChild(wrapper);
   });
@@ -10646,14 +10851,16 @@ function renderShop() {
   healBtn.className = 'shop-buy-btn';
   healBtn.textContent = '购买';
   healBtn.disabled = G.gold < G.shopInventory.healCost || G.player.hp >= G.player.maxHp;
+  if (healBtn.disabled) healBtn.title = G.player.hp >= G.player.maxHp ? '生命值已满' : '金币不足（需要 ' + G.shopInventory.healCost + '）';
   healBtn.onclick = () => {
     G.gold -= G.shopInventory.healCost;
     G.player.hp = Math.min(G.player.maxHp, G.player.hp + 15);
     G.shopInventory.healCost = 999;
+    if (typeof showToast === 'function') showToast('恢复了 15 点生命', 'success');
     renderShop();
     renderMap();
   };
-  if (G.shopInventory.healCost >= 999) { healBtn.textContent = '已用'; healBtn.disabled = true; }
+  if (G.shopInventory.healCost >= 999) { healBtn.textContent = '已用'; healBtn.disabled = true; healBtn.title = '本次商店已购买'; }
   healDiv.appendChild(healBtn);
   relicSection.appendChild(healDiv);
 
@@ -10686,6 +10893,7 @@ function renderShop() {
   const rBtn = document.createElement('button');
   rBtn.className = 'shop-buy-btn'; rBtn.textContent = '刷新';
   rBtn.disabled = G.gold < rerollCost;
+  if (rBtn.disabled) rBtn.title = '金币不足（需要 ' + rerollCost + '）';
   rBtn.onclick = () => rerollShop();
   rerollDiv.appendChild(rBtn);
   svcSection.appendChild(rerollDiv);
@@ -10710,6 +10918,7 @@ function renderShop() {
   const rmBtn = document.createElement('button');
   rmBtn.className = 'shop-buy-btn'; rmBtn.textContent = '移除';
   rmBtn.disabled = G.shopInventory.removeSold || G.gold < G.shopInventory.removeCost;
+  if (rmBtn.disabled) rmBtn.title = G.shopInventory.removeSold ? '本次商店已使用' : '金币不足（需要 ' + G.shopInventory.removeCost + '）';
   rmBtn.onclick = () => shopRemoveCard();
   if (G.shopInventory.removeSold) { rmBtn.textContent = '已用'; rmBtn.disabled = true; }
   removeDiv.appendChild(rmBtn);
@@ -10720,7 +10929,10 @@ function renderShop() {
 
 function rerollShop() {
   const cost = GAME_CONFIG.shop.rerollBaseCost + G.shopInventory.rerollCount * GAME_CONFIG.shop.rerollIncrement;
-  if (G.gold < cost) return;
+  if (G.gold < cost) {
+    if (typeof showToast === 'function') showToast(`金币不足：刷新需要 ${cost} 金币（当前 ${G.gold}）`, 'error');
+    return;
+  }
   G.gold -= cost;
   G.shopInventory.rerollCount++;
   const pool = CARD_POOL.filter(c => {
@@ -10749,10 +10961,18 @@ function rerollShop() {
   }
   renderShop();
   renderMap();
+  if (typeof showToast === 'function') showToast('商店已刷新', 'success');
 }
 
 function shopRemoveCard() {
-  if (G.shopInventory.removeSold || G.gold < G.shopInventory.removeCost) return;
+  if (G.shopInventory.removeSold || G.gold < G.shopInventory.removeCost) {
+    if (typeof showToast === 'function') {
+      showToast(G.shopInventory.removeSold
+        ? '本次商店的移除服务已经用过'
+        : `金币不足：移除卡牌需要 ${G.shopInventory.removeCost} 金币（当前 ${G.gold}）`, 'error');
+    }
+    return;
+  }
   hideOverlay('overlay-shop');
   const container = document.getElementById('delete-cards');
   const frag = document.createDocumentFragment();
@@ -10778,6 +10998,7 @@ function shopRemoveCard() {
       G.shopInventory.removeSold = true;
       G.player.deck.splice(i, 1);
       log(`商店移除了 ${card.name}`);
+      if (typeof showToast === 'function') showToast('已移除卡牌：' + card.name, 'success');
       hideOverlay('overlay-delete');
       showOverlay('overlay-shop');
       renderShop();
@@ -11510,17 +11731,29 @@ function toggleSetting(key) {
   if (key === 'animations') {
     applyAnimationSetting();
   }
+  // 「自动战斗日志」在战斗中切换要立刻生效（否则又是一个「点了没反应」的开关）
+  if (key === 'autolog' && typeof applyBattleLogSetting === 'function') {
+    applyBattleLogSetting();
+  }
   playSfx('click');
 }
 
 function resetMetaProgress() {
-  if (!confirm('确定要重置所有局外进度吗？所有裂境碎晶和永久升级将被清除！')) return;
-  try { localStorage.removeItem(META_KEY); } catch(e) {}
-  _metaCache = null;
-  _metaCacheRaw = null;
-  updateMainMenu();
-  closeSettings();
-  alert('进度已重置');
+  // 不再使用原生 confirm()/alert()：阻塞主线程、样式不可控、移动端体验差。
+  // 改为页面内确认弹窗 + 非阻塞 Toast；确认后才真正清档。
+  if (typeof showConfirm !== 'function') return;
+  showConfirm(
+    typeof t === 'function' ? t('confirm.reset_title') : '重置所有局外进度？',
+    typeof t === 'function' ? t('confirm.reset_desc') : '裂境碎晶与全部永久升级都会被清除，且无法撤销。',
+    typeof t === 'function' ? t('confirm.reset_yes') : '确认重置',
+    function () {
+      try { localStorage.removeItem(META_KEY); } catch(e) { /* ignore */ }
+      _metaCache = null;
+      _metaCacheRaw = null;
+      updateMainMenu();
+      if (typeof showToast === 'function') showToast('局外进度已重置', 'success');
+    }
+  );
 }
 
 // ===================== SOUND EFFECTS =====================
@@ -12132,6 +12365,9 @@ function updateMainMenu() {
   if (continueBtn) {
     continueBtn.style.display = hasSave() ? '' : 'none';
   }
+  // 「继续冒险」下方显示存档摘要（职业 / 幕 / 等级 / 生命 / 金币）。
+  // 本函数在 ui-feedback.js 之前也可能被调用（模块加载顺序），用 typeof 守卫。
+  if (typeof updateMenuSaveSummary === 'function') updateMenuSaveSummary();
   const statsEl = document.getElementById('menu-stats');
   if (statsEl) {
     const meta = getMetaProgress();
@@ -12153,22 +12389,69 @@ showScreen('menu');
 
 // Keyboard shortcuts (desktop)
 document.addEventListener('keydown', (e) => {
-  // 必须处于真实战斗：地图界面的占位 G.battle 存在但 G.enemy 为空，
-  // 直接放行会导致 Enter/空格 触发 endTurn 访问 null.hp 报错。
-  if (!G || !G.battle || G.battle.ended || !G.enemy) return;
-  // 第15轮：数字键快速打出手牌（避开输入框）
   const tag = (e.target && e.target.tagName) || '';
-  if (tag !== 'INPUT' && tag !== 'TEXTAREA' && G.battle.isPlayerTurn && !G.battle.targetingMode) {
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || !!(e.target && e.target.isContentEditable);
+  const digit = /^[1-3]$/.test(e.key) ? parseInt(e.key, 10) : 0;
+
+  // 1) 升级三选一：1/2/3 直接选择（任何界面优先；浮层打开时必须支持键盘）
+  if (!typing && digit && typeof chooseLevelUpPerk === 'function') {
+    const lvOverlay = document.getElementById('overlay-levelup');
+    if (lvOverlay && lvOverlay.classList.contains('active')) {
+      e.preventDefault();
+      chooseLevelUpPerk(digit - 1);
+      return;
+    }
+  }
+
+  // 2) 奖励类型三选一：1/2/3 选择「卡牌包 / 主动宝藏 / 被动宝藏」
+  if (!typing && digit) {
+    const rewardOverlay = document.getElementById('overlay-reward');
+    if (rewardOverlay && rewardOverlay.classList.contains('active')) {
+      const typeCards = rewardOverlay.querySelectorAll('#reward-cards .reward-type-card');
+      if (typeCards.length >= 3) {
+        e.preventDefault();
+        typeCards[digit - 1].click();
+        return;
+      }
+    }
+  }
+
+  // 3) Esc：战斗中优先取消指向（原有语义），其次关闭「可安全关闭」的浮层
+  //    （设置 / 规则 / 成就 / 每日 / 圣所 / 牌组 / 投降 / 详情）。
+  //    升级与奖励是必选流程，不在可关列表里，避免把玩家关进软锁。
+  if (e.key === 'Escape' && G && G.battle && !G.battle.ended && G.battle.targetingMode) {
+    G.battle.targetingMode = null;
+    G.battle.selectedMinion = null;
+    G.battle.spellTargeting = null;
+    G.battle.battlecryTargeting = null;
+    G.battle.heroPowerTargeting = null;
+    G.battle.isHeroAttacker = false;
+    renderBattle();
+    e.preventDefault();
+    return;
+  }
+  if (e.key === 'Escape' && typeof closeTopOverlay === 'function' && closeTopOverlay()) {
+    e.preventDefault();
+    return;
+  }
+
+  // 4) 战斗内快捷键：必须有真实战斗（地图界面的占位 G.battle 存在但 G.enemy 为空）
+  if (!G || !G.battle || G.battle.ended || !G.enemy) return;
+  if (typing) return;
+
+  // 数字键快速打出手牌（费用不足时由 playCard 给出 Toast 反馈，不再静默无响应）
+  if (G.battle.isPlayerTurn && !G.battle.targetingMode) {
     const num = parseInt(e.key, 10);
     if (num >= 1 && num <= 9) {
       const idx = num - 1;
-      if (G.player.hand[idx] && getCardCost(G.player.hand[idx]) <= G.player.mana) {
+      if (G.player.hand[idx]) {
         e.preventDefault();
         playCard(G.player.hand[idx], idx);
       }
       return;
     }
   }
+  // Esc 取消指向
   if (e.key === 'Escape') {
     if (G.battle.targetingMode) {
       G.battle.targetingMode = null;
@@ -12181,6 +12464,7 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
+  // Enter / 空格 结束回合
   if ((e.key === 'Enter' || e.key === ' ') && G.battle.isPlayerTurn && !G.battle.targetingMode) {
     e.preventDefault();
     endTurn();
@@ -12220,6 +12504,173 @@ if (SETTINGS.music) {
     document.removeEventListener('click', autoPlay);
   }, { once: true });
 }
+</script>
+
+<!-- js/ui-feedback.js -->
+<script>
+/* card-roguelike — ui-feedback module（体验层：Toast / 确认弹窗 / 菜单与退出）
+   Classic script loaded via <script src>; shares global scope with siblings.
+
+   设计要点：
+   - Toast 只做「非阻塞的操作反馈」：失败原因（法力不足 / 不是你的回合 / 金币不足）、
+     成功确认（购买 / 重置 / 已保存）。文本一律 textContent，绝不拼 innerHTML。
+   - 相同文本在 900ms 内只弹一次、同时最多 3 条，连续误点不会刷屏；动画关闭时不做淡出。
+   - 确认弹窗替代原生 confirm()/alert()：可定制文案、不阻塞页面、样式统一。
+   - 菜单「继续冒险」附带存档摘要，地图提供「保存并退出」，结算页提供「再来一局」。 */
+
+const TOAST_MAX_VISIBLE = 3;
+const TOAST_DEDUPE_MS = 900;
+let _toastLastText = '';
+let _toastLastAt = 0;
+
+// 非阻塞提示。type: 'info' | 'success' | 'error'（默认 info）
+function showToast(text, type) {
+  if (typeof text !== 'string') return false;
+  const msg = text.trim();
+  if (!msg) return false;
+  const layer = document.getElementById('toast-layer');
+  if (!layer) return false;
+  const now = Date.now();
+  // 相同提示短时间内只出现一次：连续点击「费用不够」的牌不会刷出一墙提示
+  if (msg === _toastLastText && now - _toastLastAt < TOAST_DEDUPE_MS) return false;
+  _toastLastText = msg;
+  _toastLastAt = now;
+
+  const kind = type === 'error' ? 'error' : (type === 'success' ? 'success' : 'info');
+  const el = document.createElement('div');
+  el.className = 'toast toast-' + kind;
+  el.setAttribute('role', 'status');
+  el.textContent = msg;
+  layer.appendChild(el);
+  while (layer.children.length > TOAST_MAX_VISIBLE) layer.removeChild(layer.firstChild);
+
+  const animated = !(typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.animations === false);
+  setTimeout(() => {
+    if (!el.parentNode) return;
+    if (animated) {
+      el.classList.add('hide');
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 260);
+    } else {
+      el.remove();
+    }
+  }, animated ? 2400 : 1500);
+  return true;
+}
+
+// ===================== 确认弹窗 =====================
+let _confirmHandler = null;
+
+function showConfirm(title, desc, confirmLabel, onConfirm) {
+  const overlay = document.getElementById('overlay-confirm');
+  if (!overlay) return false;
+  const titleEl = document.getElementById('confirm-title');
+  const descEl = document.getElementById('confirm-desc');
+  const yesBtn = document.getElementById('confirm-yes-btn');
+  if (titleEl) titleEl.textContent = String(title || '');
+  if (descEl) descEl.textContent = String(desc || '');
+  if (yesBtn) yesBtn.textContent = String(confirmLabel || '确认');
+  _confirmHandler = (typeof onConfirm === 'function') ? onConfirm : null;
+  showOverlay('overlay-confirm');
+  return true;
+}
+
+function closeConfirm() {
+  _confirmHandler = null;
+  hideOverlay('overlay-confirm');
+}
+
+function confirmYes() {
+  const fn = _confirmHandler;
+  _confirmHandler = null;
+  hideOverlay('overlay-confirm');
+  if (!fn) return;
+  try {
+    fn();
+  } catch (e) {
+    // 确认回调里的异常不能把页面卡住：记录到诊断（测试会断言 DIAG 为空）
+    if (typeof DIAG !== 'undefined') DIAG.error('confirm', e);
+  }
+}
+
+// ===================== 菜单 / 退出 / 重开 =====================
+// 「继续冒险」旁边显示存档摘要：职业 · 幕 · 等级 · 生命 · 金币，让玩家知道会回到哪里
+function updateMenuSaveSummary() {
+  const el = document.getElementById('menu-save-summary');
+  if (!el) return;
+  let state = null;
+  try { state = (typeof loadGame === 'function') ? loadGame() : null; } catch (e) { state = null; }
+  if (!state || !state.player) {
+    el.textContent = '';
+    el.style.display = 'none';
+    return;
+  }
+  const cls = (typeof CLASSES !== 'undefined' && CLASSES[state.selectedClass])
+    ? CLASSES[state.selectedClass].name : String(state.selectedClass || '');
+  const actIdx = Math.max(0, Math.floor(Number(state.act)) || 0);
+  let actName;
+  if (typeof ACT_NAMES !== 'undefined' && ACT_NAMES[actIdx]) actName = ACT_NAMES[actIdx];
+  else if (actIdx >= 3) actName = '无尽轮回';
+  else if (actIdx === 0) actName = '第一幕';
+  else actName = '第' + (actIdx + 1) + '幕';
+  const hp = Math.max(0, Math.floor(Number(state.player.hp)) || 0);
+  const maxHp = Math.max(0, Math.floor(Number(state.player.maxHp)) || 0);
+  const lv = Math.max(1, Math.floor(Number(state.level)) || 1);
+  const gold = Math.max(0, Math.floor(Number(state.gold)) || 0);
+  el.textContent = `继续：${cls} · ${actName} · Lv.${lv} · ❤️${hp}/${maxHp} · 💰${gold}`;
+  el.style.display = '';
+}
+
+// 安全可关闭的浮层（按「最上层优先」的顺序尝试）。升级三选一 / 奖励 / 事件等
+// 属于流程必选项，故意不在这里，避免 Esc 把玩家关进软锁。
+const SAFE_OVERLAY_CLOSERS = [
+  ['overlay-confirm', function () { closeConfirm(); }],
+  ['overlay-card-detail', function () { closeCardDetail(); }],
+  ['overlay-surrender', function () { hideOverlay('overlay-surrender'); }],
+  ['overlay-settings', function () { closeSettings(); }],
+  ['overlay-rules', function () { closeRules(); }],
+  ['overlay-achievements', function () { closeAchievements(); }],
+  ['overlay-daily', function () { hideOverlay('overlay-daily'); }],
+  ['overlay-meta-shop', function () { closeMetaShop(); }],
+  ['overlay-deck', function () { closeDeckView(); }],
+  ['overlay-tutorial', function () { skipTutorial(); }],
+];
+
+// Esc 关闭最上层的「可安全关闭」浮层；返回是否关闭了东西
+function closeTopOverlay() {
+  for (let i = 0; i < SAFE_OVERLAY_CLOSERS.length; i++) {
+    const id = SAFE_OVERLAY_CLOSERS[i][0];
+    const el = document.getElementById(id);
+    if (!el || !el.classList.contains('active')) continue;
+    try {
+      SAFE_OVERLAY_CLOSERS[i][1]();
+    } catch (e) {
+      if (typeof DIAG !== 'undefined') DIAG.error('overlay-close', e);
+    }
+    return true;
+  }
+  return false;
+}
+
+// 地图「保存并退出」：非破坏性，随时可回来继续
+function saveAndExitToMenu() {
+  if (!G) return false;
+  if (typeof saveGame === 'function') saveGame();
+  showToast('进度已保存，可随时继续冒险', 'success');
+  if (typeof updateMainMenu === 'function') updateMainMenu();
+  if (typeof showScreen === 'function') showScreen('menu');
+  if (typeof SETTINGS !== 'undefined' && SETTINGS && SETTINGS.music && typeof playMusic === 'function') playMusic('menu');
+  return true;
+}
+
+// 结算页「再来一局」：清掉存档直接回到职业选择
+function restartRun() {
+  hideOverlay('overlay-gameover');
+  hideOverlay('overlay-victory');
+  if (typeof startNewRun === 'function') startNewRun();
+}
+
+// 本模块在 meta.js 之后加载：补一次菜单刷新，让首屏「继续冒险」就带存档摘要
+if (typeof updateMainMenu === 'function') updateMainMenu();
 </script>
 
 <!-- js/progression.js -->
@@ -12456,6 +12907,15 @@ function showLevelUp() {
     const rarity = (perk.rarity === 'rare' || perk.rarity === 'epic') ? perk.rarity : 'common';
     card.className = 'reward-type-card perk-card perk-rarity-' + rarity;
     card.setAttribute('data-perk-id', perk.id);
+    // 键盘可达：Tab 聚焦后 Enter / 空格选择（数字键 1/2/3 由 meta.js 的全局键盘处理器负责）
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+    card.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        chooseLevelUpPerk(perk.id);
+      }
+    });
     if (SETTINGS && SETTINGS.animations) card.style.animationDelay = (i * 90) + 'ms';
     const stacks = perk.kind === 'stat' ? perkStacks(perk.effect) : 0;
     const maxStacks = perk.maxStacks || 0;
@@ -12817,24 +13277,41 @@ function startCustomSeed(seedStr) {
 function importSeed() {
   const input = document.getElementById('seed-input');
   if (!input || !input.value.trim()) {
-    alert('请输入种子码');
+    if (typeof showToast === 'function') showToast('请输入种子码', 'error');
+    if (input) input.focus();
     return;
   }
   const seedStr = input.value.trim().toUpperCase();
   if (seedStr.length < 4) {
-    alert('种子码至少4个字符');
+    if (typeof showToast === 'function') showToast('种子码至少 4 个字符', 'error');
+    input.focus();
     return;
   }
   startCustomSeed(seedStr);
 }
 
+// 无 Clipboard API（file:// / 旧浏览器 / 非安全上下文）时的兜底：
+// 把种子码填进输入框并全选，玩家可以直接 Ctrl+C；不再弹 prompt 阻塞页面。
+function _fallbackCopySeed(seedStr) {
+  const input = document.getElementById('seed-input');
+  if (input) {
+    input.value = seedStr;
+    input.focus();
+    try { input.select(); } catch (e) { /* ignore */ }
+  }
+  if (typeof showToast === 'function') showToast('种子码已填入输入框，请手动复制：' + seedStr);
+}
+
 function copyDailySeed() {
   const seedStr = generateShareSeed();
-  navigator.clipboard?.writeText(seedStr).then(() => {
-    alert(`种子码已复制：${seedStr}`);
-  }).catch(() => {
-    prompt('复制种子码：', seedStr);
-  });
+  const done = () => { if (typeof showToast === 'function') showToast('种子码已复制：' + seedStr, 'success'); };
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      navigator.clipboard.writeText(seedStr).then(done).catch(() => _fallbackCopySeed(seedStr));
+      return;
+    }
+  } catch (e) { /* 下面走兜底 */ }
+  _fallbackCopySeed(seedStr);
 }
 
 // ===================== ACHIEVEMENT SYSTEM =====================

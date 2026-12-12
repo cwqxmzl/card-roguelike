@@ -188,17 +188,29 @@ function toggleSetting(key) {
   if (key === 'animations') {
     applyAnimationSetting();
   }
+  // 「自动战斗日志」在战斗中切换要立刻生效（否则又是一个「点了没反应」的开关）
+  if (key === 'autolog' && typeof applyBattleLogSetting === 'function') {
+    applyBattleLogSetting();
+  }
   playSfx('click');
 }
 
 function resetMetaProgress() {
-  if (!confirm('确定要重置所有局外进度吗？所有裂境碎晶和永久升级将被清除！')) return;
-  try { localStorage.removeItem(META_KEY); } catch(e) {}
-  _metaCache = null;
-  _metaCacheRaw = null;
-  updateMainMenu();
-  closeSettings();
-  alert('进度已重置');
+  // 不再使用原生 confirm()/alert()：阻塞主线程、样式不可控、移动端体验差。
+  // 改为页面内确认弹窗 + 非阻塞 Toast；确认后才真正清档。
+  if (typeof showConfirm !== 'function') return;
+  showConfirm(
+    typeof t === 'function' ? t('confirm.reset_title') : '重置所有局外进度？',
+    typeof t === 'function' ? t('confirm.reset_desc') : '裂境碎晶与全部永久升级都会被清除，且无法撤销。',
+    typeof t === 'function' ? t('confirm.reset_yes') : '确认重置',
+    function () {
+      try { localStorage.removeItem(META_KEY); } catch(e) { /* ignore */ }
+      _metaCache = null;
+      _metaCacheRaw = null;
+      updateMainMenu();
+      if (typeof showToast === 'function') showToast('局外进度已重置', 'success');
+    }
+  );
 }
 
 // ===================== SOUND EFFECTS =====================
@@ -810,6 +822,9 @@ function updateMainMenu() {
   if (continueBtn) {
     continueBtn.style.display = hasSave() ? '' : 'none';
   }
+  // 「继续冒险」下方显示存档摘要（职业 / 幕 / 等级 / 生命 / 金币）。
+  // 本函数在 ui-feedback.js 之前也可能被调用（模块加载顺序），用 typeof 守卫。
+  if (typeof updateMenuSaveSummary === 'function') updateMenuSaveSummary();
   const statsEl = document.getElementById('menu-stats');
   if (statsEl) {
     const meta = getMetaProgress();
@@ -831,22 +846,69 @@ showScreen('menu');
 
 // Keyboard shortcuts (desktop)
 document.addEventListener('keydown', (e) => {
-  // 必须处于真实战斗：地图界面的占位 G.battle 存在但 G.enemy 为空，
-  // 直接放行会导致 Enter/空格 触发 endTurn 访问 null.hp 报错。
-  if (!G || !G.battle || G.battle.ended || !G.enemy) return;
-  // 第15轮：数字键快速打出手牌（避开输入框）
   const tag = (e.target && e.target.tagName) || '';
-  if (tag !== 'INPUT' && tag !== 'TEXTAREA' && G.battle.isPlayerTurn && !G.battle.targetingMode) {
+  const typing = tag === 'INPUT' || tag === 'TEXTAREA' || !!(e.target && e.target.isContentEditable);
+  const digit = /^[1-3]$/.test(e.key) ? parseInt(e.key, 10) : 0;
+
+  // 1) 升级三选一：1/2/3 直接选择（任何界面优先；浮层打开时必须支持键盘）
+  if (!typing && digit && typeof chooseLevelUpPerk === 'function') {
+    const lvOverlay = document.getElementById('overlay-levelup');
+    if (lvOverlay && lvOverlay.classList.contains('active')) {
+      e.preventDefault();
+      chooseLevelUpPerk(digit - 1);
+      return;
+    }
+  }
+
+  // 2) 奖励类型三选一：1/2/3 选择「卡牌包 / 主动宝藏 / 被动宝藏」
+  if (!typing && digit) {
+    const rewardOverlay = document.getElementById('overlay-reward');
+    if (rewardOverlay && rewardOverlay.classList.contains('active')) {
+      const typeCards = rewardOverlay.querySelectorAll('#reward-cards .reward-type-card');
+      if (typeCards.length >= 3) {
+        e.preventDefault();
+        typeCards[digit - 1].click();
+        return;
+      }
+    }
+  }
+
+  // 3) Esc：战斗中优先取消指向（原有语义），其次关闭「可安全关闭」的浮层
+  //    （设置 / 规则 / 成就 / 每日 / 圣所 / 牌组 / 投降 / 详情）。
+  //    升级与奖励是必选流程，不在可关列表里，避免把玩家关进软锁。
+  if (e.key === 'Escape' && G && G.battle && !G.battle.ended && G.battle.targetingMode) {
+    G.battle.targetingMode = null;
+    G.battle.selectedMinion = null;
+    G.battle.spellTargeting = null;
+    G.battle.battlecryTargeting = null;
+    G.battle.heroPowerTargeting = null;
+    G.battle.isHeroAttacker = false;
+    renderBattle();
+    e.preventDefault();
+    return;
+  }
+  if (e.key === 'Escape' && typeof closeTopOverlay === 'function' && closeTopOverlay()) {
+    e.preventDefault();
+    return;
+  }
+
+  // 4) 战斗内快捷键：必须有真实战斗（地图界面的占位 G.battle 存在但 G.enemy 为空）
+  if (!G || !G.battle || G.battle.ended || !G.enemy) return;
+  if (typing) return;
+
+  // 数字键快速打出手牌（费用不足时由 playCard 给出 Toast 反馈，不再静默无响应）
+  if (G.battle.isPlayerTurn && !G.battle.targetingMode) {
     const num = parseInt(e.key, 10);
     if (num >= 1 && num <= 9) {
       const idx = num - 1;
-      if (G.player.hand[idx] && getCardCost(G.player.hand[idx]) <= G.player.mana) {
+      if (G.player.hand[idx]) {
         e.preventDefault();
         playCard(G.player.hand[idx], idx);
       }
       return;
     }
   }
+  // Esc 取消指向
   if (e.key === 'Escape') {
     if (G.battle.targetingMode) {
       G.battle.targetingMode = null;
@@ -859,6 +921,7 @@ document.addEventListener('keydown', (e) => {
     }
     return;
   }
+  // Enter / 空格 结束回合
   if ((e.key === 'Enter' || e.key === ' ') && G.battle.isPlayerTurn && !G.battle.targetingMode) {
     e.preventDefault();
     endTurn();
