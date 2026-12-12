@@ -562,6 +562,8 @@ function renderRewardCards(cards, title) {
     wrapper.appendChild(btn);
     wrapper.onclick = () => {
       G.player.deck.push(card);
+      // M3 图鉴：战斗奖励选牌记为「已发现」
+      if (typeof markCodex === 'function') markCodex('card', card.id);
       addBattleLog(`获得了 ${card.name}`, 'system');
       hideOverlay('overlay-reward');
       completeNode();

@@ -81,6 +81,7 @@ function renderShop() {
       G.gold -= item.price;
       item.sold = true;
       G.player.deck.push({ ...item, uid: uid() });
+      if (typeof markCodex === 'function') markCodex('card', item.id);
       if (typeof showToast === 'function') showToast('已购买：' + item.name, 'success');
       renderShop();
       renderMap();
@@ -125,6 +126,7 @@ function renderShop() {
         G.gold -= G.shopInventory.discoverCost;
         G.shopInventory.discoverSold = true;
         G.player.deck.push({ ...card, uid: uid() });
+        if (typeof markCodex === 'function') markCodex('card', card.id);
         if (typeof showToast === 'function') showToast('已获得：' + card.name, 'success');
       }
       showOverlay('overlay-shop');

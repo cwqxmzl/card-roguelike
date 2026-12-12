@@ -333,6 +333,8 @@ const ACHIEVEMENTS = [
   // 通关类
   { id: 'first_victory', name: '初次通关', icon: '🏆', desc: '首次通关标准模式', hidden: false },
   { id: 'first_victory_hard', name: '硬核通关', icon: '💪', desc: '在困难难度下通关', hidden: false },
+  { id: 'first_victory_heroic', name: '英雄远征', icon: '👑', desc: '在英雄难度下通关五翼', hidden: false },
+  { id: 'first_victory_mythic', name: '神话终结', icon: '🌌', desc: '在神话难度下通关五翼', hidden: true },
   { id: 'first_victory_endless', name: '无尽征途', icon: '♾️', desc: '通关无限模式（3幕后继续）', hidden: false },
   { id: 'first_victory_sprint', name: '速度恶魔', icon: '⚡', desc: '通关极速模式', hidden: false },
   { id: 'all_classes', name: '全能大师', icon: '🎓', desc: '用全部9个职业各通关一次', hidden: false },

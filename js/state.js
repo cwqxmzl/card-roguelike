@@ -61,7 +61,11 @@ function initGame(classId, opts) {
 
   // Signature treasure (passive relic)
   const sig = PASSIVE_TREASURES.find(t => t.id === cls.signature);
-  if (sig) G.relics.push({ ...sig });
+  if (sig) {
+    G.relics.push({ ...sig });
+    // M3 图鉴：职业签名遗物也算「已发现」
+    if (typeof markCodex === 'function') markCodex('relic', sig.id);
+  }
 
   // Mode-based starting deck tuning
   const modeDeck = (G.mode === 'endless' ? ['card_drawer', 'card_drawer']
@@ -115,6 +119,8 @@ function startNewRun() {
 function showClassSelect() {
   showScreen('class-select');
   renderClassSelect();
+  // M3：难度按钮的锁定态 / 选中态由局外进度决定，每次进入选职业页都重算
+  if (typeof renderDifficultyButtons === 'function') renderDifficultyButtons();
 }
 
 function renderClassSelect() {
@@ -142,6 +148,8 @@ function renderClassSelect() {
     frag.appendChild(card);
   });
   container.replaceChildren(frag);
+  // M3：职业卡是 div，补 tabindex 后才能用 Tab / Enter 选择
+  if (typeof a11yEnhance === 'function') a11yEnhance(container);
 }
 
 function selectClass(classId) {

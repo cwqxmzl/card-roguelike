@@ -50,6 +50,8 @@
 
     <div class="menu-btn secondary" onclick="showAchievements()" data-i18n="menu.achievements">🏆 成就</div>
 
+    <div class="menu-btn secondary" onclick="showCodex()" data-i18n="menu.codex">📖 图鉴</div>
+
     <div class="menu-btn secondary" onclick="showMetaShop()" data-i18n="menu.meta_shop">💎 裂境圣所</div>
 
     <div class="menu-btn secondary" onclick="showSettings()" data-i18n="menu.settings">⚙️ 设置</div>
@@ -125,6 +127,10 @@
       <div class="difficulty-btn active" data-diff="normal" onclick="selectDifficulty('normal')" data-i18n="difficulty.normal">⚔️ 普通</div>
 
       <div class="difficulty-btn" data-diff="hard" onclick="selectDifficulty('hard')" data-i18n="difficulty.hard">💀 困难</div>
+
+      <div class="difficulty-btn locked" data-diff="heroic" onclick="selectDifficulty('heroic')" data-i18n="difficulty.heroic">👑 英雄</div>
+
+      <div class="difficulty-btn locked" data-diff="mythic" onclick="selectDifficulty('mythic')" data-i18n="difficulty.mythic">🌌 神话</div>
 
     </div>
 
@@ -1099,6 +1105,40 @@
         <button class="overlay-btn green" onclick="confirmBossIntro()" data-i18n="boss.fight">开 战</button>
 
       </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- OVERLAY: CODEX（冒险图鉴 / 收藏） -->
+
+  <div id="overlay-codex" class="overlay codex-overlay">
+
+    <div class="codex-panel">
+
+      <div class="codex-head">
+
+        <div class="overlay-title" data-i18n="codex.title">冒险图鉴</div>
+
+        <div class="codex-progress" id="codex-progress"></div>
+
+      </div>
+
+      <div class="codex-tabs" id="codex-tabs">
+
+        <button class="codex-tab active" data-tab="boss" onclick="setCodexTab('boss')" data-i18n="codex.tab_boss">首领</button>
+
+        <button class="codex-tab" data-tab="relic" onclick="setCodexTab('relic')" data-i18n="codex.tab_relic">遗物</button>
+
+        <button class="codex-tab" data-tab="card" onclick="setCodexTab('card')" data-i18n="codex.tab_card">卡牌</button>
+
+      </div>
+
+      <div class="codex-grid scrollable" id="codex-grid"></div>
+
+      <button class="overlay-btn" onclick="closeCodex()" data-i18n="common.back">返回</button>
 
     </div>
 

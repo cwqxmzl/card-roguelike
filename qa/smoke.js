@@ -2560,6 +2560,147 @@ async function main() {
   // 收尾：结束这场合成战斗，避免迟到定时器影响最终断言
   ev('if (G.battle) G.battle.ended = true; if (G.battle && G.battle.safetyTimer) { clearTimeout(G.battle.safetyTimer); }');
 
+  // ---------- 24. 冒险模式 2.0 M3：高阶难度 / 图鉴 / 键盘可达性 ----------
+  section('24. 冒险模式 2.0 M3（难度阶梯 / 图鉴 / 键盘）');
+
+  // 24.1 全新进度：英雄 / 神话锁定
+  ev('clearSave(); localStorage.removeItem(META_KEY); startNewRun();');
+  ok('难度按钮共 5 档', d.querySelectorAll('.difficulty-btn[data-diff]').length === 5,
+    String(d.querySelectorAll('.difficulty-btn[data-diff]').length));
+  ok('全新进度下英雄 / 神话均为锁定态',
+    d.querySelector('.difficulty-btn[data-diff="heroic"]').classList.contains('locked') &&
+      d.querySelector('.difficulty-btn[data-diff="mythic"]').classList.contains('locked'));
+  const difficultyBefore = ev('currentDifficulty');
+  ev('selectDifficulty("heroic")');
+  ok('未解锁时选择英雄难度被拒绝', ev('currentDifficulty') === difficultyBefore,
+    String(ev('currentDifficulty')));
+
+  // 24.2 真实通关一次普通难度 → 解锁英雄难度（并写入 meta.victories）
+  const standardVictory = JSON.parse(ev(
+    '(function(){' +
+      'localStorage.removeItem(ACHIEVEMENT_KEY);' +
+      'G.mode="standard"; G.act=4; G.difficulty="normal"; G.selectedClass="mage";' +
+      'G.dailyChallenge=false; G.challengeMods=[]; G.gold=0; G.relics=[]; G.level=1; G.xp=0; G.perks={}; G.pendingPerks=0;' +
+      'G.player.hp=60; G.player.maxHp=70;' +
+      'G.map={act:4,rows:[[],[]]};' +
+      'G.currentNode={id:"boss-standard-test",type:"boss",completed:false,available:true,row:0,connections:[]};' +
+      'completeNode();' +
+      'var meta=getMetaProgress();' +
+      'return JSON.stringify({standard:isAchievementUnlocked("first_victory"),' +
+        'heroicAch:isAchievementUnlocked("first_victory_heroic"),' +
+        'victories:meta.victories||0, heroicClears:meta.heroicClears||0});' +
+    '})()'
+  ));
+  ok('普通难度通关写入 victories 且不误发英雄通关成就',
+    standardVictory.standard === true && standardVictory.heroicAch === false && standardVictory.victories >= 1,
+    JSON.stringify(standardVictory));
+  ev('hideOverlay("overlay-victory");');
+
+  // 24.3 解锁后：英雄可选、神话仍锁定
+  ev('showClassSelect();');
+  ok('通关后英雄难度解锁、神话仍锁定',
+    !d.querySelector('.difficulty-btn[data-diff="heroic"]').classList.contains('locked') &&
+      d.querySelector('.difficulty-btn[data-diff="mythic"]').classList.contains('locked'));
+  ev('selectDifficulty("heroic")');
+  ok('解锁后可切换到英雄难度', ev('currentDifficulty') === 'heroic', String(ev('currentDifficulty')));
+  const diffBeforeMythic = ev('currentDifficulty');
+  ev('selectDifficulty("mythic")');
+  ok('神话难度仍需英雄通关（此处应被拒绝）', ev('currentDifficulty') === diffBeforeMythic,
+    String(ev('currentDifficulty')));
+
+  // 24.4 英雄难度真实进入对局：数值应用 + Boss 技能加速
+  ev('startNewRun(); selectDifficulty("heroic"); selectClass("mage"); hideOverlay("overlay-initial-reward");');
+  ok('开局记录英雄难度', ev('G.difficulty') === 'heroic', String(ev('G.difficulty')));
+  const heroicBoss = JSON.parse(ev(
+    '(function(){' +
+      'var boss=bossById(G.map.bossId);' +
+      'var baseEvery=boss.heroPower.every;' +
+      'startBattle("boss");' +
+      'return JSON.stringify({every:G.enemy.heroPower.every,base:baseEvery,maxHp:G.enemy.maxHp});' +
+    '})()'
+  ));
+  ok('英雄难度缩短 Boss 英雄技能触发间隔（every-1）',
+    heroicBoss.every === Math.max(1, heroicBoss.base - 1), JSON.stringify(heroicBoss));
+  ok('英雄难度 Boss 数据表未被污染（只改本场副本）',
+    ev('bossById(G.map.bossId).heroPower.every') === heroicBoss.base, String(ev('bossById(G.map.bossId).heroPower.every')));
+  ev('if (G.battle) { G.battle.ended = true; if (G.battle.safetyTimer) clearTimeout(G.battle.safetyTimer); }');
+
+  // 24.4b 英雄难度真实通关 → 解锁神话 + 神话 Boss 技能 every-2
+  const heroicVictory2 = JSON.parse(ev(
+    '(function(){' +
+      'localStorage.removeItem(ACHIEVEMENT_KEY);' +
+      'G.mode="standard"; G.act=4; G.difficulty="heroic"; G.selectedClass="mage";' +
+      'G.dailyChallenge=false; G.challengeMods=[]; G.gold=0; G.relics=[]; G.level=1; G.xp=0; G.perks={}; G.pendingPerks=0;' +
+      'G.player.hp=60; G.player.maxHp=70; G.map={act:4,rows:[[],[]]};' +
+      'G.currentNode={id:"boss-heroic-test",type:"boss",completed:false,available:true,row:0,connections:[]};' +
+      'completeNode(); var meta=getMetaProgress();' +
+      'return JSON.stringify({heroic:isAchievementUnlocked("first_victory_heroic"),' +
+        'mythic:isAchievementUnlocked("first_victory_mythic"),heroicClears:meta.heroicClears||0});' +
+    '})()'
+  ));
+  ok('英雄难度通关解锁「英雄远征」且不误发神话成就',
+    heroicVictory2.heroic === true && heroicVictory2.mythic === false, JSON.stringify(heroicVictory2));
+  ok('英雄通关写入 meta.heroicClears', heroicVictory2.heroicClears >= 1, JSON.stringify(heroicVictory2));
+  ev('hideOverlay("overlay-victory"); showClassSelect();');
+  ok('英雄通关后神话难度解锁',
+    !d.querySelector('.difficulty-btn[data-diff="mythic"]').classList.contains('locked'));
+  ev('selectDifficulty("mythic")');
+  ok('神话难度可选中', ev('currentDifficulty') === 'mythic', String(ev('currentDifficulty')));
+  const mythicBoss = JSON.parse(ev(
+    '(function(){' +
+      'var boss=bossForNode({}); var base=boss.heroPower.every;' +
+      'G.difficulty="mythic"; startBattle("boss");' +
+      'return JSON.stringify({every:G.enemy.heroPower.every,base:base,name:G.enemy.name});' +
+    '})()'
+  ));
+  ok('神话难度 Boss 英雄技能触发间隔缩短 2（下限 1）',
+    mythicBoss.every === Math.max(1, mythicBoss.base - 2), JSON.stringify(mythicBoss));
+  ev('if (G.battle) { G.battle.ended = true; if (G.battle.safetyTimer) clearTimeout(G.battle.safetyTimer); }');
+
+  // 24.5 图鉴：三页签 / 锁定态 / 发现后解锁 / Esc 关闭
+  // 先清掉前面测试可能遗留的浮层，保证 Esc 命中的就是图鉴（模拟真实用户只开一层浮层）
+  ev('document.querySelectorAll(".overlay.active").forEach(function(o){o.classList.remove("active");});');
+  ev('localStorage.removeItem(META_KEY); showCodex();');
+  ok('图鉴浮层打开', d.getElementById('overlay-codex').classList.contains('active'));
+  ok('首领页签渲染 15 名 Boss 且默认全部锁定',
+    d.querySelectorAll('#codex-grid .codex-entry').length === 15 &&
+      d.querySelectorAll('#codex-grid .codex-entry.locked').length === 15,
+    String(d.querySelectorAll('#codex-grid .codex-entry').length));
+  ev('setCodexTab("relic")');
+  const relicEntries = d.querySelectorAll('#codex-grid .codex-entry').length;
+  ok('遗物页签渲染全部遗物且初始锁定', relicEntries >= 60 &&
+    d.querySelectorAll('#codex-grid .codex-entry.locked').length === relicEntries, String(relicEntries));
+  ev('setCodexTab("card")');
+  ok('卡牌页签渲染全部卡牌且初始锁定',
+    d.querySelectorAll('#codex-grid .codex-entry').length === ev('CARD_POOL.length') &&
+      d.querySelectorAll('#codex-grid .codex-entry.locked').length === ev('CARD_POOL.length'),
+    String(d.querySelectorAll('#codex-grid .codex-entry').length));
+
+  ev('recordBossKill(BOSSES[0].id); markCodex("relic", RELICS[0].id); markCodex("card", CARD_POOL[0].id); setCodexTab("boss");');
+  ok('发现记录写入局外 meta 图鉴',
+    ev('!!(getMetaProgress().codex.relics[RELICS[0].id])') === true &&
+      ev('!!(getMetaProgress().codex.cards[CARD_POOL[0].id])') === true);
+  ok('图鉴首领页：已击杀 Boss 解锁且进度更新',
+    d.querySelectorAll('#codex-grid .codex-entry.locked').length === 14 &&
+      /1 \/ 15/.test(d.getElementById('codex-progress').textContent),
+    d.getElementById('codex-progress').textContent);
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  ok('Esc 可关闭图鉴', !d.getElementById('overlay-codex').classList.contains('active'));
+
+  // 24.6 键盘可达性：职业卡可 Tab 聚焦 + Enter 选择
+  ev('startNewRun();');
+  ok('职业卡补上 tabindex=0（可 Tab 聚焦）',
+    d.querySelector('#class-cards-container .class-card').getAttribute('tabindex') === '0');
+  const keyboardPick = ev('(function(){' +
+    'var card=document.querySelector("#class-cards-container .class-card");' +
+    'card.focus();' +
+    'return document.activeElement === card;' +
+  '})()');
+  d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+  ok('键盘 Enter 可触发职业卡选择（进入伙伴屏）',
+    keyboardPick === true && d.getElementById('screen-companion').classList.contains('active'),
+    JSON.stringify({ focused: keyboardPick, companion: d.getElementById('screen-companion').classList.contains('active') }));
+
   // 收尾：清空提示与浮层，避免影响最终「无未捕获错误」判定
   clearToasts();
   ev('document.querySelectorAll(".overlay.active").forEach(function(o){o.classList.remove("active");});');

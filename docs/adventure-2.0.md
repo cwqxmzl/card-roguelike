@@ -47,7 +47,7 @@
 |---|---|---|---|
 | M1 | 五翼数据 + 15 Boss + 冒险 Hub + Boss 入场/阶段演出 + 翼间结算 + 选职业界面重做 | ✅ 已完成（第 27 轮，提交 `6e04174`） | `npm test` 全绿；真浏览器截图无重叠；Hub/存档/读档/RNG 可复现 |
 | M2 | 战前构筑台 + 伙伴 + 异变三选一 | ✅ 已完成（第 28 轮） | 构筑流程可完成、卡组合法、伙伴/异变随存档携带、异变规则有真实战斗钩子 |
-| M3 | 表现层全面升级 + 英雄/神话难度 + 图鉴/收藏 + 可访问性 | ⬜ 待做 | 动画可关闭、键盘全流程、性能不超基线 |
+| M3 | 表现层全面升级 + 英雄/神话难度 + 图鉴/收藏 + 可访问性 | ✅ 已完成（第 29 轮） | 动画可关闭、键盘全流程、性能不超基线 |
 | M4 | 每周挑战 / 排行榜 / 成就扩展 / README 与站点更新 | ⬜ 待做 | CI 双平台绿、Pages 可玩 |
 
 ## 4. 数据契约
@@ -120,6 +120,22 @@ const ANOMALIES = [{
 约束：恰好 6 条，effect 只能是引擎已实现的规则枚举；每个 id 必须在实现层被消费（validate-data 会扫描）。
 实现：构筑确认后 `showAnomalyDraft()` 抽 3 选 1 写入 `G.anomaly`（进存档）；钩子分布在
 `startBattle`（法力/抽牌/护甲/敌方生命）、`onBattleWon`（金币/精英奖励）与 `saveMetaProgress`（碎晶倍率）。
+
+### 4.6 难度阶梯（M3）
+`DIFFICULTY_SETTINGS` 扩展为 5 档：easy / normal / hard / **heroic / mythic**。每档带
+`unlock: 'always' | 'victory' | 'heroic'`、`shardMult`、`bossPowerBonus`。
+- 英雄：通关一次任意难度解锁；敌方生命 ×1.3、攻击 ×1.18，Boss 英雄技能/阶段技能 `every-1`。
+- 神话：通关一次英雄难度解锁；生命 ×1.55、攻击 ×1.3，`every-2`。
+- `bossPowerBonus` 只改本场战斗副本（`G.enemy.heroPower/phases` 重新拷贝），不污染 BOSSES 数据表。
+- 通关计数写入 `meta.heroicClears / meta.mythicClears`；成就 `first_victory_heroic / first_victory_mythic`。
+
+### 4.7 图鉴 / 收藏与可访问性（M3）
+- `js/codex.js`：首领（meta.bossKills）、遗物（RELICS + PASSIVE_TREASURES 去重，meta.codex.relics）、
+  卡牌（CARD_POOL，meta.codex.cards）。`markCodex(kind,id)` 在构筑确认 / 奖励选牌 / 商店购卡 /
+  grantRelic / 签名遗物 / 伙伴被动处调用；图鉴只读 meta，不影响战斗数值。
+- 键盘可达性：`a11yEnhance(container)` 给 div 型可点击元素补 `tabindex=0 / role=button / data-a11y`，
+  全局 Enter/Space 触发点击；屏幕与浮层切换时自动重扫；Esc 可关闭图鉴（加入 SAFE_OVERLAY_CLOSERS）。
+- 表现层：屏幕淡入转场、焦点环、锁定难度与图鉴锁定态；全部动效受 `animations-off` / `prefers-reduced-motion` 控制。
 
 ## 5. 质量红线（沿用）
 - 只有 `js/rng.js` 可以出现 `Math.random`；Boss 选择必须走 `rng()`。

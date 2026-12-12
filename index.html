@@ -4049,6 +4049,333 @@ html.animations-off #screen-deckbuild.active .deckbuild-wrap {
 #screen-deckbuild.active ~ #toast-layer {
   bottom: calc(104px + env(safe-area-inset-bottom, 0px));
 }
+
+
+
+/* ============================================================
+   冒险模式 2.0 M3 —— 高阶难度 + 冒险图鉴 + 键盘焦点 + 屏幕转场
+   （只追加，不改既有规则）
+   ------------------------------------------------------------
+   · 选择器带 #screen-* / #overlay-* / [data-diff] 前缀，压过旧规则。
+   · 动效只用 transform / opacity；屏幕转场在 html.animations-off 与
+     prefers-reduced-motion: reduce 下关闭（见 H 节）。
+   · 分节：E 高阶难度 / F 冒险图鉴 / G 键盘焦点 / H 屏幕转场 / I 响应式。
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   E) 高阶难度按钮（英雄 / 神话）
+   锁定：降饱和 + 虚线边框 + not-allowed，hover 不发光不上浮；
+   选中：金→橙红（英雄）/ 紫→蓝（神话）渐变描边 + 轻微内发光。
+   ------------------------------------------------------------ */
+#screen-class-select .difficulty-btn.locked {
+  opacity: 0.55;
+  filter: grayscale(1);
+  border-style: dashed;
+  border-color: rgba(255,255,255,0.14);
+  background: rgba(0,0,0,0.22);
+  color: #8a849c;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+#screen-class-select .difficulty-btn.locked:hover,
+#screen-class-select .difficulty-btn.locked:focus-visible {
+  border-color: rgba(255,255,255,0.14);
+  background: rgba(0,0,0,0.22);
+  color: #8a849c;
+  box-shadow: none;
+  transform: none;
+}
+/* 英雄：金 → 橙红 */
+#screen-class-select .difficulty-btn[data-diff="heroic"].active {
+  border-color: transparent;
+  color: #ffe0b8;
+  background:
+    linear-gradient(180deg, rgba(58,30,20,0.92) 0%, rgba(26,14,12,0.94) 100%) padding-box,
+    linear-gradient(100deg, var(--gold-light) 0%, #ff8636 52%, #ff3b2f 100%) border-box;
+  box-shadow:
+    inset 0 0 16px rgba(255,120,50,0.18),
+    0 0 14px rgba(255,120,50,0.20);
+  text-shadow: 0 0 10px rgba(255,150,70,0.35);
+}
+/* 神话：紫 → 蓝 */
+#screen-class-select .difficulty-btn[data-diff="mythic"].active {
+  border-color: transparent;
+  color: #dcd0ff;
+  background:
+    linear-gradient(180deg, rgba(34,26,64,0.92) 0%, rgba(14,12,30,0.94) 100%) padding-box,
+    linear-gradient(100deg, #b57bff 0%, #7b6bff 45%, #4fa8ff 100%) border-box;
+  box-shadow:
+    inset 0 0 16px rgba(140,100,255,0.20),
+    0 0 14px rgba(120,110,255,0.22);
+  text-shadow: 0 0 10px rgba(150,130,255,0.40);
+}
+/* 已解锁但未选中的高阶难度，hover 只提亮描边，不抢 active 光效 */
+#screen-class-select .difficulty-btn[data-diff="heroic"]:hover:not(.active):not(.locked) {
+  border-color: rgba(255,134,54,0.60);
+  color: #ffcf8a;
+}
+#screen-class-select .difficulty-btn[data-diff="mythic"]:hover:not(.active):not(.locked) {
+  border-color: rgba(140,120,255,0.60);
+  color: #cfc2ff;
+}
+
+/* ------------------------------------------------------------
+   F) 冒险图鉴浮层（#overlay-codex）
+   面板最大 1120px / 88vh；head 同行；tabs 胶囊；grid 自适应列 + 滚动。
+   ------------------------------------------------------------ */
+#overlay-codex .codex-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 94vw);
+  max-width: 1120px;
+  max-height: 88vh;
+  min-height: 0;
+  padding: 24px 26px;
+  border-radius: 16px;
+  border: 1px solid rgba(212,175,55,0.42);
+  background: linear-gradient(168deg, rgba(34,23,56,0.98) 0%, rgba(10,6,20,0.99) 80%);
+  box-shadow:
+    0 24px 70px rgba(0,0,0,0.85),
+    0 0 36px rgba(212,175,55,0.08),
+    inset 0 0 40px rgba(120,70,180,0.06);
+}
+#overlay-codex .codex-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(212,175,55,0), rgba(240,208,96,0.85), rgba(212,175,55,0));
+  border-radius: 16px 16px 0 0;
+  pointer-events: none;
+}
+#overlay-codex .codex-panel { position: relative; }
+#overlay-codex .codex-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+#overlay-codex .codex-head .overlay-title {
+  margin: 0;
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-align: left;
+}
+#overlay-codex .codex-progress {
+  flex: 0 0 auto;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(212,175,55,0.30);
+  background: rgba(0,0,0,0.38);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.05);
+  color: #c8b98f;
+  font-size: 12.5px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#overlay-codex .codex-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  margin: 12px 0 10px;
+}
+#overlay-codex .codex-tab {
+  padding: 5px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.28);
+  color: #a49bbd;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+#overlay-codex .codex-tab:hover {
+  border-color: rgba(212,175,55,0.55);
+  color: var(--gold-light);
+}
+#overlay-codex .codex-tab.active {
+  border-color: rgba(212,175,55,0.72);
+  background: rgba(212,175,55,0.16);
+  color: var(--gold-light);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.10), 0 0 12px rgba(212,175,55,0.14);
+}
+#overlay-codex .codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  align-content: start;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 2px;
+  padding: 10px 6px 4px 2px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+#overlay-codex .codex-grid::-webkit-scrollbar { width: 6px; }
+#overlay-codex .codex-grid::-webkit-scrollbar-track { background: rgba(0,0,0,0.30); border-radius: 3px; }
+#overlay-codex .codex-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+#overlay-codex .codex-entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 10px 8px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.09);
+  background: linear-gradient(180deg, rgba(32,25,52,0.88) 0%, rgba(10,8,18,0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  text-align: center;
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+#overlay-codex .codex-entry:hover {
+  transform: translateY(-2px);
+  border-color: rgba(212,175,55,0.50);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.40), 0 0 10px rgba(212,175,55,0.10);
+}
+#overlay-codex .codex-entry-icon {
+  flex: 0 0 auto;
+  font-size: 32px;
+  line-height: 1.1;
+}
+#overlay-codex .codex-entry-name {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.3;
+  color: #e7e0f4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#overlay-codex .codex-entry-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  min-height: 2.9em;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #9b93b2;
+}
+#overlay-codex .codex-entry-meta {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #7f7696;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#overlay-codex .codex-entry.locked {
+  opacity: 0.45;
+  filter: grayscale(1);
+  cursor: default;
+}
+#overlay-codex .codex-entry.locked:hover {
+  transform: none;
+  border-color: rgba(255,255,255,0.09);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+}
+#overlay-codex .codex-panel > .overlay-btn {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-top: 14px;
+  padding: 8px 30px;
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------
+   G) 键盘可达性：统一焦点环（不删除既有 :focus-visible 规则，
+      只是把同一批可交互元素改成更亮的金色描边）
+   ------------------------------------------------------------ */
+[onclick]:focus-visible,
+[tabindex="0"]:focus-visible,
+.menu-btn:focus-visible,
+.difficulty-btn:focus-visible,
+.deck-filter:focus-visible,
+.codex-tab:focus-visible {
+  outline: 2px solid var(--gold-light);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------
+   H) 屏幕转场：只做 opacity + 轻微上移，不影响布局
+   ------------------------------------------------------------ */
+.screen.active {
+  animation: screenFadeIn 0.22s ease-out both;
+}
+@keyframes screenFadeIn {
+  0%   { opacity: 0; transform: translateY(6px) translateZ(0); }
+  100% { opacity: 1; transform: translateY(0) translateZ(0); }
+}
+html.animations-off .screen.active {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen.active { animation: none !important; }
+}
+
+/* ------------------------------------------------------------
+   I) 响应式：图鉴面板 94vw / tabs 横向滚动 / grid 2 列；
+      ≤900 难度行允许换行（桌面 1854 下 5 个按钮仍单行）
+   ------------------------------------------------------------ */
+@media (max-width: 900px) {
+  #screen-class-select .difficulty-select { flex-wrap: wrap; }
+}
+@media (max-width: 768px) {
+  #overlay-codex .codex-panel {
+    width: 94vw;
+    max-width: 94vw;
+    max-height: 90vh;
+    padding: 18px 16px 16px;
+  }
+  #overlay-codex .codex-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #overlay-codex .codex-head .overlay-title { font-size: 20px; }
+  #overlay-codex .codex-progress { padding: 4px 12px; font-size: 11.5px; }
+  #overlay-codex .codex-tabs {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 6px;
+    margin: 10px 0 8px;
+    padding-bottom: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  #overlay-codex .codex-tab { flex: 0 0 auto; padding: 4px 14px; }
+  #overlay-codex .codex-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px 4px 4px 2px;
+  }
+  #overlay-codex .codex-entry { padding: 8px 6px 6px; }
+  #overlay-codex .codex-entry-icon { font-size: 28px; }
+  #overlay-codex .codex-entry-name { font-size: 12px; }
+  #overlay-codex .codex-entry-desc { font-size: 10.5px; }
+  #overlay-codex .codex-entry-meta { font-size: 9.5px; }
+}
 </style>
 
 </head>
@@ -4080,6 +4407,8 @@ html.animations-off #screen-deckbuild.active .deckbuild-wrap {
     <div class="menu-btn secondary" onclick="showDailyChallenge()" data-i18n="menu.daily">📅 每日挑战</div>
 
     <div class="menu-btn secondary" onclick="showAchievements()" data-i18n="menu.achievements">🏆 成就</div>
+
+    <div class="menu-btn secondary" onclick="showCodex()" data-i18n="menu.codex">📖 图鉴</div>
 
     <div class="menu-btn secondary" onclick="showMetaShop()" data-i18n="menu.meta_shop">💎 裂境圣所</div>
 
@@ -4156,6 +4485,10 @@ html.animations-off #screen-deckbuild.active .deckbuild-wrap {
       <div class="difficulty-btn active" data-diff="normal" onclick="selectDifficulty('normal')" data-i18n="difficulty.normal">⚔️ 普通</div>
 
       <div class="difficulty-btn" data-diff="hard" onclick="selectDifficulty('hard')" data-i18n="difficulty.hard">💀 困难</div>
+
+      <div class="difficulty-btn locked" data-diff="heroic" onclick="selectDifficulty('heroic')" data-i18n="difficulty.heroic">👑 英雄</div>
+
+      <div class="difficulty-btn locked" data-diff="mythic" onclick="selectDifficulty('mythic')" data-i18n="difficulty.mythic">🌌 神话</div>
 
     </div>
 
@@ -5130,6 +5463,40 @@ html.animations-off #screen-deckbuild.active .deckbuild-wrap {
         <button class="overlay-btn green" onclick="confirmBossIntro()" data-i18n="boss.fight">开 战</button>
 
       </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- OVERLAY: CODEX（冒险图鉴 / 收藏） -->
+
+  <div id="overlay-codex" class="overlay codex-overlay">
+
+    <div class="codex-panel">
+
+      <div class="codex-head">
+
+        <div class="overlay-title" data-i18n="codex.title">冒险图鉴</div>
+
+        <div class="codex-progress" id="codex-progress"></div>
+
+      </div>
+
+      <div class="codex-tabs" id="codex-tabs">
+
+        <button class="codex-tab active" data-tab="boss" onclick="setCodexTab('boss')" data-i18n="codex.tab_boss">首领</button>
+
+        <button class="codex-tab" data-tab="relic" onclick="setCodexTab('relic')" data-i18n="codex.tab_relic">遗物</button>
+
+        <button class="codex-tab" data-tab="card" onclick="setCodexTab('card')" data-i18n="codex.tab_card">卡牌</button>
+
+      </div>
+
+      <div class="codex-grid scrollable" id="codex-grid"></div>
+
+      <button class="overlay-btn" onclick="closeCodex()" data-i18n="common.back">返回</button>
 
     </div>
 
@@ -7753,6 +8120,16 @@ const I18N_TEXTS = {
     'difficulty.easy': '😊 简单',
     'difficulty.normal': '⚔️ 普通',
     'difficulty.hard': '💀 困难',
+    'difficulty.heroic': '👑 英雄',
+    'difficulty.mythic': '🌌 神话',
+    'menu.codex': '📖 图鉴',
+    'codex.title': '冒险图鉴',
+    'codex.tab_boss': '首领',
+    'codex.tab_relic': '遗物',
+    'codex.tab_card': '卡牌',
+    'codex.locked': '未发现',
+    'codex.progress': '已收集 {0} / {1}',
+    'codex.kills': '击败 {0} 次',
     'mode.standard': '🗺️ 标准',
     'mode.endless': '♾️ 无限',
     'mode.sprint': '⚡ 极速',
@@ -7960,6 +8337,16 @@ const I18N_TEXTS = {
     'difficulty.easy': '😊 Easy',
     'difficulty.normal': '⚔️ Normal',
     'difficulty.hard': '💀 Hard',
+    'difficulty.heroic': '👑 Heroic',
+    'difficulty.mythic': '🌌 Mythic',
+    'menu.codex': '📖 Codex',
+    'codex.title': 'Adventure Codex',
+    'codex.tab_boss': 'Bosses',
+    'codex.tab_relic': 'Relics',
+    'codex.tab_card': 'Cards',
+    'codex.locked': 'Undiscovered',
+    'codex.progress': 'Collected {0} / {1}',
+    'codex.kills': 'Defeated {0}×',
     'mode.standard': '🗺️ Standard',
     'mode.endless': '♾️ Endless',
     'mode.sprint': '⚡ Sprint',
@@ -8251,7 +8638,11 @@ function initGame(classId, opts) {
 
   // Signature treasure (passive relic)
   const sig = PASSIVE_TREASURES.find(t => t.id === cls.signature);
-  if (sig) G.relics.push({ ...sig });
+  if (sig) {
+    G.relics.push({ ...sig });
+    // M3 图鉴：职业签名遗物也算「已发现」
+    if (typeof markCodex === 'function') markCodex('relic', sig.id);
+  }
 
   // Mode-based starting deck tuning
   const modeDeck = (G.mode === 'endless' ? ['card_drawer', 'card_drawer']
@@ -8305,6 +8696,8 @@ function startNewRun() {
 function showClassSelect() {
   showScreen('class-select');
   renderClassSelect();
+  // M3：难度按钮的锁定态 / 选中态由局外进度决定，每次进入选职业页都重算
+  if (typeof renderDifficultyButtons === 'function') renderDifficultyButtons();
 }
 
 function renderClassSelect() {
@@ -8332,6 +8725,8 @@ function renderClassSelect() {
     frag.appendChild(card);
   });
   container.replaceChildren(frag);
+  // M3：职业卡是 div，补 tabindex 后才能用 Tab / Enter 选择
+  if (typeof a11yEnhance === 'function') a11yEnhance(container);
 }
 
 function selectClass(classId) {
@@ -8517,11 +8912,20 @@ function generateMap(act) {
 // ===================== SCREEN MANAGEMENT =====================
 function showScreen(name) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById(`screen-${name}`).classList.add('active');
+  const screen = document.getElementById(`screen-${name}`);
+  screen.classList.add('active');
+  // M3：屏幕切换后把动态生成的 div 型按钮纳入 Tab 顺序
+  if (typeof a11yEnhance === 'function') a11yEnhance(screen);
 }
 
-function showOverlay(id) { document.getElementById(id).classList.add('active'); }
-function hideOverlay(id) { document.getElementById(id).classList.remove('active'); }
+function showOverlay(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('active');
+  // M3：浮层内的动态按钮（奖励 / 祝福 / 异变 / 图鉴）同样可键盘操作
+  if (typeof a11yEnhance === 'function') a11yEnhance(el);
+}
+function hideOverlay(id) { const el = document.getElementById(id); if (el) el.classList.remove('active'); }
 
 // ===================== MAP RENDERING =====================
 function renderMap() {
@@ -8623,6 +9027,8 @@ function renderMap() {
     frag.appendChild(rowDiv);
   });
   container.replaceChildren(frag);
+  // M3：地图节点是 div，补 tabindex 后可用键盘进入节点
+  if (typeof a11yEnhance === 'function') a11yEnhance(container);
   // 等级 / 经验条与地图同步刷新（等级 HUD 由 progression.js 统一渲染）
   if (typeof renderLevelHud === 'function') renderLevelHud();
 }
@@ -8729,6 +9135,8 @@ function completeNode() {
       trackEvent('difficulty_pick', G.difficulty || 'normal');
       if (!isAchievementUnlocked('first_victory')) unlockAchievement('first_victory');
       if (G.difficulty === 'hard' && !isAchievementUnlocked('first_victory_hard')) unlockAchievement('first_victory_hard');
+      if (G.difficulty === 'heroic' && !isAchievementUnlocked('first_victory_heroic')) unlockAchievement('first_victory_heroic');
+      if (G.difficulty === 'mythic' && !isAchievementUnlocked('first_victory_mythic')) unlockAchievement('first_victory_mythic');
       if (G.mode === 'sprint' && !isAchievementUnlocked('first_victory_sprint')) unlockAchievement('first_victory_sprint');
       if (G.player.hp <= 1 && !isAchievementUnlocked('low_hp_victory')) unlockAchievement('low_hp_victory');
       if (G.relics.length === 1 && !isAchievementUnlocked('no_relic_run')) unlockAchievement('no_relic_run');
@@ -8853,6 +9261,16 @@ function startBattle(type) {
   if (typeof hasAnomaly === 'function' && hasAnomaly('anomaly_omen')) {
     G.enemy.maxHp = Math.floor(G.enemy.maxHp * 1.1);
     G.enemy.hp = G.enemy.maxHp;
+  }
+  // M3 高阶难度：Boss 英雄技能 / 阶段技能的触发间隔缩短。
+  // 只改本场战斗的副本（G.enemy 是浅拷贝，直接改 phases[i].every 会污染 BOSSES 数据表）。
+  const diffCfg = G.difficulty ? DIFFICULTY_SETTINGS[G.difficulty] : null;
+  const bossPowerBonus = (diffCfg && diffCfg.bossPowerBonus) || 0;
+  if (bossPowerBonus > 0 && G.enemy.heroPower) {
+    G.enemy.heroPower = { ...G.enemy.heroPower, every: Math.max(1, (G.enemy.heroPower.every || 1) - bossPowerBonus) };
+  }
+  if (bossPowerBonus > 0 && Array.isArray(G.enemy.phases)) {
+    G.enemy.phases = G.enemy.phases.map((p) => ({ ...p, every: p.every ? Math.max(1, p.every - bossPowerBonus) : p.every }));
   }
   
   // Build enemy deck
@@ -13208,6 +13626,8 @@ function renderRewardCards(cards, title) {
     wrapper.appendChild(btn);
     wrapper.onclick = () => {
       G.player.deck.push(card);
+      // M3 图鉴：战斗奖励选牌记为「已发现」
+      if (typeof markCodex === 'function') markCodex('card', card.id);
       addBattleLog(`获得了 ${card.name}`, 'system');
       hideOverlay('overlay-reward');
       completeNode();
@@ -13519,6 +13939,7 @@ function renderShop() {
       G.gold -= item.price;
       item.sold = true;
       G.player.deck.push({ ...item, uid: uid() });
+      if (typeof markCodex === 'function') markCodex('card', item.id);
       if (typeof showToast === 'function') showToast('已购买：' + item.name, 'success');
       renderShop();
       renderMap();
@@ -13563,6 +13984,7 @@ function renderShop() {
         G.gold -= G.shopInventory.discoverCost;
         G.shopInventory.discoverSold = true;
         G.player.deck.push({ ...card, uid: uid() });
+        if (typeof markCodex === 'function') markCodex('card', card.id);
         if (typeof showToast === 'function') showToast('已获得：' + card.name, 'success');
       }
       showOverlay('overlay-shop');
@@ -14163,6 +14585,8 @@ function grantRelic(g, tier) {
   if (available.length === 0) return;
   const relic = pickRelicByTier(available, tier);
   g.relics.push({ ...relic });
+  // M3 图鉴：遗物发现
+  if (typeof markCodex === 'function') markCodex('relic', relic.id);
   applyRelic(relic);
   // P2-1: Achievement tracking for relic acquisition
   if (!isAchievementUnlocked('first_relic')) unlockAchievement('first_relic');
@@ -14419,16 +14843,66 @@ function selectMode(mode) {
 }
 
 const DIFFICULTY_SETTINGS = {
-  easy:   { name: '简单', enemyHpMult: 0.8, enemyAtkMult: 0.8, goldMult: 1.2, startGold: 30, hpMult: 1.1, shardMult: 0.7 },
-  normal: { name: '普通', enemyHpMult: 1.0, enemyAtkMult: 1.0, goldMult: 1.0, startGold: 0,  hpMult: 1.0, shardMult: 1.0 },
-  hard:   { name: '困难', enemyHpMult: 1.2, enemyAtkMult: 1.15, goldMult: 0.8, startGold: -15, hpMult: 0.9, shardMult: 1.5 },
+  easy:   { name: '简单', enemyHpMult: 0.8, enemyAtkMult: 0.8, goldMult: 1.2, startGold: 30, hpMult: 1.1, shardMult: 0.7, unlock: 'always', bossPowerBonus: 0 },
+  normal: { name: '普通', enemyHpMult: 1.0, enemyAtkMult: 1.0, goldMult: 1.0, startGold: 0,  hpMult: 1.0, shardMult: 1.0, unlock: 'always', bossPowerBonus: 0 },
+  hard:   { name: '困难', enemyHpMult: 1.2, enemyAtkMult: 1.15, goldMult: 0.8, startGold: -15, hpMult: 0.9, shardMult: 1.5, unlock: 'always', bossPowerBonus: 0 },
+  // M3 高阶难度：通关一次任意难度解锁英雄；英雄难度通关后解锁神话。
+  // bossPowerBonus = Boss 英雄技能 / 阶段技能的 every 缩短值（下限 1），让 Boss 机制真正变凶。
+  heroic: { name: '英雄', enemyHpMult: 1.3, enemyAtkMult: 1.18, goldMult: 1.1, startGold: -10, hpMult: 0.95, shardMult: 2.0, unlock: 'victory', bossPowerBonus: 1 },
+  mythic: { name: '神话', enemyHpMult: 1.55, enemyAtkMult: 1.3, goldMult: 1.2, startGold: -20, hpMult: 0.9, shardMult: 2.75, unlock: 'heroic', bossPowerBonus: 2 },
 };
 
-function selectDifficulty(diff) {
-  currentDifficulty = diff;
-  document.querySelectorAll('.difficulty-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.diff === diff);
+// 难度解锁状态：heroic 需要至少通关一次任意难度；mythic 需要至少通关一次英雄难度。
+function isDifficultyUnlocked(diff) {
+  const d = DIFFICULTY_SETTINGS[diff];
+  if (!d) return false;
+  if (d.unlock === 'victory') {
+    const meta = getMetaProgress();
+    return (meta.victories || 0) >= 1 || (meta.heroicClears || 0) >= 1;
+  }
+  if (d.unlock === 'heroic') {
+    const meta = getMetaProgress();
+    return (meta.heroicClears || 0) >= 1;
+  }
+  return true;
+}
+
+function difficultyLockHint(diff) {
+  const d = DIFFICULTY_SETTINGS[diff];
+  if (!d) return '';
+  if (d.unlock === 'heroic') return '通关一次英雄难度后解锁「神话」';
+  if (d.unlock === 'victory') return '通关一次冒险后解锁「英雄」难度';
+  return '';
+}
+
+// 难度按钮的统一渲染：锁定态 / 当前选中态 / 文案与 aria 都从这里派生。
+// 模板里有 5 个按钮；如果当前难度因重置进度而重新锁定，自动回落到「普通」。
+function renderDifficultyButtons() {
+  const buttons = document.querySelectorAll('.difficulty-btn[data-diff]');
+  if (!buttons.length) return;
+  if (!isDifficultyUnlocked(currentDifficulty)) currentDifficulty = 'normal';
+  buttons.forEach((btn) => {
+    const diff = btn.dataset.diff;
+    const unlocked = isDifficultyUnlocked(diff);
+    const active = diff === currentDifficulty;
+    btn.classList.toggle('locked', !unlocked);
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    const label = unlocked ? t('difficulty.' + diff) : '🔒 ' + DIFFICULTY_SETTINGS[diff].name;
+    btn.textContent = label;
+    btn.title = unlocked ? '' : difficultyLockHint(diff);
   });
+}
+
+function selectDifficulty(diff) {
+  if (!DIFFICULTY_SETTINGS[diff]) return;
+  if (!isDifficultyUnlocked(diff)) {
+    if (typeof showToast === 'function') showToast(difficultyLockHint(diff), 'error');
+    return;
+  }
+  currentDifficulty = diff;
+  renderDifficultyButtons();
   playSfx('click');
 }
 
@@ -14887,6 +15361,12 @@ function saveMetaProgress(result) {
         meta.classWins = meta.classWins || {};
         meta.classWins[cls] = (meta.classWins[cls] || 0) + 1;
       }
+      // M3：高阶难度通关计数（英雄 / 神话；神话同时计入英雄清关，保持解锁链单调）
+      if (G && G.difficulty === 'heroic') meta.heroicClears = (meta.heroicClears || 0) + 1;
+      if (G && G.difficulty === 'mythic') {
+        meta.mythicClears = (meta.mythicClears || 0) + 1;
+        meta.heroicClears = (meta.heroicClears || 0) + 1;
+      }
     } else {
       shards = 2 + Math.floor(G.act * 1.5);
     }
@@ -15237,6 +15717,17 @@ document.addEventListener('keydown', (e) => {
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || !!(e.target && e.target.isContentEditable);
   const digit = /^[1-3]$/.test(e.key) ? parseInt(e.key, 10) : 0;
 
+  // 0) 键盘可达性：div 型可点击元素（职业卡 / 伙伴卡 / 构筑卡池 / 地图节点 / 菜单按钮）
+  //    用 Enter / 空格触发；原生控件不拦截，避免和按钮默认行为冲突。
+  const focusedEl = document.activeElement;
+  if (!typing && (e.key === 'Enter' || e.key === ' ') && focusedEl && focusedEl !== document.body &&
+      (focusedEl.hasAttribute('onclick') || focusedEl.getAttribute('data-a11y') === '1') &&
+      !/^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(focusedEl.tagName || '')) {
+    e.preventDefault();
+    focusedEl.click();
+    return;
+  }
+
   // 1) 升级三选一：1/2/3 直接选择（任何界面优先；浮层打开时必须支持键盘）
   if (!typing && digit && typeof chooseLevelUpPerk === 'function') {
     const lvOverlay = document.getElementById('overlay-levelup');
@@ -15484,6 +15975,7 @@ function renderAdventureHub() {
     frag.appendChild(card);
   });
   host.replaceChildren(frag);
+  if (typeof a11yEnhance === 'function') a11yEnhance(host);
 }
 
 function showAdventureHub() {
@@ -15677,6 +16169,7 @@ function renderCompanionChoices() {
     frag.appendChild(cardEl);
   });
   host.replaceChildren(frag);
+  if (typeof a11yEnhance === 'function') a11yEnhance(host);
 }
 
 function showCompanionSelect() {
@@ -15718,6 +16211,8 @@ function chooseCompanion(companionId) {
     } else {
       G.relics.push({ ...relic });
       G.companion.appliedRelic = true;
+      // M3 图鉴：伙伴被动（遗物形态）计入发现
+      if (typeof markCodex === 'function') markCodex('relic', relic.id);
     }
   }
   if (typeof trackEvent === 'function') trackEvent('companion_pick', c.id);
@@ -15956,6 +16451,8 @@ function renderDeckBuilder() {
   renderDeckPool();
   renderDeckList();
   renderDeckCurve();
+  // M3：卡池 / 卡组行是 div，重渲染后重新补键盘可达
+  if (typeof a11yEnhance === 'function') a11yEnhance(document.getElementById('screen-deckbuild'));
 }
 
 // ===================== 交互 =====================
@@ -16083,6 +16580,8 @@ function confirmDeckBuild() {
     for (let i = 0; i < _deckCounts[id]; i++) ids.push(id);
   });
   G.player.deck = ids.map((id) => ({ ...getCardData(id), uid: uid() }));
+  // M3 图鉴：进入过牌组的卡牌记为「已发现」
+  if (typeof markCodex === 'function') ids.forEach((id) => markCodex('card', id));
   saveDeckPreset(ids);
   if (typeof trackEvent === 'function') trackEvent('deck_build', `${G.selectedClass || ''}:${ids.length}`);
   saveGame();
@@ -16166,6 +16665,168 @@ function chooseAnomaly(id) {
 }
 </script>
 
+<!-- js/codex.js -->
+<script>
+/* card-roguelike — codex module（冒险模式 2.0 M3）
+   冒险图鉴 / 收藏：首领击杀、遗物发现、卡牌收集。
+
+   数据来源：
+   - 首领：meta.bossKills（M1 起由 recordBossKill 写入）
+   - 遗物：meta.codex.relics（grantRelic / 签名遗物 / 伙伴被动会调用 markCodex）
+   - 卡牌：meta.codex.cards（战前构筑确认、战斗奖励选牌、商店购卡会调用 markCodex）
+   图鉴只读局外 meta，不参与战斗数值；写入统一走 meta.js 的 persistMetaProgress。 */
+
+let _codexTab = 'boss';
+
+function getCodexStore() {
+  const meta = getMetaProgress();
+  meta.codex = meta.codex || { relics: {}, cards: {} };
+  if (!meta.codex.relics) meta.codex.relics = {};
+  if (!meta.codex.cards) meta.codex.cards = {};
+  return meta.codex;
+}
+
+// 记录一次「发现」；重复发现只保留一条，避免每次战斗都写盘。
+function markCodex(kind, id) {
+  if (!id) return;
+  try {
+    const meta = getMetaProgress();
+    meta.codex = meta.codex || { relics: {}, cards: {} };
+    const bucket = kind === 'relic' ? 'relics' : (kind === 'card' ? 'cards' : null);
+    if (!bucket) return;
+    if (!meta.codex[bucket]) meta.codex[bucket] = {};
+    if (meta.codex[bucket][id]) return;
+    meta.codex[bucket][id] = 1;
+    persistMetaProgress(meta);
+  } catch (e) { /* 存储不可用时静默降级，不影响对局 */ }
+}
+
+// 遗物图鉴 = 常规遗物 RELICS + 被动宝藏（签名 / 伙伴）PASSIVE_TREASURES，按 id 去重。
+function codexRelicEntries() {
+  const list = [];
+  const seen = new Set();
+  const push = (r) => {
+    if (!r || !r.id || seen.has(r.id)) return;
+    seen.add(r.id);
+    list.push(r);
+  };
+  (typeof RELICS !== 'undefined' ? RELICS : []).forEach(push);
+  (typeof PASSIVE_TREASURES !== 'undefined' ? PASSIVE_TREASURES : []).forEach(push);
+  return list;
+}
+
+function codexBossEntries() {
+  const meta = getMetaProgress();
+  const kills = meta.bossKills || {};
+  return (typeof BOSSES !== 'undefined' ? BOSSES : []).map((b) => ({ ...b, kills: kills[b.id] || 0 }));
+}
+
+function codexCardEntries() {
+  return (typeof CARD_POOL !== 'undefined' ? CARD_POOL : []).map((c) => ({ ...c }));
+}
+
+function codexTabCount(tab) {
+  if (tab === 'boss') {
+    const entries = codexBossEntries();
+    return { got: entries.filter((e) => e.kills > 0).length, total: entries.length };
+  }
+  if (tab === 'relic') {
+    const store = getCodexStore();
+    const entries = codexRelicEntries();
+    return { got: entries.filter((e) => store.relics[e.id]).length, total: entries.length };
+  }
+  const store = getCodexStore();
+  const entries = codexCardEntries();
+  return { got: entries.filter((e) => store.cards[e.id]).length, total: entries.length };
+}
+
+function codexCardTypeName(type) {
+  return type === 'minion' ? '随从' : type === 'spell' ? '法术' : type === 'weapon' ? '武器' : '卡牌';
+}
+
+function renderCodex() {
+  const tabsHost = document.getElementById('codex-tabs');
+  if (tabsHost) {
+    tabsHost.querySelectorAll('.codex-tab').forEach((btn) => {
+      btn.classList.toggle('active', btn.getAttribute('data-tab') === _codexTab);
+    });
+  }
+  const count = codexTabCount(_codexTab);
+  const progressEl = document.getElementById('codex-progress');
+  if (progressEl) progressEl.textContent = t('codex.progress', count.got, count.total);
+
+  const grid = document.getElementById('codex-grid');
+  if (!grid) return;
+  const frag = document.createDocumentFragment();
+  const addEntry = (opts) => {
+    const el = document.createElement('div');
+    el.className = 'codex-entry' + (opts.locked ? ' locked' : '');
+    if (opts.locked) el.title = t('codex.locked');
+    el.innerHTML =
+      `<div class="codex-entry-icon">${escapeHtml(opts.icon || '❔')}</div>` +
+      `<div class="codex-entry-name">${escapeHtml(opts.locked ? t('codex.locked') : opts.name)}</div>` +
+      (opts.desc ? `<div class="codex-entry-desc">${escapeHtml(opts.desc)}</div>` : '') +
+      (opts.meta ? `<div class="codex-entry-meta">${escapeHtml(opts.meta)}</div>` : '');
+    frag.appendChild(el);
+  };
+
+  if (_codexTab === 'boss') {
+    codexBossEntries().forEach((b) => {
+      const locked = b.kills <= 0;
+      addEntry({
+        locked,
+        icon: b.portrait || '👹',
+        name: b.name,
+        desc: locked ? '' : (b.title || ''),
+        meta: locked ? '' : `${t('codex.kills', b.kills)}${b.wing != null && WINGS[b.wing] ? ' · ' + WINGS[b.wing].name : ''}`,
+      });
+    });
+  } else if (_codexTab === 'relic') {
+    const store = getCodexStore();
+    codexRelicEntries().forEach((r) => {
+      const got = !!store.relics[r.id];
+      addEntry({
+        locked: !got,
+        icon: r.icon || '🎁',
+        name: r.name,
+        desc: got ? (r.description || r.desc || '') : '',
+        meta: got ? '已发现' : '',
+      });
+    });
+  } else {
+    const store = getCodexStore();
+    codexCardEntries().forEach((c) => {
+      const got = !!store.cards[c.id];
+      addEntry({
+        locked: !got,
+        icon: c.art || '🃏',
+        name: c.name,
+        desc: got ? (c.text || '') : '',
+        meta: got ? `${c.cost} 费 · ${codexCardTypeName(c.type)}${c.rarity ? ' · ' + c.rarity : ''}` : '',
+      });
+    });
+  }
+  grid.replaceChildren(frag);
+  if (typeof a11yEnhance === 'function') a11yEnhance(grid);
+}
+
+function showCodex() {
+  _codexTab = 'boss';
+  showOverlay('overlay-codex');
+  renderCodex();
+}
+
+function closeCodex() {
+  hideOverlay('overlay-codex');
+}
+
+function setCodexTab(tab) {
+  if (tab !== 'boss' && tab !== 'relic' && tab !== 'card') return;
+  _codexTab = tab;
+  renderCodex();
+}
+</script>
+
 <!-- js/ui-feedback.js -->
 <script>
 /* card-roguelike — ui-feedback module（体验层：Toast / 确认弹窗 / 菜单与退出）
@@ -16182,6 +16843,41 @@ const TOAST_MAX_VISIBLE = 3;
 const TOAST_DEDUPE_MS = 900;
 let _toastLastText = '';
 let _toastLastAt = 0;
+
+// ===================== M3：键盘可达性 =====================
+// 游戏里大量可点击元素是 div（职业卡 / 伙伴卡 / 构筑卡池 / 地图节点 / 菜单按钮），
+// 原生不可聚焦。这里统一补 tabindex / role，让 Tab 能走到、Enter/空格能触发。
+// 只处理「可点击但不是原生控件」的元素，不改变任何视觉与事件语义。
+// 注意：JS 里用 el.onclick = fn 赋值不会产生 onclick 属性，因此还要按已知可点击 class 兜底匹配。
+const A11Y_CLICKABLE_SELECTOR = '[onclick], .class-card, .companion-card, .deck-pool-card, .deck-list-row, ' +
+  '.map-node, .reward-type-card, .anomaly-card, .codex-entry, .reward-card-wrapper, .tavern-option';
+function a11yEnhance(container) {
+  if (typeof document === 'undefined') return 0;
+  const root = container || document;
+  if (!root || typeof root.querySelectorAll !== 'function') return 0;
+  let count = 0;
+  root.querySelectorAll(A11Y_CLICKABLE_SELECTOR).forEach((el) => {
+    const tag = (el.tagName || '').toUpperCase();
+    if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (!el.hasAttribute('tabindex')) {
+      el.setAttribute('tabindex', '0');
+      count++;
+    }
+    if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
+    // 键盘激活的标记：onclick 属性 / 动态绑定的 onclick 都统一走 data-a11y
+    if (!el.hasAttribute('data-a11y')) el.setAttribute('data-a11y', '1');
+  });
+  return count;
+}
+
+// 初始化时把静态界面（主菜单 / 各屏静态按钮）纳入键盘可达；动态渲染的容器由各 render 函数补调。
+if (typeof document !== 'undefined' && document.querySelectorAll) {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => a11yEnhance(document));
+  } else {
+    a11yEnhance(document);
+  }
+}
 
 // 非阻塞提示。type: 'info' | 'success' | 'error'（默认 info）
 function showToast(text, type) {
@@ -16294,6 +16990,8 @@ const SAFE_OVERLAY_CLOSERS = [
   ['overlay-tutorial', function () { skipTutorial(); }],
   // 冒险模式 2.0：Boss 入场演出可 Esc 撤退（不消耗节点，回到地图）
   ['overlay-boss-intro', function () { cancelBossIntro(); }],
+  // M3：图鉴浮层可 Esc 关闭
+  ['overlay-codex', function () { closeCodex(); }],
 ];
 
 // Esc 关闭最上层的「可安全关闭」浮层；返回是否关闭了东西
@@ -17012,6 +17710,8 @@ const ACHIEVEMENTS = [
   // 通关类
   { id: 'first_victory', name: '初次通关', icon: '🏆', desc: '首次通关标准模式', hidden: false },
   { id: 'first_victory_hard', name: '硬核通关', icon: '💪', desc: '在困难难度下通关', hidden: false },
+  { id: 'first_victory_heroic', name: '英雄远征', icon: '👑', desc: '在英雄难度下通关五翼', hidden: false },
+  { id: 'first_victory_mythic', name: '神话终结', icon: '🌌', desc: '在神话难度下通关五翼', hidden: true },
   { id: 'first_victory_endless', name: '无尽征途', icon: '♾️', desc: '通关无限模式（3幕后继续）', hidden: false },
   { id: 'first_victory_sprint', name: '速度恶魔', icon: '⚡', desc: '通关极速模式', hidden: false },
   { id: 'all_classes', name: '全能大师', icon: '🎓', desc: '用全部9个职业各通关一次', hidden: false },

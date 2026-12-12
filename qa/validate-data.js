@@ -119,6 +119,7 @@ async function main() {
           'wings:WINGS, bosses:BOSSES, finalBossId:FINAL_BOSS_ID, nodeTypes:NODE_TYPES,' +
           'companions:COMPANIONS, passiveTreasures:PASSIVE_TREASURES,' +
           'anomalies:ANOMALIES,' +
+          'difficulties:DIFFICULTY_SETTINGS,' +
           'meta:META_UPGRADES, bonuses:STARTING_BONUSES,' +
           'active:ACTIVE_TREASURES, passive:PASSIVE_TREASURES,' +
           'events:EVENTS, tutorialDeck:TUTORIAL_DECK, coin:COIN_CARD,' +
@@ -527,6 +528,34 @@ async function main() {
   // 实现层用 hasAnomaly('<id>') 消费，因此这里校验每个 id 都被实现引用。
   const unusedAnomaly = anomalies.filter((a) => !implSource.includes("'" + a.id + "'") && !implSource.includes('"' + a.id + '"'));
   ok('每个异变都有实现层消费点', unusedAnomaly.length === 0, unusedAnomaly.map((a) => a.id).join(','));
+
+  // ---------- 11. 冒险模式 2.0 M3：难度阶梯 ----------
+  section('11. 冒险模式 2.0 M3 难度阶梯');
+
+  const difficulties = data.difficulties || {};
+  const diffKeys = Object.keys(difficulties);
+  ok('难度共 5 档（简单/普通/困难/英雄/神话）', diffKeys.length === 5, diffKeys.join(','));
+  ok('英雄 / 神话难度存在', !!difficulties.heroic && !!difficulties.mythic);
+  const DIFF_UNLOCKS = new Set(['always', 'victory', 'heroic']);
+  const badDiff = diffKeys.filter((k) => {
+    const d = difficulties[k];
+    return !d || !d.name || typeof d.enemyHpMult !== 'number' || typeof d.enemyAtkMult !== 'number' ||
+      typeof d.shardMult !== 'number' || typeof d.bossPowerBonus !== 'number' ||
+      !DIFF_UNLOCKS.has(d.unlock);
+  });
+  ok('难度字段完整（倍率 / 碎晶 / Boss 技能加速 / 解锁条件）', badDiff.length === 0, badDiff.join(','));
+  ok('简单 / 普通 / 困难始终可选',
+    ['easy', 'normal', 'hard'].every((k) => difficulties[k] && difficulties[k].unlock === 'always'));
+  ok('英雄难度需通关解锁、神话难度需英雄通关解锁',
+    difficulties.heroic && difficulties.heroic.unlock === 'victory' &&
+      difficulties.mythic && difficulties.mythic.unlock === 'heroic');
+  ok('高阶难度碎晶倍率递增（普通 < 困难 < 英雄 < 神话）',
+    difficulties.normal.shardMult < difficulties.hard.shardMult &&
+      difficulties.hard.shardMult < difficulties.heroic.shardMult &&
+      difficulties.heroic.shardMult < difficulties.mythic.shardMult,
+    [difficulties.normal.shardMult, difficulties.hard.shardMult, difficulties.heroic.shardMult, difficulties.mythic.shardMult].join(' / '));
+  ok('高阶难度 Boss 技能触发加速（英雄 1 / 神话 2）',
+    difficulties.heroic.bossPowerBonus === 1 && difficulties.mythic.bossPowerBonus === 2);
 
   finish();
 }

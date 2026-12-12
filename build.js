@@ -56,6 +56,7 @@ const MANIFEST = [
   ['js/companion.js', '冒险模式 2.0 M2：伙伴选择与被动天赋'],
   ['js/deckbuild.js', '冒险模式 2.0 M2：战前构筑台（20~30 张 / 自动组牌 / 预设）'],
   ['js/anomaly.js', '冒险模式 2.0 M2：异变三选一与整局规则修正'],
+  ['js/codex.js', '冒险模式 2.0 M3：冒险图鉴（首领 / 遗物 / 卡牌收藏）'],
   ['js/ui-feedback.js', '体验层：Toast / 确认弹窗 / 存档摘要与退出'],
   ['js/progression.js', '角色等级 / 经验 / 升级三选一'],
   ['js/daily.js', '每日挑战 / 成就'],

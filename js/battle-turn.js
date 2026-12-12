@@ -72,6 +72,16 @@ function startBattle(type) {
     G.enemy.maxHp = Math.floor(G.enemy.maxHp * 1.1);
     G.enemy.hp = G.enemy.maxHp;
   }
+  // M3 高阶难度：Boss 英雄技能 / 阶段技能的触发间隔缩短。
+  // 只改本场战斗的副本（G.enemy 是浅拷贝，直接改 phases[i].every 会污染 BOSSES 数据表）。
+  const diffCfg = G.difficulty ? DIFFICULTY_SETTINGS[G.difficulty] : null;
+  const bossPowerBonus = (diffCfg && diffCfg.bossPowerBonus) || 0;
+  if (bossPowerBonus > 0 && G.enemy.heroPower) {
+    G.enemy.heroPower = { ...G.enemy.heroPower, every: Math.max(1, (G.enemy.heroPower.every || 1) - bossPowerBonus) };
+  }
+  if (bossPowerBonus > 0 && Array.isArray(G.enemy.phases)) {
+    G.enemy.phases = G.enemy.phases.map((p) => ({ ...p, every: p.every ? Math.max(1, p.every - bossPowerBonus) : p.every }));
+  }
   
   // Build enemy deck
   const dEnemyAtk = (G.difficulty && DIFFICULTY_SETTINGS[G.difficulty]) ? ((DIFFICULTY_SETTINGS[G.difficulty].enemyAtkMult || 1) * ((G.challengeMods || []).includes('challenge_wounds') ? 1.15 : 1)) : 1;

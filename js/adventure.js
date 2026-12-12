@@ -130,6 +130,7 @@ function renderAdventureHub() {
     frag.appendChild(card);
   });
   host.replaceChildren(frag);
+  if (typeof a11yEnhance === 'function') a11yEnhance(host);
 }
 
 function showAdventureHub() {

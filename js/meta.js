@@ -82,16 +82,66 @@ function selectMode(mode) {
 }
 
 const DIFFICULTY_SETTINGS = {
-  easy:   { name: '简单', enemyHpMult: 0.8, enemyAtkMult: 0.8, goldMult: 1.2, startGold: 30, hpMult: 1.1, shardMult: 0.7 },
-  normal: { name: '普通', enemyHpMult: 1.0, enemyAtkMult: 1.0, goldMult: 1.0, startGold: 0,  hpMult: 1.0, shardMult: 1.0 },
-  hard:   { name: '困难', enemyHpMult: 1.2, enemyAtkMult: 1.15, goldMult: 0.8, startGold: -15, hpMult: 0.9, shardMult: 1.5 },
+  easy:   { name: '简单', enemyHpMult: 0.8, enemyAtkMult: 0.8, goldMult: 1.2, startGold: 30, hpMult: 1.1, shardMult: 0.7, unlock: 'always', bossPowerBonus: 0 },
+  normal: { name: '普通', enemyHpMult: 1.0, enemyAtkMult: 1.0, goldMult: 1.0, startGold: 0,  hpMult: 1.0, shardMult: 1.0, unlock: 'always', bossPowerBonus: 0 },
+  hard:   { name: '困难', enemyHpMult: 1.2, enemyAtkMult: 1.15, goldMult: 0.8, startGold: -15, hpMult: 0.9, shardMult: 1.5, unlock: 'always', bossPowerBonus: 0 },
+  // M3 高阶难度：通关一次任意难度解锁英雄；英雄难度通关后解锁神话。
+  // bossPowerBonus = Boss 英雄技能 / 阶段技能的 every 缩短值（下限 1），让 Boss 机制真正变凶。
+  heroic: { name: '英雄', enemyHpMult: 1.3, enemyAtkMult: 1.18, goldMult: 1.1, startGold: -10, hpMult: 0.95, shardMult: 2.0, unlock: 'victory', bossPowerBonus: 1 },
+  mythic: { name: '神话', enemyHpMult: 1.55, enemyAtkMult: 1.3, goldMult: 1.2, startGold: -20, hpMult: 0.9, shardMult: 2.75, unlock: 'heroic', bossPowerBonus: 2 },
 };
 
-function selectDifficulty(diff) {
-  currentDifficulty = diff;
-  document.querySelectorAll('.difficulty-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.diff === diff);
+// 难度解锁状态：heroic 需要至少通关一次任意难度；mythic 需要至少通关一次英雄难度。
+function isDifficultyUnlocked(diff) {
+  const d = DIFFICULTY_SETTINGS[diff];
+  if (!d) return false;
+  if (d.unlock === 'victory') {
+    const meta = getMetaProgress();
+    return (meta.victories || 0) >= 1 || (meta.heroicClears || 0) >= 1;
+  }
+  if (d.unlock === 'heroic') {
+    const meta = getMetaProgress();
+    return (meta.heroicClears || 0) >= 1;
+  }
+  return true;
+}
+
+function difficultyLockHint(diff) {
+  const d = DIFFICULTY_SETTINGS[diff];
+  if (!d) return '';
+  if (d.unlock === 'heroic') return '通关一次英雄难度后解锁「神话」';
+  if (d.unlock === 'victory') return '通关一次冒险后解锁「英雄」难度';
+  return '';
+}
+
+// 难度按钮的统一渲染：锁定态 / 当前选中态 / 文案与 aria 都从这里派生。
+// 模板里有 5 个按钮；如果当前难度因重置进度而重新锁定，自动回落到「普通」。
+function renderDifficultyButtons() {
+  const buttons = document.querySelectorAll('.difficulty-btn[data-diff]');
+  if (!buttons.length) return;
+  if (!isDifficultyUnlocked(currentDifficulty)) currentDifficulty = 'normal';
+  buttons.forEach((btn) => {
+    const diff = btn.dataset.diff;
+    const unlocked = isDifficultyUnlocked(diff);
+    const active = diff === currentDifficulty;
+    btn.classList.toggle('locked', !unlocked);
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-disabled', unlocked ? 'false' : 'true');
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    const label = unlocked ? t('difficulty.' + diff) : '🔒 ' + DIFFICULTY_SETTINGS[diff].name;
+    btn.textContent = label;
+    btn.title = unlocked ? '' : difficultyLockHint(diff);
   });
+}
+
+function selectDifficulty(diff) {
+  if (!DIFFICULTY_SETTINGS[diff]) return;
+  if (!isDifficultyUnlocked(diff)) {
+    if (typeof showToast === 'function') showToast(difficultyLockHint(diff), 'error');
+    return;
+  }
+  currentDifficulty = diff;
+  renderDifficultyButtons();
   playSfx('click');
 }
 
@@ -550,6 +600,12 @@ function saveMetaProgress(result) {
         meta.classWins = meta.classWins || {};
         meta.classWins[cls] = (meta.classWins[cls] || 0) + 1;
       }
+      // M3：高阶难度通关计数（英雄 / 神话；神话同时计入英雄清关，保持解锁链单调）
+      if (G && G.difficulty === 'heroic') meta.heroicClears = (meta.heroicClears || 0) + 1;
+      if (G && G.difficulty === 'mythic') {
+        meta.mythicClears = (meta.mythicClears || 0) + 1;
+        meta.heroicClears = (meta.heroicClears || 0) + 1;
+      }
     } else {
       shards = 2 + Math.floor(G.act * 1.5);
     }
@@ -899,6 +955,17 @@ document.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) || '';
   const typing = tag === 'INPUT' || tag === 'TEXTAREA' || !!(e.target && e.target.isContentEditable);
   const digit = /^[1-3]$/.test(e.key) ? parseInt(e.key, 10) : 0;
+
+  // 0) 键盘可达性：div 型可点击元素（职业卡 / 伙伴卡 / 构筑卡池 / 地图节点 / 菜单按钮）
+  //    用 Enter / 空格触发；原生控件不拦截，避免和按钮默认行为冲突。
+  const focusedEl = document.activeElement;
+  if (!typing && (e.key === 'Enter' || e.key === ' ') && focusedEl && focusedEl !== document.body &&
+      (focusedEl.hasAttribute('onclick') || focusedEl.getAttribute('data-a11y') === '1') &&
+      !/^(BUTTON|A|INPUT|TEXTAREA|SELECT)$/.test(focusedEl.tagName || '')) {
+    e.preventDefault();
+    focusedEl.click();
+    return;
+  }
 
   // 1) 升级三选一：1/2/3 直接选择（任何界面优先；浮层打开时必须支持键盘）
   if (!typing && digit && typeof chooseLevelUpPerk === 'function') {

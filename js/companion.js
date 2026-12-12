@@ -66,6 +66,7 @@ function renderCompanionChoices() {
     frag.appendChild(cardEl);
   });
   host.replaceChildren(frag);
+  if (typeof a11yEnhance === 'function') a11yEnhance(host);
 }
 
 function showCompanionSelect() {
@@ -107,6 +108,8 @@ function chooseCompanion(companionId) {
     } else {
       G.relics.push({ ...relic });
       G.companion.appliedRelic = true;
+      // M3 图鉴：伙伴被动（遗物形态）计入发现
+      if (typeof markCodex === 'function') markCodex('relic', relic.id);
     }
   }
   if (typeof trackEvent === 'function') trackEvent('companion_pick', c.id);

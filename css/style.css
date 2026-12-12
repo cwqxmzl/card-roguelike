@@ -4032,3 +4032,330 @@ html.animations-off #screen-deckbuild.active .deckbuild-wrap {
 #screen-deckbuild.active ~ #toast-layer {
   bottom: calc(104px + env(safe-area-inset-bottom, 0px));
 }
+
+
+
+/* ============================================================
+   冒险模式 2.0 M3 —— 高阶难度 + 冒险图鉴 + 键盘焦点 + 屏幕转场
+   （只追加，不改既有规则）
+   ------------------------------------------------------------
+   · 选择器带 #screen-* / #overlay-* / [data-diff] 前缀，压过旧规则。
+   · 动效只用 transform / opacity；屏幕转场在 html.animations-off 与
+     prefers-reduced-motion: reduce 下关闭（见 H 节）。
+   · 分节：E 高阶难度 / F 冒险图鉴 / G 键盘焦点 / H 屏幕转场 / I 响应式。
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   E) 高阶难度按钮（英雄 / 神话）
+   锁定：降饱和 + 虚线边框 + not-allowed，hover 不发光不上浮；
+   选中：金→橙红（英雄）/ 紫→蓝（神话）渐变描边 + 轻微内发光。
+   ------------------------------------------------------------ */
+#screen-class-select .difficulty-btn.locked {
+  opacity: 0.55;
+  filter: grayscale(1);
+  border-style: dashed;
+  border-color: rgba(255,255,255,0.14);
+  background: rgba(0,0,0,0.22);
+  color: #8a849c;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+#screen-class-select .difficulty-btn.locked:hover,
+#screen-class-select .difficulty-btn.locked:focus-visible {
+  border-color: rgba(255,255,255,0.14);
+  background: rgba(0,0,0,0.22);
+  color: #8a849c;
+  box-shadow: none;
+  transform: none;
+}
+/* 英雄：金 → 橙红 */
+#screen-class-select .difficulty-btn[data-diff="heroic"].active {
+  border-color: transparent;
+  color: #ffe0b8;
+  background:
+    linear-gradient(180deg, rgba(58,30,20,0.92) 0%, rgba(26,14,12,0.94) 100%) padding-box,
+    linear-gradient(100deg, var(--gold-light) 0%, #ff8636 52%, #ff3b2f 100%) border-box;
+  box-shadow:
+    inset 0 0 16px rgba(255,120,50,0.18),
+    0 0 14px rgba(255,120,50,0.20);
+  text-shadow: 0 0 10px rgba(255,150,70,0.35);
+}
+/* 神话：紫 → 蓝 */
+#screen-class-select .difficulty-btn[data-diff="mythic"].active {
+  border-color: transparent;
+  color: #dcd0ff;
+  background:
+    linear-gradient(180deg, rgba(34,26,64,0.92) 0%, rgba(14,12,30,0.94) 100%) padding-box,
+    linear-gradient(100deg, #b57bff 0%, #7b6bff 45%, #4fa8ff 100%) border-box;
+  box-shadow:
+    inset 0 0 16px rgba(140,100,255,0.20),
+    0 0 14px rgba(120,110,255,0.22);
+  text-shadow: 0 0 10px rgba(150,130,255,0.40);
+}
+/* 已解锁但未选中的高阶难度，hover 只提亮描边，不抢 active 光效 */
+#screen-class-select .difficulty-btn[data-diff="heroic"]:hover:not(.active):not(.locked) {
+  border-color: rgba(255,134,54,0.60);
+  color: #ffcf8a;
+}
+#screen-class-select .difficulty-btn[data-diff="mythic"]:hover:not(.active):not(.locked) {
+  border-color: rgba(140,120,255,0.60);
+  color: #cfc2ff;
+}
+
+/* ------------------------------------------------------------
+   F) 冒险图鉴浮层（#overlay-codex）
+   面板最大 1120px / 88vh；head 同行；tabs 胶囊；grid 自适应列 + 滚动。
+   ------------------------------------------------------------ */
+#overlay-codex .codex-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, 94vw);
+  max-width: 1120px;
+  max-height: 88vh;
+  min-height: 0;
+  padding: 24px 26px;
+  border-radius: 16px;
+  border: 1px solid rgba(212,175,55,0.42);
+  background: linear-gradient(168deg, rgba(34,23,56,0.98) 0%, rgba(10,6,20,0.99) 80%);
+  box-shadow:
+    0 24px 70px rgba(0,0,0,0.85),
+    0 0 36px rgba(212,175,55,0.08),
+    inset 0 0 40px rgba(120,70,180,0.06);
+}
+#overlay-codex .codex-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(212,175,55,0), rgba(240,208,96,0.85), rgba(212,175,55,0));
+  border-radius: 16px 16px 0 0;
+  pointer-events: none;
+}
+#overlay-codex .codex-panel { position: relative; }
+#overlay-codex .codex-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+#overlay-codex .codex-head .overlay-title {
+  margin: 0;
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-align: left;
+}
+#overlay-codex .codex-progress {
+  flex: 0 0 auto;
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(212,175,55,0.30);
+  background: rgba(0,0,0,0.38);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.05);
+  color: #c8b98f;
+  font-size: 12.5px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#overlay-codex .codex-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 0 0 auto;
+  margin: 12px 0 10px;
+}
+#overlay-codex .codex-tab {
+  padding: 5px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.28);
+  color: #a49bbd;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+#overlay-codex .codex-tab:hover {
+  border-color: rgba(212,175,55,0.55);
+  color: var(--gold-light);
+}
+#overlay-codex .codex-tab.active {
+  border-color: rgba(212,175,55,0.72);
+  background: rgba(212,175,55,0.16);
+  color: var(--gold-light);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.10), 0 0 12px rgba(212,175,55,0.14);
+}
+#overlay-codex .codex-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  align-content: start;
+  gap: 10px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 2px;
+  padding: 10px 6px 4px 2px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+#overlay-codex .codex-grid::-webkit-scrollbar { width: 6px; }
+#overlay-codex .codex-grid::-webkit-scrollbar-track { background: rgba(0,0,0,0.30); border-radius: 3px; }
+#overlay-codex .codex-grid::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+#overlay-codex .codex-entry {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 10px 8px 8px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.09);
+  background: linear-gradient(180deg, rgba(32,25,52,0.88) 0%, rgba(10,8,18,0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  text-align: center;
+  transition: transform .16s ease, border-color .16s ease, box-shadow .16s ease;
+}
+#overlay-codex .codex-entry:hover {
+  transform: translateY(-2px);
+  border-color: rgba(212,175,55,0.50);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.40), 0 0 10px rgba(212,175,55,0.10);
+}
+#overlay-codex .codex-entry-icon {
+  flex: 0 0 auto;
+  font-size: 32px;
+  line-height: 1.1;
+}
+#overlay-codex .codex-entry-name {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 13px;
+  font-weight: bold;
+  line-height: 1.3;
+  color: #e7e0f4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#overlay-codex .codex-entry-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  min-height: 2.9em;
+  margin-top: 3px;
+  font-size: 11px;
+  line-height: 1.45;
+  color: #9b93b2;
+}
+#overlay-codex .codex-entry-meta {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #7f7696;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#overlay-codex .codex-entry.locked {
+  opacity: 0.45;
+  filter: grayscale(1);
+  cursor: default;
+}
+#overlay-codex .codex-entry.locked:hover {
+  transform: none;
+  border-color: rgba(255,255,255,0.09);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+}
+#overlay-codex .codex-panel > .overlay-btn {
+  flex: 0 0 auto;
+  align-self: center;
+  margin-top: 14px;
+  padding: 8px 30px;
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------
+   G) 键盘可达性：统一焦点环（不删除既有 :focus-visible 规则，
+      只是把同一批可交互元素改成更亮的金色描边）
+   ------------------------------------------------------------ */
+[onclick]:focus-visible,
+[tabindex="0"]:focus-visible,
+.menu-btn:focus-visible,
+.difficulty-btn:focus-visible,
+.deck-filter:focus-visible,
+.codex-tab:focus-visible {
+  outline: 2px solid var(--gold-light);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------
+   H) 屏幕转场：只做 opacity + 轻微上移，不影响布局
+   ------------------------------------------------------------ */
+.screen.active {
+  animation: screenFadeIn 0.22s ease-out both;
+}
+@keyframes screenFadeIn {
+  0%   { opacity: 0; transform: translateY(6px) translateZ(0); }
+  100% { opacity: 1; transform: translateY(0) translateZ(0); }
+}
+html.animations-off .screen.active {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .screen.active { animation: none !important; }
+}
+
+/* ------------------------------------------------------------
+   I) 响应式：图鉴面板 94vw / tabs 横向滚动 / grid 2 列；
+      ≤900 难度行允许换行（桌面 1854 下 5 个按钮仍单行）
+   ------------------------------------------------------------ */
+@media (max-width: 900px) {
+  #screen-class-select .difficulty-select { flex-wrap: wrap; }
+}
+@media (max-width: 768px) {
+  #overlay-codex .codex-panel {
+    width: 94vw;
+    max-width: 94vw;
+    max-height: 90vh;
+    padding: 18px 16px 16px;
+  }
+  #overlay-codex .codex-head {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #overlay-codex .codex-head .overlay-title { font-size: 20px; }
+  #overlay-codex .codex-progress { padding: 4px 12px; font-size: 11.5px; }
+  #overlay-codex .codex-tabs {
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 6px;
+    margin: 10px 0 8px;
+    padding-bottom: 4px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+  }
+  #overlay-codex .codex-tab { flex: 0 0 auto; padding: 4px 14px; }
+  #overlay-codex .codex-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding: 8px 4px 4px 2px;
+  }
+  #overlay-codex .codex-entry { padding: 8px 6px 6px; }
+  #overlay-codex .codex-entry-icon { font-size: 28px; }
+  #overlay-codex .codex-entry-name { font-size: 12px; }
+  #overlay-codex .codex-entry-desc { font-size: 10.5px; }
+  #overlay-codex .codex-entry-meta { font-size: 9.5px; }
+}

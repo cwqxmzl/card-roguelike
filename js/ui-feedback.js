@@ -13,6 +13,41 @@ const TOAST_DEDUPE_MS = 900;
 let _toastLastText = '';
 let _toastLastAt = 0;
 
+// ===================== M3：键盘可达性 =====================
+// 游戏里大量可点击元素是 div（职业卡 / 伙伴卡 / 构筑卡池 / 地图节点 / 菜单按钮），
+// 原生不可聚焦。这里统一补 tabindex / role，让 Tab 能走到、Enter/空格能触发。
+// 只处理「可点击但不是原生控件」的元素，不改变任何视觉与事件语义。
+// 注意：JS 里用 el.onclick = fn 赋值不会产生 onclick 属性，因此还要按已知可点击 class 兜底匹配。
+const A11Y_CLICKABLE_SELECTOR = '[onclick], .class-card, .companion-card, .deck-pool-card, .deck-list-row, ' +
+  '.map-node, .reward-type-card, .anomaly-card, .codex-entry, .reward-card-wrapper, .tavern-option';
+function a11yEnhance(container) {
+  if (typeof document === 'undefined') return 0;
+  const root = container || document;
+  if (!root || typeof root.querySelectorAll !== 'function') return 0;
+  let count = 0;
+  root.querySelectorAll(A11Y_CLICKABLE_SELECTOR).forEach((el) => {
+    const tag = (el.tagName || '').toUpperCase();
+    if (tag === 'BUTTON' || tag === 'A' || tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (!el.hasAttribute('tabindex')) {
+      el.setAttribute('tabindex', '0');
+      count++;
+    }
+    if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
+    // 键盘激活的标记：onclick 属性 / 动态绑定的 onclick 都统一走 data-a11y
+    if (!el.hasAttribute('data-a11y')) el.setAttribute('data-a11y', '1');
+  });
+  return count;
+}
+
+// 初始化时把静态界面（主菜单 / 各屏静态按钮）纳入键盘可达；动态渲染的容器由各 render 函数补调。
+if (typeof document !== 'undefined' && document.querySelectorAll) {
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => a11yEnhance(document));
+  } else {
+    a11yEnhance(document);
+  }
+}
+
 // 非阻塞提示。type: 'info' | 'success' | 'error'（默认 info）
 function showToast(text, type) {
   if (typeof text !== 'string') return false;
@@ -124,6 +159,8 @@ const SAFE_OVERLAY_CLOSERS = [
   ['overlay-tutorial', function () { skipTutorial(); }],
   // 冒险模式 2.0：Boss 入场演出可 Esc 撤退（不消耗节点，回到地图）
   ['overlay-boss-intro', function () { cancelBossIntro(); }],
+  // M3：图鉴浮层可 Esc 关闭
+  ['overlay-codex', function () { closeCodex(); }],
 ];
 
 // Esc 关闭最上层的「可安全关闭」浮层；返回是否关闭了东西

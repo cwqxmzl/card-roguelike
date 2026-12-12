@@ -342,6 +342,8 @@ function grantRelic(g, tier) {
   if (available.length === 0) return;
   const relic = pickRelicByTier(available, tier);
   g.relics.push({ ...relic });
+  // M3 图鉴：遗物发现
+  if (typeof markCodex === 'function') markCodex('relic', relic.id);
   applyRelic(relic);
   // P2-1: Achievement tracking for relic acquisition
   if (!isAchievementUnlocked('first_relic')) unlockAchievement('first_relic');

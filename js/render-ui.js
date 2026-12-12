@@ -5,11 +5,20 @@
 // ===================== SCREEN MANAGEMENT =====================
 function showScreen(name) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById(`screen-${name}`).classList.add('active');
+  const screen = document.getElementById(`screen-${name}`);
+  screen.classList.add('active');
+  // M3：屏幕切换后把动态生成的 div 型按钮纳入 Tab 顺序
+  if (typeof a11yEnhance === 'function') a11yEnhance(screen);
 }
 
-function showOverlay(id) { document.getElementById(id).classList.add('active'); }
-function hideOverlay(id) { document.getElementById(id).classList.remove('active'); }
+function showOverlay(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add('active');
+  // M3：浮层内的动态按钮（奖励 / 祝福 / 异变 / 图鉴）同样可键盘操作
+  if (typeof a11yEnhance === 'function') a11yEnhance(el);
+}
+function hideOverlay(id) { const el = document.getElementById(id); if (el) el.classList.remove('active'); }
 
 // ===================== MAP RENDERING =====================
 function renderMap() {
@@ -111,6 +120,8 @@ function renderMap() {
     frag.appendChild(rowDiv);
   });
   container.replaceChildren(frag);
+  // M3：地图节点是 div，补 tabindex 后可用键盘进入节点
+  if (typeof a11yEnhance === 'function') a11yEnhance(container);
   // 等级 / 经验条与地图同步刷新（等级 HUD 由 progression.js 统一渲染）
   if (typeof renderLevelHud === 'function') renderLevelHud();
 }
@@ -217,6 +228,8 @@ function completeNode() {
       trackEvent('difficulty_pick', G.difficulty || 'normal');
       if (!isAchievementUnlocked('first_victory')) unlockAchievement('first_victory');
       if (G.difficulty === 'hard' && !isAchievementUnlocked('first_victory_hard')) unlockAchievement('first_victory_hard');
+      if (G.difficulty === 'heroic' && !isAchievementUnlocked('first_victory_heroic')) unlockAchievement('first_victory_heroic');
+      if (G.difficulty === 'mythic' && !isAchievementUnlocked('first_victory_mythic')) unlockAchievement('first_victory_mythic');
       if (G.mode === 'sprint' && !isAchievementUnlocked('first_victory_sprint')) unlockAchievement('first_victory_sprint');
       if (G.player.hp <= 1 && !isAchievementUnlocked('low_hp_victory')) unlockAchievement('low_hp_victory');
       if (G.relics.length === 1 && !isAchievementUnlocked('no_relic_run')) unlockAchievement('no_relic_run');

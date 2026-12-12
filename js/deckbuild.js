@@ -225,6 +225,8 @@ function renderDeckBuilder() {
   renderDeckPool();
   renderDeckList();
   renderDeckCurve();
+  // M3：卡池 / 卡组行是 div，重渲染后重新补键盘可达
+  if (typeof a11yEnhance === 'function') a11yEnhance(document.getElementById('screen-deckbuild'));
 }
 
 // ===================== 交互 =====================
@@ -352,6 +354,8 @@ function confirmDeckBuild() {
     for (let i = 0; i < _deckCounts[id]; i++) ids.push(id);
   });
   G.player.deck = ids.map((id) => ({ ...getCardData(id), uid: uid() }));
+  // M3 图鉴：进入过牌组的卡牌记为「已发现」
+  if (typeof markCodex === 'function') ids.forEach((id) => markCodex('card', id));
   saveDeckPreset(ids);
   if (typeof trackEvent === 'function') trackEvent('deck_build', `${G.selectedClass || ''}:${ids.length}`);
   saveGame();
