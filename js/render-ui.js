@@ -14,12 +14,12 @@ function hideOverlay(id) { document.getElementById(id).classList.remove('active'
 // ===================== MAP RENDERING =====================
 function renderMap() {
   const diffName = G.difficulty ? DIFFICULTY_SETTINGS[G.difficulty]?.name || '' : '';
-  let actName = ACT_NAMES[G.act];
-  if (G.act >= ACT_NAMES.length) {
-    const loop = G.act - ACT_NAMES.length + 1;
-    actName = `无尽轮回 · 第${loop}回`;
-  }
-  document.getElementById('map-act-title').textContent = actName + (diffName ? ` · ${diffName}` : '');
+  // 冒险模式 2.0：标题改用翼数据（含无尽轮回文案），并把翼主题挂到 #game 上
+  const wing = currentWing();
+  if (typeof applyWingTheme === 'function') applyWingTheme(G.act);
+  let actName = wing.loop > 0 ? wingLoopLabel(G.act) : wing.subtitle;
+  const modLabel = (wing.mod && !wing.loop && wing.index > 0) ? wing.mod.label : '';
+  document.getElementById('map-act-title').textContent = actName + (diffName ? ` · ${diffName}` : '') + (modLabel ? ` ｜ ${modLabel}` : '');
   document.getElementById('map-hp').textContent = `${G.player.hp}/${G.player.maxHp}`;
   document.getElementById('map-gold').textContent = G.gold;
   document.getElementById('map-deck').textContent = G.player.deck.length;
@@ -72,16 +72,17 @@ function renderMap() {
     row.forEach(node => {
       const nodeDiv = document.createElement('div');
       const info = NODE_TYPES[node.type];
+      const boss = node.type === 'boss' ? bossForNode(node) : null;
       nodeDiv.className = 'map-node';
       if (node.type === 'boss') nodeDiv.classList.add('boss');
       if (node.completed) nodeDiv.classList.add('completed');
       else if (node.available) nodeDiv.classList.add('available');
       else nodeDiv.classList.add('locked');
-      nodeDiv.textContent = info.icon;
-      nodeDiv.title = info.label;
+      nodeDiv.textContent = boss ? (boss.portrait || info.icon) : info.icon;
+      nodeDiv.title = boss ? `${boss.name} · ${boss.title || '首领'}` : info.label;
       const label = document.createElement('div');
       label.className = 'map-node-label';
-      label.textContent = node.completed ? '已完成' : info.label;
+      label.textContent = node.completed ? '已完成' : (boss ? boss.name : info.label);
       nodeDiv.appendChild(label);
 
       // Detail view: long-press or right-click
@@ -124,16 +125,24 @@ function showNodeDetail(node, info) {
     event: '随机事件，可能带来机遇或风险',
     rest: '酒馆，可恢复生命值或强化卡牌',
     treasure: '宝箱，免费获取一件遗物',
-    boss: '首领战，击败后进入下一幕',
+    boss: '首领战，击败后开启下一翼（Boss 情报可右键节点查看）',
   };
   const inner = document.getElementById('card-detail-inner');
   if (!inner) return;
+  const boss = node.type === 'boss' ? bossForNode(node) : null;
   // info 来自 NODE_TYPES（内置结构表），但文本上下文统一转义；color 是结构值（CSS 颜色），
   // 只在 style 属性里使用，不经过 escapeHtml —— 它来自静态数据表，不随存档变化。
   let html = '<div style="text-align:center;">';
-  html += `<div style="font-size:36px;margin-bottom:6px;">${escapeHtml(info.icon)}</div>`;
-  html += `<div style="font-size:16px;font-weight:bold;color:${info.color || 'var(--gold)'};">${escapeHtml(info.label)}</div>`;
+  html += `<div style="font-size:36px;margin-bottom:6px;">${escapeHtml(boss ? (boss.portrait || info.icon) : info.icon)}</div>`;
+  html += `<div style="font-size:16px;font-weight:bold;color:${info.color || 'var(--gold)'};">${escapeHtml(boss ? boss.name : info.label)}</div>`;
+  if (boss) html += `<div style="font-size:12px;color:#9dd;margin-top:2px;">${escapeHtml(boss.title || '首领')}</div>`;
   html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${escapeHtml(nodeDesc[node.type] || '未知节点')}</div>`;
+  if (boss && boss.heroPower) {
+    html += `<div style="font-size:12px;color:#ffd76a;margin-top:8px;padding:6px 10px;background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.25);border-radius:6px;line-height:1.5;">💠 ${escapeHtml(boss.heroPower.name)}：${escapeHtml(boss.heroPower.description || '')}</div>`;
+  }
+  if (boss && boss.intel) {
+    html += `<div style="font-size:12px;color:#b9c7dd;margin-top:8px;line-height:1.6;text-align:left;">${escapeHtml(boss.intel)}</div>`;
+  }
   if (node.completed) html += '<div style="font-size:12px;color:#888;margin-top:6px;">✓ 已完成</div>';
   else if (node.available) html += '<div style="font-size:12px;color:#ffd700;margin-top:6px;">▶ 可进入</div>';
   else html += '<div style="font-size:12px;color:#666;margin-top:6px;">🔒 未解锁</div>';
@@ -150,7 +159,7 @@ function enterNode(node) {
     case 'event': openEvent(); break;
     case 'rest': showOverlay('overlay-rest'); break;
     case 'treasure': openTreasure(); break;
-    case 'boss': startBattle('boss'); break;
+    case 'boss': openBossIntro(node); break;
   }
 }
 
@@ -181,20 +190,23 @@ function completeNode() {
   }
   G.currentNode = null;
   
-  // Check if act completed (boss defeated)
+  // Check if wing completed (boss defeated)
   if (node.type === 'boss') {
-    const mode = G.mode || 'endless';
-    G.act++;
-    const victoryAt = mode === 'sprint' ? 1 : 3;
-    // 无尽模式没有“终局”：打完 3 幕 Boss 后继续生成更强的地图，永远进不了下面的
-    // 通关分支。此前 first_victory_endless 的判断被写在 `mode !== 'endless'` 分支内部，
-    // 条件与分支互斥、成就没有任何可达路径。按成就定义「通关无限模式（3幕后继续）」，
-    // 在无尽模式首次打完第 3 幕 Boss 时单独解锁；标准/极速模式的成就逻辑不变。
-    if (mode === 'endless' && G.act >= victoryAt &&
-        !isAchievementUnlocked('first_victory_endless')) {
+    const mode = G.mode || 'standard';
+    const clearedWing = G.act;
+    const wing = WINGS[clearedWing] || currentWing();
+    // 冒险模式 2.0：Boss 击杀 / 翼通关写入局外图鉴（Hub 星级与 Boss 图鉴读取）
+    if (typeof recordBossKill === 'function') recordBossKill(node.bossId || (G.map && G.map.bossId));
+    if (typeof recordWingClear === 'function') recordWingClear(wing.id);
+    const totalWings = wingsToVictory();
+    const wonRun = mode !== 'endless' && clearedWing + 1 >= totalWings;
+    G.act = clearedWing + 1;
+    // 无尽模式第 5 翼后继续生成更强的地图（第一轮回合 5 翼，之后每轮 +1）
+    const endlessLoop = mode === 'endless' && G.act >= WINGS.length;
+    if (endlessLoop && !isAchievementUnlocked('first_victory_endless')) {
       unlockAchievement('first_victory_endless');
     }
-    if (mode !== 'endless' && G.act >= victoryAt) {
+    if (wonRun) {
       clearSave();
       saveMetaProgress('victory');
       // P2-1: Achievement tracking on victory
@@ -232,15 +244,19 @@ function completeNode() {
       checkAchievements();
       // P2-8：终局（胜利结算）不经过 saveGame，这里显式把本局统计落盘
       if (typeof flushStatWrites === 'function') flushStatWrites();
-      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)} · 成长祝福 ${escapeHtml(Object.keys(G.perks || {}).reduce((sum, k) => sum + perkStacks(k), 0))} 层</span>${challengeModDetailHtml()}`;
+      const wingCount = Math.min(G.act, WINGS.length);
+      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境 ${escapeHtml(wingCount)} 翼！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)} · 成长祝福 ${escapeHtml(Object.keys(G.perks || {}).reduce((sum, k) => sum + perkStacks(k), 0))} 层</span>${challengeModDetailHtml()}`;
       playSfx('victory');
       showOverlay('overlay-victory');
-    } else {
+    } else if (endlessLoop) {
       // 无限模式：持续生成更强的地图
       generateMap(G.act);
       showScreen('map');
       renderMap();
       saveGame();
+    } else {
+      // 翼间结算：先弹「补给三选一」，确认后再进入下一翼（Hearthstone 章节之间的休整感）
+      showWingClear(clearedWing);
     }
   } else {
     showScreen('map');

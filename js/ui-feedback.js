@@ -98,10 +98,9 @@ function updateMenuSaveSummary() {
     ? CLASSES[state.selectedClass].name : String(state.selectedClass || '');
   const actIdx = Math.max(0, Math.floor(Number(state.act)) || 0);
   let actName;
-  if (typeof ACT_NAMES !== 'undefined' && ACT_NAMES[actIdx]) actName = ACT_NAMES[actIdx];
-  else if (actIdx >= 3) actName = '无尽轮回';
-  else if (actIdx === 0) actName = '第一幕';
-  else actName = '第' + (actIdx + 1) + '幕';
+  if (typeof WINGS !== 'undefined' && WINGS[actIdx]) actName = WINGS[actIdx].name;
+  else if (typeof wingLoopLabel === 'function' && typeof WINGS !== 'undefined' && actIdx >= WINGS.length) actName = wingLoopLabel(actIdx);
+  else actName = '第' + (actIdx + 1) + '翼';
   const hp = Math.max(0, Math.floor(Number(state.player.hp)) || 0);
   const maxHp = Math.max(0, Math.floor(Number(state.player.maxHp)) || 0);
   const lv = Math.max(1, Math.floor(Number(state.level)) || 1);
@@ -123,6 +122,8 @@ const SAFE_OVERLAY_CLOSERS = [
   ['overlay-meta-shop', function () { closeMetaShop(); }],
   ['overlay-deck', function () { closeDeckView(); }],
   ['overlay-tutorial', function () { skipTutorial(); }],
+  // 冒险模式 2.0：Boss 入场演出可 Esc 撤退（不消耗节点，回到地图）
+  ['overlay-boss-intro', function () { cancelBossIntro(); }],
 ];
 
 // Esc 关闭最上层的「可安全关闭」浮层；返回是否关闭了东西

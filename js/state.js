@@ -33,6 +33,8 @@ function initGame(classId, opts) {
       portraitImg: cls.portraitImg,
     },
     enemy: null,
+    // 冒险模式 2.0：Boss 入场浮层确认后把选中的 Boss 交给 startBattle（正常路径用 map.bossId）
+    pendingBossId: null,
     battle: { turn: 1, isPlayerTurn: true, log: [], targetingMode: null, selectedMinion: null, isHeroAttacker: false, heroCanAttack: false, ended: false, enemyType: null, safetyTimer: null, attackSafetyTimer: null, spellTargeting: null, battlecryTargeting: null, heroPowerTargeting: null, firstCardPlayed: false },
     gold: 0,
     relics: [],
@@ -217,13 +219,13 @@ function applyStartingBonus(bonusId) {
 
 function generateMap(act) {
   G.act = act;
-  const map = { act, rows: [], currentRow: 0 };
+  // 冒险模式 2.0：翼数据驱动地图规模 / 节点池 / Boss 池（无尽模式自动回落到最后一翼）
+  const wing = wingData(act);
+  const map = { act, wing: wing.id, rows: [], currentRow: 0 };
   const isSprint = G.mode === 'sprint';
-  const numRows = isSprint ? 4 : (act === 2 ? 8 : 7);
-  const nodePool = act === 0
-    ? ['battle','battle','battle','event','shop','rest','treasure']
-    : ['battle','battle','elite','event','shop','rest','treasure','battle'];
-  
+  const numRows = isSprint ? Math.min(4, wing.rows || 7) : (wing.rows || 7);
+  const nodePool = (wing.nodePool || ['battle','battle','battle','event','shop','rest','treasure']).slice();
+
   let paths = [0, 1, 2];
   for (let r = 0; r < numRows; r++) {
     const row = [];
@@ -240,8 +242,9 @@ function generateMap(act) {
     }
     map.rows.push(row);
   }
-  // Ensure last row is boss
-  map.rows[numRows - 1] = [{ type: 'boss', completed: false, row: numRows - 1, col: 0, id: 'boss' }];
+  // Ensure last row is boss：Boss 在选择地图时定下，随存档保存，读档后不会漂移。
+  map.bossId = pickBossForWing(act);
+  map.rows[numRows - 1] = [{ type: 'boss', completed: false, row: numRows - 1, col: 0, id: 'boss', bossId: map.bossId }];
   // Mark first available nodes
   map.rows[0].forEach(n => n.available = true);
 

@@ -2282,3 +2282,933 @@ button:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none !important; transition: none !important; }
 }
+
+
+
+/* ============================================================
+   冒险模式 2.0 —— 表现层追加层（M1，只追加、不改既有规则）
+   ------------------------------------------------------------
+   · 所有覆盖都靠 #id / 多类选择器提高优先级（追加在文件末尾，
+     天然压过后面的 media query；inline style 处用 !important 兜底）。
+   · 动效只用 transform / opacity；统一在区块 7 于
+     html.animations-off 与 prefers-reduced-motion: reduce 下关闭。
+   · 区块：1 选职业重排 / 2 冒险总览 Hub / 3 Boss 入场演出 /
+     4 翼间结算 / 5 Boss 阶段横幅 / 6 翼主题背景 /
+     7 动效关闭约定 / 8 响应式。
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1) 选职业界面重排
+   目标：1854×984 桌面视口一屏放下 9 张职业卡（5 列 × 2 行），
+   头部（标题→提示）≈225px；卡片等高、文字最多 2 行不撑破。
+   ------------------------------------------------------------ */
+#screen-class-select {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+/* 保留 .screen 的显示逻辑：只有 .active 时才 flex，绝不默认可见 */
+#screen-class-select.active { display: flex; }
+
+#screen-class-select .class-select-title {
+  font-size: clamp(20px, 2vw, 30px);
+  line-height: 1.15;
+  letter-spacing: clamp(2px, 0.35vw, 6px);
+  margin: 0 0 2px;
+}
+#screen-class-select .class-select-subtitle {
+  font-size: clamp(11px, 1.1vw, 14px);
+  line-height: 1.35;
+  color: #9a90b4;
+  letter-spacing: clamp(1px, 0.18vw, 3px);
+  margin: 0 0 6px;
+}
+#screen-class-select .difficulty-select {
+  /* 模板里后两行带 inline margin-top，故用 !important 收紧头部 */
+  margin: 3px 0 4px !important;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+#screen-class-select .difficulty-btn {
+  padding: 3px 11px;
+  font-size: 12px;
+  line-height: 1.4;
+  border-radius: 7px;
+}
+/* 挑战词条说明行是 #screen-class-select 下唯一的无 class 直接子 div */
+#screen-class-select > div:not([class]) {
+  margin-top: 2px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.04em;
+  color: #8f86a6 !important;
+}
+#screen-class-select .class-select-hint {
+  font-size: clamp(11px, 1vw, 13px);
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  margin: 8px 0 10px;
+}
+#screen-class-select .class-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(140px, 1fr));
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0;
+}
+#screen-class-select .class-card {
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  padding: 12px 10px 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1b1b31 0%, #0d0d18 100%);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+}
+/* 头像图片模式：旧规则只给了 background 没给尺寸，此处补成圆形头像 */
+#screen-class-select .class-card-portrait {
+  width: clamp(48px, 3.2vw, 60px);
+  height: clamp(48px, 3.2vw, 60px);
+  margin: 0 auto 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(24px, 2vw, 32px);
+  line-height: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(212,175,55,0.18);
+}
+#screen-class-select .class-card-name {
+  font-size: clamp(14px, 1.25vw, 17px);
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  margin-bottom: 3px;
+}
+#screen-class-select .class-card-power {
+  font-size: clamp(10px, 0.85vw, 12px);
+  line-height: 1.35;
+  margin-bottom: 2px;
+}
+#screen-class-select .class-card-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  min-height: 2.8em;
+  font-size: clamp(10px, 0.8vw, 11.5px);
+  line-height: 1.4;
+  color: #8580a0;
+}
+#screen-class-select .class-card-deck {
+  width: 100%;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  font-size: clamp(9px, 0.72vw, 11px);
+  line-height: 1.3;
+  color: #6f6a86;
+}
+/* 模板/JS 用 inline style 写死了字号与颜色，此处用 !important 收紧 */
+#screen-class-select .class-card-archetypes {
+  width: 100%;
+  margin-top: 3px !important;
+  font-size: 10px !important;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #8a83a2 !important;
+}
+#screen-class-select .class-card .select-hint {
+  width: 100%;
+  margin-top: 8px;
+  padding: 4px 0;
+  font-size: clamp(10px, 0.8vw, 12px);
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+}
+#screen-class-select .class-select-back {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 170px;
+  margin: 14px auto 6px;
+  padding: 8px 34px;
+  font-size: 15px;
+  letter-spacing: 3px;
+  border-width: 1px;
+}
+
+/* ------------------------------------------------------------
+   2) 冒险总览 Hub（#screen-adventure / .adv-hub / #adv-wings）
+   ------------------------------------------------------------ */
+#screen-adventure {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(90,50,160,0.18) 0%, rgba(10,10,18,0) 55%),
+    radial-gradient(ellipse at 18% 100%, rgba(212,175,55,0.06) 0%, rgba(10,10,18,0) 52%);
+}
+#screen-adventure.active { overflow-y: auto; }
+#screen-adventure .adv-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px calc(32px + env(safe-area-inset-bottom, 0px));
+}
+.adv-hub-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+#screen-adventure .adv-hub-title {
+  font-size: clamp(26px, 2.4vw, 36px);
+  line-height: 1.15;
+  letter-spacing: clamp(3px, 0.5vw, 8px);
+  margin: 0 0 2px;
+  max-width: 100%;
+}
+#screen-adventure .adv-hub-subtitle {
+  font-size: clamp(12px, 1.1vw, 15px);
+  line-height: 1.4;
+  letter-spacing: clamp(1px, 0.2vw, 3px);
+  color: #9287ad;
+  margin: 0;
+}
+#adv-hub-progress {
+  margin-top: 10px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.38);
+  border: 1px solid rgba(212,175,55,0.26);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.05);
+  color: #c8b98f;
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
+}
+.adv-hub-head::after {
+  content: '';
+  width: min(420px, 60%);
+  height: 1px;
+  margin-top: 14px;
+  background: linear-gradient(90deg, rgba(212,175,55,0), rgba(212,175,55,0.35), rgba(212,175,55,0));
+}
+#adv-wings {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.adv-wing-card {
+  --wing-accent: var(--gold);
+  --wing-accent-soft: rgba(212,175,55,0.14);
+  --wing-accent-glow: rgba(212,175,55,0.35);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 258px;
+  padding: 14px 12px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.09);
+  background:
+    radial-gradient(120% 70% at 50% 0%, var(--wing-accent-soft) 0%, rgba(0,0,0,0) 58%),
+    linear-gradient(165deg, rgba(28,22,46,0.96) 0%, rgba(8,6,16,0.88) 72%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 0 -18px 30px rgba(0,0,0,0.35),
+    0 4px 16px rgba(0,0,0,0.40);
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+  overflow: hidden;
+}
+.adv-wing-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--wing-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    0 10px 26px rgba(0,0,0,0.55),
+    0 0 18px var(--wing-accent-glow);
+}
+.adv-wing-card.cleared {
+  border-color: rgba(212,175,55,0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255,240,190,0.08),
+    0 4px 16px rgba(0,0,0,0.40),
+    0 0 18px rgba(212,175,55,0.10);
+}
+.adv-wing-card.cleared::after {
+  content: '✦';
+  position: absolute;
+  top: -6px;
+  right: -2px;
+  font-size: 52px;
+  line-height: 1;
+  color: rgba(240,208,96,0.10);
+  pointer-events: none;
+}
+.adv-wing-card.current {
+  border-color: var(--wing-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    0 6px 20px rgba(0,0,0,0.45),
+    0 0 22px var(--wing-accent-glow);
+}
+/* 五翼主题：一组 CSS 变量统一驱动标题 / 描边 / 发光 */
+.adv-wing-card.wing-forest { --wing-accent: #4fbf7a; --wing-accent-soft: rgba(79,191,122,0.15); --wing-accent-glow: rgba(79,191,122,0.38); }
+.adv-wing-card.wing-molten { --wing-accent: #ff7a45; --wing-accent-soft: rgba(255,122,69,0.16); --wing-accent-glow: rgba(255,122,69,0.40); }
+.adv-wing-card.wing-frost  { --wing-accent: #6cc7ff; --wing-accent-soft: rgba(108,199,255,0.15); --wing-accent-glow: rgba(108,199,255,0.38); }
+.adv-wing-card.wing-void   { --wing-accent: #a26cff; --wing-accent-soft: rgba(162,108,255,0.16); --wing-accent-glow: rgba(162,108,255,0.40); }
+.adv-wing-card.wing-astral {
+  --wing-accent: #ffd76a;
+  --wing-accent-soft: rgba(255,215,106,0.15);
+  --wing-accent-glow: rgba(255,215,106,0.38);
+  background:
+    radial-gradient(120% 70% at 22% 0%, rgba(255,215,106,0.16), rgba(0,0,0,0) 58%),
+    radial-gradient(120% 70% at 84% 8%, rgba(142,197,255,0.14), rgba(0,0,0,0) 60%),
+    linear-gradient(165deg, rgba(28,22,46,0.96) 0%, rgba(8,6,16,0.88) 72%);
+}
+.adv-wing-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 32px;
+}
+.adv-wing-icon {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  line-height: 1;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 35%, var(--wing-accent-soft), rgba(0,0,0,0.35) 72%);
+  border: 1px solid var(--wing-accent-soft);
+  box-shadow: inset 0 0 12px rgba(0,0,0,0.40);
+}
+.adv-wing-heading { min-width: 0; }
+.adv-wing-name {
+  font-size: 16px;
+  font-weight: bold;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  color: #e7e0f4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-wing-star {
+  color: rgba(255,255,255,0.22);
+  font-size: 12px;
+  vertical-align: 1px;
+}
+.adv-wing-card.cleared .adv-wing-star {
+  color: var(--gold-light);
+  text-shadow: 0 0 10px rgba(240,208,96,0.6);
+}
+.adv-wing-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #8b84a3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-wing-index {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(0,0,0,0.30);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: #6f6889;
+}
+.adv-wing-card.current .adv-wing-index {
+  color: var(--wing-accent);
+  border-color: var(--wing-accent-soft);
+}
+.adv-wing-flavor {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 3em;
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-style: italic;
+  color: #9a90b8;
+}
+.adv-wing-bosses {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  margin-bottom: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+}
+.adv-wing-boss {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #837c9c;
+}
+.adv-wing-boss-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  text-align: center;
+  font-size: 13px;
+  filter: grayscale(0.35);
+}
+.adv-wing-boss-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-wing-boss-state {
+  flex: 0 0 auto;
+  width: 12px;
+  text-align: center;
+  color: #5f5978;
+  font-weight: bold;
+}
+.adv-wing-boss.killed { color: var(--gold); }
+.adv-wing-boss.killed .adv-wing-boss-icon { filter: none; }
+.adv-wing-boss.killed .adv-wing-boss-state { color: var(--gold-light); }
+.adv-wing-mod {
+  margin-top: auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.07);
+  background: rgba(0,0,0,0.32);
+  font-size: 10px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: #9f95ba;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-hub-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+/* 按钮外观沿用 .menu-btn，只重置布局 */
+.adv-hub-actions .menu-btn { margin: 0; }
+
+/* ------------------------------------------------------------
+   3) Boss 入场演出（#overlay-boss-intro）
+   ------------------------------------------------------------ */
+#overlay-boss-intro {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(212,175,55,0.10) 0%, rgba(0,0,0,0) 52%),
+    radial-gradient(circle at 50% 50%, rgba(35,20,64,0.92) 0%, rgba(5,2,12,0.96) 72%);
+}
+#overlay-boss-intro .boss-intro-card {
+  position: relative;
+  width: min(560px, 92vw);
+  max-width: 560px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 26px 28px 22px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px solid rgba(212,175,55,0.50);
+  background: linear-gradient(165deg, rgba(36,24,62,0.98) 0%, rgba(12,7,24,0.99) 78%);
+  box-shadow:
+    0 24px 70px rgba(0,0,0,0.85),
+    0 0 40px rgba(212,175,55,0.10),
+    inset 0 1px 0 rgba(255,240,190,0.12),
+    inset 0 0 40px rgba(120,70,180,0.08);
+}
+#overlay-boss-intro .boss-intro-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 15%;
+  right: 15%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(240,208,96,0), rgba(240,208,96,0.85), rgba(240,208,96,0));
+}
+#overlay-boss-intro.active .boss-intro-card {
+  animation: bossIntroIn 0.36s cubic-bezier(0.2,0.9,0.25,1.05) both;
+}
+@keyframes bossIntroIn {
+  0%   { opacity: 0; transform: translateY(24px) scale(0.96); }
+  60%  { opacity: 1; }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+#overlay-boss-intro .boss-intro-portrait {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 46px;
+  line-height: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(212,175,55,0.40);
+  background: radial-gradient(circle at 50% 38%, var(--wing-accent-soft, rgba(212,175,55,0.16)) 0%, rgba(0,0,0,0.55) 72%);
+  box-shadow:
+    0 0 26px var(--wing-accent-glow, rgba(212,175,55,0.30)),
+    inset 0 0 20px rgba(0,0,0,0.55);
+}
+#overlay-boss-intro .boss-intro-title {
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  color: #8d84a6;
+}
+#overlay-boss-intro .boss-intro-name {
+  margin-top: 6px;
+  font-size: clamp(24px, 2.4vw, 30px);
+  line-height: 1.2;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  color: var(--gold-light);
+  text-shadow: 0 0 22px rgba(212,175,55,0.35);
+}
+#overlay-boss-intro .boss-intro-quote {
+  max-width: 440px;
+  margin: 8px auto 0;
+  font-size: 13px;
+  line-height: 1.7;
+  font-style: italic;
+  color: #a99fc6;
+}
+#overlay-boss-intro .boss-intro-quote::before { content: '「'; color: rgba(212,175,55,0.50); }
+#overlay-boss-intro .boss-intro-quote::after  { content: '」'; color: rgba(212,175,55,0.50); }
+#overlay-boss-intro .boss-intro-power {
+  width: min(460px, 100%);
+  margin: 14px auto 0;
+  padding: 10px 14px;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid rgba(212,175,55,0.28);
+  background: linear-gradient(180deg, rgba(40,28,20,0.50), rgba(0,0,0,0.35));
+  box-shadow: inset 0 0 18px rgba(0,0,0,0.35);
+}
+#overlay-boss-intro .boss-intro-power-name {
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: var(--gold-light);
+}
+#overlay-boss-intro .boss-intro-power-desc {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #c3b9d6;
+}
+#overlay-boss-intro .boss-intro-intel {
+  max-width: 470px;
+  margin: 12px auto 0;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #9b93b2;
+  white-space: pre-line;
+}
+#overlay-boss-intro .boss-intro-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+#overlay-boss-intro .boss-intro-actions .overlay-btn {
+  margin-top: 0;
+  min-width: 130px;
+  padding: 10px 26px;
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------
+   4) 翼间结算（#overlay-wing-clear）
+   ------------------------------------------------------------ */
+#overlay-wing-clear {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(212,175,55,0.08) 0%, rgba(0,0,0,0) 55%),
+    radial-gradient(circle at 50% 50%, rgba(28,18,48,0.92) 0%, rgba(5,2,12,0.96) 72%);
+}
+#overlay-wing-clear .wing-clear-panel {
+  position: relative;
+  width: min(640px, 92vw);
+  max-width: 640px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 24px 26px 22px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px solid rgba(212,175,55,0.45);
+  background: linear-gradient(168deg, rgba(34,23,56,0.98) 0%, rgba(10,6,20,0.99) 80%);
+  box-shadow:
+    0 24px 70px rgba(0,0,0,0.85),
+    0 0 36px rgba(212,175,55,0.08),
+    inset 0 0 40px rgba(120,70,180,0.06);
+}
+#overlay-wing-clear .wing-clear-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(212,175,55,0), rgba(240,208,96,0.85), rgba(212,175,55,0));
+}
+#overlay-wing-clear.active .wing-clear-panel {
+  animation: wingClearIn 0.30s ease-out both;
+}
+@keyframes wingClearIn {
+  0%   { opacity: 0; transform: translateY(16px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+#overlay-wing-clear .wing-clear-kicker {
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0.44em;
+  text-indent: 0.44em;
+  color: rgba(212,175,55,0.78);
+}
+#overlay-wing-clear .overlay-title {
+  margin: 6px 0 4px;
+  font-size: clamp(22px, 2.2vw, 26px);
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+}
+#overlay-wing-clear .wing-clear-subtitle {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #a89ec4;
+}
+#overlay-wing-clear .wing-clear-stats {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  color: #7f7696;
+}
+#overlay-wing-clear .wing-clear-reward-hint {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #9a92b0;
+}
+#overlay-wing-clear .wing-clear-rewards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#overlay-wing-clear .wing-reward {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.09);
+  background: linear-gradient(175deg, rgba(32,22,52,0.90) 0%, rgba(0,0,0,0.42) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  font-size: 12px;
+  line-height: 1.4;
+  color: #cfc6e0;
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+#overlay-wing-clear .wing-reward:hover,
+#overlay-wing-clear .wing-reward:focus-visible {
+  transform: translateY(-3px);
+  border-color: rgba(212,175,55,0.70);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.50), 0 0 16px rgba(212,175,55,0.18);
+  outline: none;
+}
+#overlay-wing-clear .wing-reward-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------
+   5) Boss 阶段横幅（#boss-phase-banner）
+   默认隐藏；.show 时 1.7s「入—停留—出」，JS 1800ms 后移除 .show。
+   ------------------------------------------------------------ */
+.boss-phase-banner {
+  position: fixed;
+  left: 50%;
+  top: 16%;
+  z-index: 600;
+  transform: translate(-50%, -14px);
+  opacity: 0;
+  pointer-events: none;
+  max-width: 92vw;
+  padding: 12px 38px 11px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid rgba(212,175,55,0.55);
+  background: linear-gradient(180deg, rgba(38,12,16,0.94) 0%, rgba(10,4,10,0.95) 100%);
+  box-shadow:
+    0 10px 40px rgba(0,0,0,0.75),
+    0 0 28px rgba(192,57,43,0.28),
+    inset 0 0 22px rgba(212,175,55,0.06);
+}
+.boss-phase-banner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(240,208,96,0), rgba(240,208,96,0.80), rgba(240,208,96,0));
+}
+.boss-phase-banner-name {
+  font-size: clamp(20px, 2.2vw, 26px);
+  line-height: 1.2;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+  color: var(--gold-light);
+  text-shadow: 0 0 18px rgba(212,175,55,0.35), 0 2px 6px rgba(0,0,0,0.80);
+  white-space: nowrap;
+}
+.boss-phase-banner-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.20em;
+  color: #d19a86;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.80);
+  white-space: nowrap;
+}
+.boss-phase-banner.show {
+  animation: bossPhaseIn 1.7s ease-out both;
+}
+@keyframes bossPhaseIn {
+  0%   { opacity: 0; transform: translate(-50%, -18px) scale(0.97); }
+  12%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  80%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(0.99); }
+}
+
+/* ------------------------------------------------------------
+   6) 翼主题背景（#game.wing-*）
+   --wing-accent 同时供 Hub 卡片与地图标题复用。
+   ------------------------------------------------------------ */
+#game.wing-forest {
+  --wing-accent: #4fbf7a;
+  --wing-accent-soft: rgba(79,191,122,0.15);
+  --wing-accent-glow: rgba(79,191,122,0.40);
+  --wing-accent-border: rgba(79,191,122,0.32);
+}
+#game.wing-molten {
+  --wing-accent: #ff7a45;
+  --wing-accent-soft: rgba(255,122,69,0.16);
+  --wing-accent-glow: rgba(255,122,69,0.40);
+  --wing-accent-border: rgba(255,122,69,0.32);
+}
+#game.wing-frost {
+  --wing-accent: #6cc7ff;
+  --wing-accent-soft: rgba(108,199,255,0.15);
+  --wing-accent-glow: rgba(108,199,255,0.38);
+  --wing-accent-border: rgba(108,199,255,0.32);
+}
+#game.wing-void {
+  --wing-accent: #a26cff;
+  --wing-accent-soft: rgba(162,108,255,0.16);
+  --wing-accent-glow: rgba(162,108,255,0.40);
+  --wing-accent-border: rgba(162,108,255,0.32);
+}
+#game.wing-astral {
+  --wing-accent: #ffd76a;
+  --wing-accent-soft: rgba(255,215,106,0.15);
+  --wing-accent-glow: rgba(255,215,106,0.38);
+  --wing-accent-border: rgba(255,215,106,0.32);
+}
+#game.wing-forest #screen-map,
+#game.wing-forest #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(79,191,122,0.16) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 50% 92%, rgba(30,70,45,0.18) 0%, rgba(10,10,18,0) 62%),
+    linear-gradient(180deg, #0c1712 0%, #080a10 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game.wing-molten #screen-map,
+#game.wing-molten #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(255,122,69,0.16) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 50% 92%, rgba(90,30,20,0.20) 0%, rgba(10,10,18,0) 62%),
+    linear-gradient(180deg, #170b0c 0%, #0c080a 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game.wing-frost #screen-map,
+#game.wing-frost #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(108,199,255,0.15) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 50% 92%, rgba(24,52,80,0.20) 0%, rgba(10,10,18,0) 62%),
+    linear-gradient(180deg, #0b1420 0%, #090c14 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game.wing-void #screen-map,
+#game.wing-void #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(162,108,255,0.16) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 50% 92%, rgba(50,24,80,0.20) 0%, rgba(10,10,18,0) 62%),
+    linear-gradient(180deg, #120a1e 0%, #09080f 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game.wing-astral #screen-map,
+#game.wing-astral #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(255,215,106,0.13) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 30% 82%, rgba(142,197,255,0.14) 0%, rgba(10,10,18,0) 60%),
+    linear-gradient(180deg, #12101f 0%, #0a0a18 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game[class*="wing-"] .map-header {
+  border-bottom-color: var(--wing-accent-border, var(--border));
+}
+#game[class*="wing-"] .map-title {
+  color: var(--wing-accent, var(--gold));
+  text-shadow: 0 0 14px var(--wing-accent-glow, rgba(212,175,55,0.35));
+}
+
+/* ------------------------------------------------------------
+   7) 动效关闭约定（沿用文件末尾既有写法）
+   ------------------------------------------------------------ */
+html.animations-off #overlay-boss-intro.active .boss-intro-card,
+html.animations-off #overlay-wing-clear.active .wing-clear-panel,
+html.animations-off .boss-phase-banner.show {
+  animation: none !important;
+}
+/* 关闭动画时阶段横幅仍静态可见（不做位移） */
+html.animations-off .boss-phase-banner.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  #overlay-boss-intro.active .boss-intro-card,
+  #overlay-wing-clear.active .wing-clear-panel,
+  .boss-phase-banner.show {
+    animation: none !important;
+  }
+  .boss-phase-banner.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ------------------------------------------------------------
+   8) 响应式（追加在最后，压过上方 base 与旧 media query）
+   ------------------------------------------------------------ */
+@media (max-width: 1399px) {
+  #screen-class-select .class-cards { grid-template-columns: repeat(4, minmax(130px, 1fr)); }
+}
+@media (max-width: 1200px) {
+  #adv-wings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  #screen-class-select { padding: 8px 14px calc(18px + env(safe-area-inset-bottom, 0px)); }
+  #screen-class-select .class-select-title { font-size: clamp(20px, 4vw, 26px); }
+  #screen-class-select .class-cards {
+    grid-template-columns: repeat(3, minmax(120px, 1fr));
+    gap: 10px;
+  }
+}
+@media (max-width: 860px) {
+  #screen-adventure .adv-hub { gap: 14px; padding: 18px 16px calc(26px + env(safe-area-inset-bottom, 0px)); }
+  #adv-wings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  #screen-class-select .class-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #screen-class-select .class-card { padding: 10px 8px 8px; }
+  #screen-class-select .class-card-portrait {
+    width: clamp(42px, 10vw, 52px);
+    height: clamp(42px, 10vw, 52px);
+  }
+  #screen-class-select .class-select-back { width: min(240px, 80%); }
+  #overlay-boss-intro .boss-intro-card { padding: 20px 16px 18px; }
+  #overlay-boss-intro .boss-intro-portrait {
+    width: 78px;
+    height: 78px;
+    font-size: 38px;
+  }
+  #overlay-wing-clear .wing-clear-panel { padding: 20px 16px 18px; }
+  #overlay-wing-clear .wing-clear-rewards { grid-template-columns: minmax(0, 1fr); }
+  .boss-phase-banner { padding: 10px 20px; }
+}
+@media (max-width: 560px) {
+  #adv-wings { grid-template-columns: minmax(0, 1fr); }
+  .adv-hub-actions { flex-direction: column; gap: 10px; }
+  .adv-hub-actions .menu-btn { width: min(280px, 86vw); }
+}
+
+/* 大桌面（高 ≥ 900px）内容不满屏时垂直居中，避免底部大片留白；
+   矮视口保持顶对齐，保证内容溢出时仍可滚动、顶部不被裁切。 */
+@media (min-width: 1000px) and (min-height: 900px) {
+  #screen-class-select { justify-content: center; }
+  #screen-adventure .adv-hub {
+    min-height: 100%;
+    justify-content: center;
+  }
+}
+
+/* 选职业：9 张卡在 5 列时第二行只有 4 张，grid 会让最后一行左对齐。
+   改用 flex 让每一行都居中（首行 5 张、次行 4 张），窄屏自然换行。 */
+#screen-class-select .class-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 12px;
+  max-width: 1180px;
+}
+#screen-class-select .class-card {
+  flex: 0 1 220px;
+  max-width: 226px;
+}
+@media (max-width: 900px) {
+  #screen-class-select .class-card { flex-basis: 200px; max-width: 220px; }
+}
+@media (max-width: 640px) {
+  #screen-class-select .class-card { flex: 1 1 calc(50% - 10px); max-width: none; }
+  #screen-class-select .class-cards { gap: 10px; }
+}
+
+/* Boss 英雄技能徽章：与普通「AI 策略」徽章区分开，提示玩家每 N 回合会触发 */
+.enemy-skill-badge.boss-power-badge {
+  color: var(--gold-light);
+  border-color: rgba(255, 215, 0, 0.45);
+  background: rgba(255, 215, 0, 0.08);
+}

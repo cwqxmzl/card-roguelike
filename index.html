@@ -2299,6 +2299,936 @@ button:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .toast { animation: none !important; transition: none !important; }
 }
+
+
+
+/* ============================================================
+   冒险模式 2.0 —— 表现层追加层（M1，只追加、不改既有规则）
+   ------------------------------------------------------------
+   · 所有覆盖都靠 #id / 多类选择器提高优先级（追加在文件末尾，
+     天然压过后面的 media query；inline style 处用 !important 兜底）。
+   · 动效只用 transform / opacity；统一在区块 7 于
+     html.animations-off 与 prefers-reduced-motion: reduce 下关闭。
+   · 区块：1 选职业重排 / 2 冒险总览 Hub / 3 Boss 入场演出 /
+     4 翼间结算 / 5 Boss 阶段横幅 / 6 翼主题背景 /
+     7 动效关闭约定 / 8 响应式。
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   1) 选职业界面重排
+   目标：1854×984 桌面视口一屏放下 9 张职业卡（5 列 × 2 行），
+   头部（标题→提示）≈225px；卡片等高、文字最多 2 行不撑破。
+   ------------------------------------------------------------ */
+#screen-class-select {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  padding: 10px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+/* 保留 .screen 的显示逻辑：只有 .active 时才 flex，绝不默认可见 */
+#screen-class-select.active { display: flex; }
+
+#screen-class-select .class-select-title {
+  font-size: clamp(20px, 2vw, 30px);
+  line-height: 1.15;
+  letter-spacing: clamp(2px, 0.35vw, 6px);
+  margin: 0 0 2px;
+}
+#screen-class-select .class-select-subtitle {
+  font-size: clamp(11px, 1.1vw, 14px);
+  line-height: 1.35;
+  color: #9a90b4;
+  letter-spacing: clamp(1px, 0.18vw, 3px);
+  margin: 0 0 6px;
+}
+#screen-class-select .difficulty-select {
+  /* 模板里后两行带 inline margin-top，故用 !important 收紧头部 */
+  margin: 3px 0 4px !important;
+  gap: 6px;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+#screen-class-select .difficulty-btn {
+  padding: 3px 11px;
+  font-size: 12px;
+  line-height: 1.4;
+  border-radius: 7px;
+}
+/* 挑战词条说明行是 #screen-class-select 下唯一的无 class 直接子 div */
+#screen-class-select > div:not([class]) {
+  margin-top: 2px !important;
+  font-size: 12px !important;
+  letter-spacing: 0.04em;
+  color: #8f86a6 !important;
+}
+#screen-class-select .class-select-hint {
+  font-size: clamp(11px, 1vw, 13px);
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  margin: 8px 0 10px;
+}
+#screen-class-select .class-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(140px, 1fr));
+  align-items: stretch;
+  gap: 12px;
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0;
+}
+#screen-class-select .class-card {
+  width: auto;
+  max-width: none;
+  min-height: 0;
+  padding: 12px 10px 10px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #1b1b31 0%, #0d0d18 100%);
+  box-shadow: 0 2px 10px rgba(0,0,0,0.35);
+}
+/* 头像图片模式：旧规则只给了 background 没给尺寸，此处补成圆形头像 */
+#screen-class-select .class-card-portrait {
+  width: clamp(48px, 3.2vw, 60px);
+  height: clamp(48px, 3.2vw, 60px);
+  margin: 0 auto 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: clamp(24px, 2vw, 32px);
+  line-height: 1;
+  border-radius: 50%;
+  border: 1px solid rgba(212,175,55,0.18);
+}
+#screen-class-select .class-card-name {
+  font-size: clamp(14px, 1.25vw, 17px);
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  margin-bottom: 3px;
+}
+#screen-class-select .class-card-power {
+  font-size: clamp(10px, 0.85vw, 12px);
+  line-height: 1.35;
+  margin-bottom: 2px;
+}
+#screen-class-select .class-card-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  min-height: 2.8em;
+  font-size: clamp(10px, 0.8vw, 11.5px);
+  line-height: 1.4;
+  color: #8580a0;
+}
+#screen-class-select .class-card-deck {
+  width: 100%;
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  font-size: clamp(9px, 0.72vw, 11px);
+  line-height: 1.3;
+  color: #6f6a86;
+}
+/* 模板/JS 用 inline style 写死了字号与颜色，此处用 !important 收紧 */
+#screen-class-select .class-card-archetypes {
+  width: 100%;
+  margin-top: 3px !important;
+  font-size: 10px !important;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #8a83a2 !important;
+}
+#screen-class-select .class-card .select-hint {
+  width: 100%;
+  margin-top: 8px;
+  padding: 4px 0;
+  font-size: clamp(10px, 0.8vw, 12px);
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+}
+#screen-class-select .class-select-back {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 170px;
+  margin: 14px auto 6px;
+  padding: 8px 34px;
+  font-size: 15px;
+  letter-spacing: 3px;
+  border-width: 1px;
+}
+
+/* ------------------------------------------------------------
+   2) 冒险总览 Hub（#screen-adventure / .adv-hub / #adv-wings）
+   ------------------------------------------------------------ */
+#screen-adventure {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(90,50,160,0.18) 0%, rgba(10,10,18,0) 55%),
+    radial-gradient(ellipse at 18% 100%, rgba(212,175,55,0.06) 0%, rgba(10,10,18,0) 52%);
+}
+#screen-adventure.active { overflow-y: auto; }
+#screen-adventure .adv-hub {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 24px 24px calc(32px + env(safe-area-inset-bottom, 0px));
+}
+.adv-hub-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+#screen-adventure .adv-hub-title {
+  font-size: clamp(26px, 2.4vw, 36px);
+  line-height: 1.15;
+  letter-spacing: clamp(3px, 0.5vw, 8px);
+  margin: 0 0 2px;
+  max-width: 100%;
+}
+#screen-adventure .adv-hub-subtitle {
+  font-size: clamp(12px, 1.1vw, 15px);
+  line-height: 1.4;
+  letter-spacing: clamp(1px, 0.2vw, 3px);
+  color: #9287ad;
+  margin: 0;
+}
+#adv-hub-progress {
+  margin-top: 10px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(0,0,0,0.38);
+  border: 1px solid rgba(212,175,55,0.26);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.05);
+  color: #c8b98f;
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
+}
+.adv-hub-head::after {
+  content: '';
+  width: min(420px, 60%);
+  height: 1px;
+  margin-top: 14px;
+  background: linear-gradient(90deg, rgba(212,175,55,0), rgba(212,175,55,0.35), rgba(212,175,55,0));
+}
+#adv-wings {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+}
+.adv-wing-card {
+  --wing-accent: var(--gold);
+  --wing-accent-soft: rgba(212,175,55,0.14);
+  --wing-accent-glow: rgba(212,175,55,0.35);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 258px;
+  padding: 14px 12px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255,255,255,0.09);
+  background:
+    radial-gradient(120% 70% at 50% 0%, var(--wing-accent-soft) 0%, rgba(0,0,0,0) 58%),
+    linear-gradient(165deg, rgba(28,22,46,0.96) 0%, rgba(8,6,16,0.88) 72%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.06),
+    inset 0 -18px 30px rgba(0,0,0,0.35),
+    0 4px 16px rgba(0,0,0,0.40);
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+  overflow: hidden;
+}
+.adv-wing-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--wing-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    0 10px 26px rgba(0,0,0,0.55),
+    0 0 18px var(--wing-accent-glow);
+}
+.adv-wing-card.cleared {
+  border-color: rgba(212,175,55,0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255,240,190,0.08),
+    0 4px 16px rgba(0,0,0,0.40),
+    0 0 18px rgba(212,175,55,0.10);
+}
+.adv-wing-card.cleared::after {
+  content: '✦';
+  position: absolute;
+  top: -6px;
+  right: -2px;
+  font-size: 52px;
+  line-height: 1;
+  color: rgba(240,208,96,0.10);
+  pointer-events: none;
+}
+.adv-wing-card.current {
+  border-color: var(--wing-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.08),
+    0 6px 20px rgba(0,0,0,0.45),
+    0 0 22px var(--wing-accent-glow);
+}
+/* 五翼主题：一组 CSS 变量统一驱动标题 / 描边 / 发光 */
+.adv-wing-card.wing-forest { --wing-accent: #4fbf7a; --wing-accent-soft: rgba(79,191,122,0.15); --wing-accent-glow: rgba(79,191,122,0.38); }
+.adv-wing-card.wing-molten { --wing-accent: #ff7a45; --wing-accent-soft: rgba(255,122,69,0.16); --wing-accent-glow: rgba(255,122,69,0.40); }
+.adv-wing-card.wing-frost  { --wing-accent: #6cc7ff; --wing-accent-soft: rgba(108,199,255,0.15); --wing-accent-glow: rgba(108,199,255,0.38); }
+.adv-wing-card.wing-void   { --wing-accent: #a26cff; --wing-accent-soft: rgba(162,108,255,0.16); --wing-accent-glow: rgba(162,108,255,0.40); }
+.adv-wing-card.wing-astral {
+  --wing-accent: #ffd76a;
+  --wing-accent-soft: rgba(255,215,106,0.15);
+  --wing-accent-glow: rgba(255,215,106,0.38);
+  background:
+    radial-gradient(120% 70% at 22% 0%, rgba(255,215,106,0.16), rgba(0,0,0,0) 58%),
+    radial-gradient(120% 70% at 84% 8%, rgba(142,197,255,0.14), rgba(0,0,0,0) 60%),
+    linear-gradient(165deg, rgba(28,22,46,0.96) 0%, rgba(8,6,16,0.88) 72%);
+}
+.adv-wing-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-right: 32px;
+}
+.adv-wing-icon {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  line-height: 1;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 35%, var(--wing-accent-soft), rgba(0,0,0,0.35) 72%);
+  border: 1px solid var(--wing-accent-soft);
+  box-shadow: inset 0 0 12px rgba(0,0,0,0.40);
+}
+.adv-wing-heading { min-width: 0; }
+.adv-wing-name {
+  font-size: 16px;
+  font-weight: bold;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  color: #e7e0f4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-wing-star {
+  color: rgba(255,255,255,0.22);
+  font-size: 12px;
+  vertical-align: 1px;
+}
+.adv-wing-card.cleared .adv-wing-star {
+  color: var(--gold-light);
+  text-shadow: 0 0 10px rgba(240,208,96,0.6);
+}
+.adv-wing-sub {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #8b84a3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-wing-index {
+  position: absolute;
+  top: 1px;
+  right: 0;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.08);
+  background: rgba(0,0,0,0.30);
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  color: #6f6889;
+}
+.adv-wing-card.current .adv-wing-index {
+  color: var(--wing-accent);
+  border-color: var(--wing-accent-soft);
+}
+.adv-wing-flavor {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  min-height: 3em;
+  margin-top: 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-style: italic;
+  color: #9a90b8;
+}
+.adv-wing-bosses {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  margin-bottom: 10px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255,255,255,0.07);
+}
+.adv-wing-boss {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 0;
+  font-size: 11px;
+  line-height: 1.3;
+  color: #837c9c;
+}
+.adv-wing-boss-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  text-align: center;
+  font-size: 13px;
+  filter: grayscale(0.35);
+}
+.adv-wing-boss-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-wing-boss-state {
+  flex: 0 0 auto;
+  width: 12px;
+  text-align: center;
+  color: #5f5978;
+  font-weight: bold;
+}
+.adv-wing-boss.killed { color: var(--gold); }
+.adv-wing-boss.killed .adv-wing-boss-icon { filter: none; }
+.adv-wing-boss.killed .adv-wing-boss-state { color: var(--gold-light); }
+.adv-wing-mod {
+  margin-top: auto;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.07);
+  background: rgba(0,0,0,0.32);
+  font-size: 10px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  color: #9f95ba;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adv-hub-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+/* 按钮外观沿用 .menu-btn，只重置布局 */
+.adv-hub-actions .menu-btn { margin: 0; }
+
+/* ------------------------------------------------------------
+   3) Boss 入场演出（#overlay-boss-intro）
+   ------------------------------------------------------------ */
+#overlay-boss-intro {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(212,175,55,0.10) 0%, rgba(0,0,0,0) 52%),
+    radial-gradient(circle at 50% 50%, rgba(35,20,64,0.92) 0%, rgba(5,2,12,0.96) 72%);
+}
+#overlay-boss-intro .boss-intro-card {
+  position: relative;
+  width: min(560px, 92vw);
+  max-width: 560px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 26px 28px 22px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px solid rgba(212,175,55,0.50);
+  background: linear-gradient(165deg, rgba(36,24,62,0.98) 0%, rgba(12,7,24,0.99) 78%);
+  box-shadow:
+    0 24px 70px rgba(0,0,0,0.85),
+    0 0 40px rgba(212,175,55,0.10),
+    inset 0 1px 0 rgba(255,240,190,0.12),
+    inset 0 0 40px rgba(120,70,180,0.08);
+}
+#overlay-boss-intro .boss-intro-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 15%;
+  right: 15%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(240,208,96,0), rgba(240,208,96,0.85), rgba(240,208,96,0));
+}
+#overlay-boss-intro.active .boss-intro-card {
+  animation: bossIntroIn 0.36s cubic-bezier(0.2,0.9,0.25,1.05) both;
+}
+@keyframes bossIntroIn {
+  0%   { opacity: 0; transform: translateY(24px) scale(0.96); }
+  60%  { opacity: 1; }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+#overlay-boss-intro .boss-intro-portrait {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 46px;
+  line-height: 1;
+  border-radius: 50%;
+  border: 2px solid rgba(212,175,55,0.40);
+  background: radial-gradient(circle at 50% 38%, var(--wing-accent-soft, rgba(212,175,55,0.16)) 0%, rgba(0,0,0,0.55) 72%);
+  box-shadow:
+    0 0 26px var(--wing-accent-glow, rgba(212,175,55,0.30)),
+    inset 0 0 20px rgba(0,0,0,0.55);
+}
+#overlay-boss-intro .boss-intro-title {
+  font-size: 11px;
+  line-height: 1.4;
+  letter-spacing: 0.42em;
+  text-indent: 0.42em;
+  color: #8d84a6;
+}
+#overlay-boss-intro .boss-intro-name {
+  margin-top: 6px;
+  font-size: clamp(24px, 2.4vw, 30px);
+  line-height: 1.2;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  color: var(--gold-light);
+  text-shadow: 0 0 22px rgba(212,175,55,0.35);
+}
+#overlay-boss-intro .boss-intro-quote {
+  max-width: 440px;
+  margin: 8px auto 0;
+  font-size: 13px;
+  line-height: 1.7;
+  font-style: italic;
+  color: #a99fc6;
+}
+#overlay-boss-intro .boss-intro-quote::before { content: '「'; color: rgba(212,175,55,0.50); }
+#overlay-boss-intro .boss-intro-quote::after  { content: '」'; color: rgba(212,175,55,0.50); }
+#overlay-boss-intro .boss-intro-power {
+  width: min(460px, 100%);
+  margin: 14px auto 0;
+  padding: 10px 14px;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid rgba(212,175,55,0.28);
+  background: linear-gradient(180deg, rgba(40,28,20,0.50), rgba(0,0,0,0.35));
+  box-shadow: inset 0 0 18px rgba(0,0,0,0.35);
+}
+#overlay-boss-intro .boss-intro-power-name {
+  font-size: 13px;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: var(--gold-light);
+}
+#overlay-boss-intro .boss-intro-power-desc {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: #c3b9d6;
+}
+#overlay-boss-intro .boss-intro-intel {
+  max-width: 470px;
+  margin: 12px auto 0;
+  text-align: left;
+  font-size: 12px;
+  line-height: 1.7;
+  color: #9b93b2;
+  white-space: pre-line;
+}
+#overlay-boss-intro .boss-intro-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-top: 18px;
+}
+#overlay-boss-intro .boss-intro-actions .overlay-btn {
+  margin-top: 0;
+  min-width: 130px;
+  padding: 10px 26px;
+  font-size: 15px;
+}
+
+/* ------------------------------------------------------------
+   4) 翼间结算（#overlay-wing-clear）
+   ------------------------------------------------------------ */
+#overlay-wing-clear {
+  background:
+    radial-gradient(circle at 50% 40%, rgba(212,175,55,0.08) 0%, rgba(0,0,0,0) 55%),
+    radial-gradient(circle at 50% 50%, rgba(28,18,48,0.92) 0%, rgba(5,2,12,0.96) 72%);
+}
+#overlay-wing-clear .wing-clear-panel {
+  position: relative;
+  width: min(640px, 92vw);
+  max-width: 640px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 24px 26px 22px;
+  text-align: center;
+  border-radius: 16px;
+  border: 1px solid rgba(212,175,55,0.45);
+  background: linear-gradient(168deg, rgba(34,23,56,0.98) 0%, rgba(10,6,20,0.99) 80%);
+  box-shadow:
+    0 24px 70px rgba(0,0,0,0.85),
+    0 0 36px rgba(212,175,55,0.08),
+    inset 0 0 40px rgba(120,70,180,0.06);
+}
+#overlay-wing-clear .wing-clear-panel::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: linear-gradient(90deg, rgba(212,175,55,0), rgba(240,208,96,0.85), rgba(212,175,55,0));
+}
+#overlay-wing-clear.active .wing-clear-panel {
+  animation: wingClearIn 0.30s ease-out both;
+}
+@keyframes wingClearIn {
+  0%   { opacity: 0; transform: translateY(16px) scale(0.985); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+#overlay-wing-clear .wing-clear-kicker {
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0.44em;
+  text-indent: 0.44em;
+  color: rgba(212,175,55,0.78);
+}
+#overlay-wing-clear .overlay-title {
+  margin: 6px 0 4px;
+  font-size: clamp(22px, 2.2vw, 26px);
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+}
+#overlay-wing-clear .wing-clear-subtitle {
+  font-size: 13px;
+  line-height: 1.5;
+  color: #a89ec4;
+}
+#overlay-wing-clear .wing-clear-stats {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  letter-spacing: 0.02em;
+  color: #7f7696;
+}
+#overlay-wing-clear .wing-clear-reward-hint {
+  margin: 14px 0 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #9a92b0;
+}
+#overlay-wing-clear .wing-clear-rewards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+#overlay-wing-clear .wing-reward {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 14px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.09);
+  background: linear-gradient(175deg, rgba(32,22,52,0.90) 0%, rgba(0,0,0,0.42) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+  font-size: 12px;
+  line-height: 1.4;
+  color: #cfc6e0;
+  cursor: pointer;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+#overlay-wing-clear .wing-reward:hover,
+#overlay-wing-clear .wing-reward:focus-visible {
+  transform: translateY(-3px);
+  border-color: rgba(212,175,55,0.70);
+  box-shadow: 0 10px 24px rgba(0,0,0,0.50), 0 0 16px rgba(212,175,55,0.18);
+  outline: none;
+}
+#overlay-wing-clear .wing-reward-icon {
+  font-size: 28px;
+  line-height: 1;
+}
+
+/* ------------------------------------------------------------
+   5) Boss 阶段横幅（#boss-phase-banner）
+   默认隐藏；.show 时 1.7s「入—停留—出」，JS 1800ms 后移除 .show。
+   ------------------------------------------------------------ */
+.boss-phase-banner {
+  position: fixed;
+  left: 50%;
+  top: 16%;
+  z-index: 600;
+  transform: translate(-50%, -14px);
+  opacity: 0;
+  pointer-events: none;
+  max-width: 92vw;
+  padding: 12px 38px 11px;
+  text-align: center;
+  border-radius: 12px;
+  border: 1px solid rgba(212,175,55,0.55);
+  background: linear-gradient(180deg, rgba(38,12,16,0.94) 0%, rgba(10,4,10,0.95) 100%);
+  box-shadow:
+    0 10px 40px rgba(0,0,0,0.75),
+    0 0 28px rgba(192,57,43,0.28),
+    inset 0 0 22px rgba(212,175,55,0.06);
+}
+.boss-phase-banner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(240,208,96,0), rgba(240,208,96,0.80), rgba(240,208,96,0));
+}
+.boss-phase-banner-name {
+  font-size: clamp(20px, 2.2vw, 26px);
+  line-height: 1.2;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+  color: var(--gold-light);
+  text-shadow: 0 0 18px rgba(212,175,55,0.35), 0 2px 6px rgba(0,0,0,0.80);
+  white-space: nowrap;
+}
+.boss-phase-banner-sub {
+  margin-top: 3px;
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0.20em;
+  color: #d19a86;
+  text-shadow: 0 1px 4px rgba(0,0,0,0.80);
+  white-space: nowrap;
+}
+.boss-phase-banner.show {
+  animation: bossPhaseIn 1.7s ease-out both;
+}
+@keyframes bossPhaseIn {
+  0%   { opacity: 0; transform: translate(-50%, -18px) scale(0.97); }
+  12%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  80%  { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -10px) scale(0.99); }
+}
+
+/* ------------------------------------------------------------
+   6) 翼主题背景（#game.wing-*）
+   --wing-accent 同时供 Hub 卡片与地图标题复用。
+   ------------------------------------------------------------ */
+#game.wing-forest {
+  --wing-accent: #4fbf7a;
+  --wing-accent-soft: rgba(79,191,122,0.15);
+  --wing-accent-glow: rgba(79,191,122,0.40);
+  --wing-accent-border: rgba(79,191,122,0.32);
+}
+#game.wing-molten {
+  --wing-accent: #ff7a45;
+  --wing-accent-soft: rgba(255,122,69,0.16);
+  --wing-accent-glow: rgba(255,122,69,0.40);
+  --wing-accent-border: rgba(255,122,69,0.32);
+}
+#game.wing-frost {
+  --wing-accent: #6cc7ff;
+  --wing-accent-soft: rgba(108,199,255,0.15);
+  --wing-accent-glow: rgba(108,199,255,0.38);
+  --wing-accent-border: rgba(108,199,255,0.32);
+}
+#game.wing-void {
+  --wing-accent: #a26cff;
+  --wing-accent-soft: rgba(162,108,255,0.16);
+  --wing-accent-glow: rgba(162,108,255,0.40);
+  --wing-accent-border: rgba(162,108,255,0.32);
+}
+#game.wing-astral {
+  --wing-accent: #ffd76a;
+  --wing-accent-soft: rgba(255,215,106,0.15);
+  --wing-accent-glow: rgba(255,215,106,0.38);
+  --wing-accent-border: rgba(255,215,106,0.32);
+}
+#game.wing-forest #screen-map,
+#game.wing-forest #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(79,191,122,0.16) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 50% 92%, rgba(30,70,45,0.18) 0%, rgba(10,10,18,0) 62%),
+    linear-gradient(180deg, #0c1712 0%, #080a10 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game.wing-molten #screen-map,
+#game.wing-molten #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(255,122,69,0.16) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 50% 92%, rgba(90,30,20,0.20) 0%, rgba(10,10,18,0) 62%),
+    linear-gradient(180deg, #170b0c 0%, #0c080a 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game.wing-frost #screen-map,
+#game.wing-frost #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(108,199,255,0.15) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 50% 92%, rgba(24,52,80,0.20) 0%, rgba(10,10,18,0) 62%),
+    linear-gradient(180deg, #0b1420 0%, #090c14 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game.wing-void #screen-map,
+#game.wing-void #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(162,108,255,0.16) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 50% 92%, rgba(50,24,80,0.20) 0%, rgba(10,10,18,0) 62%),
+    linear-gradient(180deg, #120a1e 0%, #09080f 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game.wing-astral #screen-map,
+#game.wing-astral #screen-battle {
+  background:
+    radial-gradient(ellipse at 50% 14%, rgba(255,215,106,0.13) 0%, rgba(10,10,18,0) 58%),
+    radial-gradient(ellipse at 30% 82%, rgba(142,197,255,0.14) 0%, rgba(10,10,18,0) 60%),
+    linear-gradient(180deg, #12101f 0%, #0a0a18 70%, #0a0a12 100%);
+  box-shadow: inset 0 0 120px rgba(0,0,0,0.55);
+}
+#game[class*="wing-"] .map-header {
+  border-bottom-color: var(--wing-accent-border, var(--border));
+}
+#game[class*="wing-"] .map-title {
+  color: var(--wing-accent, var(--gold));
+  text-shadow: 0 0 14px var(--wing-accent-glow, rgba(212,175,55,0.35));
+}
+
+/* ------------------------------------------------------------
+   7) 动效关闭约定（沿用文件末尾既有写法）
+   ------------------------------------------------------------ */
+html.animations-off #overlay-boss-intro.active .boss-intro-card,
+html.animations-off #overlay-wing-clear.active .wing-clear-panel,
+html.animations-off .boss-phase-banner.show {
+  animation: none !important;
+}
+/* 关闭动画时阶段横幅仍静态可见（不做位移） */
+html.animations-off .boss-phase-banner.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  #overlay-boss-intro.active .boss-intro-card,
+  #overlay-wing-clear.active .wing-clear-panel,
+  .boss-phase-banner.show {
+    animation: none !important;
+  }
+  .boss-phase-banner.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+/* ------------------------------------------------------------
+   8) 响应式（追加在最后，压过上方 base 与旧 media query）
+   ------------------------------------------------------------ */
+@media (max-width: 1399px) {
+  #screen-class-select .class-cards { grid-template-columns: repeat(4, minmax(130px, 1fr)); }
+}
+@media (max-width: 1200px) {
+  #adv-wings { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  #screen-class-select { padding: 8px 14px calc(18px + env(safe-area-inset-bottom, 0px)); }
+  #screen-class-select .class-select-title { font-size: clamp(20px, 4vw, 26px); }
+  #screen-class-select .class-cards {
+    grid-template-columns: repeat(3, minmax(120px, 1fr));
+    gap: 10px;
+  }
+}
+@media (max-width: 860px) {
+  #screen-adventure .adv-hub { gap: 14px; padding: 18px 16px calc(26px + env(safe-area-inset-bottom, 0px)); }
+  #adv-wings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  #screen-class-select .class-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #screen-class-select .class-card { padding: 10px 8px 8px; }
+  #screen-class-select .class-card-portrait {
+    width: clamp(42px, 10vw, 52px);
+    height: clamp(42px, 10vw, 52px);
+  }
+  #screen-class-select .class-select-back { width: min(240px, 80%); }
+  #overlay-boss-intro .boss-intro-card { padding: 20px 16px 18px; }
+  #overlay-boss-intro .boss-intro-portrait {
+    width: 78px;
+    height: 78px;
+    font-size: 38px;
+  }
+  #overlay-wing-clear .wing-clear-panel { padding: 20px 16px 18px; }
+  #overlay-wing-clear .wing-clear-rewards { grid-template-columns: minmax(0, 1fr); }
+  .boss-phase-banner { padding: 10px 20px; }
+}
+@media (max-width: 560px) {
+  #adv-wings { grid-template-columns: minmax(0, 1fr); }
+  .adv-hub-actions { flex-direction: column; gap: 10px; }
+  .adv-hub-actions .menu-btn { width: min(280px, 86vw); }
+}
+
+/* 大桌面（高 ≥ 900px）内容不满屏时垂直居中，避免底部大片留白；
+   矮视口保持顶对齐，保证内容溢出时仍可滚动、顶部不被裁切。 */
+@media (min-width: 1000px) and (min-height: 900px) {
+  #screen-class-select { justify-content: center; }
+  #screen-adventure .adv-hub {
+    min-height: 100%;
+    justify-content: center;
+  }
+}
+
+/* 选职业：9 张卡在 5 列时第二行只有 4 张，grid 会让最后一行左对齐。
+   改用 flex 让每一行都居中（首行 5 张、次行 4 张），窄屏自然换行。 */
+#screen-class-select .class-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: stretch;
+  gap: 12px;
+  max-width: 1180px;
+}
+#screen-class-select .class-card {
+  flex: 0 1 220px;
+  max-width: 226px;
+}
+@media (max-width: 900px) {
+  #screen-class-select .class-card { flex-basis: 200px; max-width: 220px; }
+}
+@media (max-width: 640px) {
+  #screen-class-select .class-card { flex: 1 1 calc(50% - 10px); max-width: none; }
+  #screen-class-select .class-cards { gap: 10px; }
+}
+
+/* Boss 英雄技能徽章：与普通「AI 策略」徽章区分开，提示玩家每 N 回合会触发 */
+.enemy-skill-badge.boss-power-badge {
+  color: var(--gold-light);
+  border-color: rgba(255, 215, 0, 0.45);
+  background: rgba(255, 215, 0, 0.08);
+}
 </style>
 
 </head>
@@ -2325,7 +3255,7 @@ button:focus-visible,
 
     <div id="menu-save-summary" class="menu-save-summary" style="display:none;"></div>
 
-    <div class="menu-btn" onclick="startNewRun()" data-i18n="menu.new_run">开始新冒险</div>
+    <div class="menu-btn" onclick="showAdventureHub()" data-i18n="menu.adventure">🗺️ 冒险模式</div>
 
     <div class="menu-btn secondary" onclick="showDailyChallenge()" data-i18n="menu.daily">📅 每日挑战</div>
 
@@ -2352,6 +3282,38 @@ button:focus-visible,
     </div>
 
     <div id="menu-stats" style="font-size:11px;color:#555;margin-top:12px;"></div>
+
+  </div>
+
+
+
+  <!-- ADVENTURE HUB SCREEN（冒险模式 2.0：五翼总览） -->
+
+  <div id="screen-adventure" class="screen">
+
+    <div class="adv-hub">
+
+      <div class="adv-hub-head">
+
+        <div class="menu-title adv-hub-title" data-i18n="adventure.title">暗影裂境 · 冒险模式</div>
+
+        <div class="menu-subtitle adv-hub-subtitle" data-i18n="adventure.subtitle">五翼远征，直抵星界终局</div>
+
+        <div class="adv-hub-progress" id="adv-hub-progress"></div>
+
+      </div>
+
+      <div class="adv-wings" id="adv-wings"></div>
+
+      <div class="adv-hub-actions">
+
+        <div class="menu-btn" onclick="startAdventure()" data-i18n="adventure.begin">开始远征</div>
+
+        <div class="menu-btn secondary" onclick="showScreen('menu')" data-i18n="common.back_menu">返回主菜单</div>
+
+      </div>
+
+    </div>
 
   </div>
 
@@ -3206,6 +4168,88 @@ button:focus-visible,
       <div class="levelup-hint" data-i18n="levelup.hint">每次升级三选一；部分祝福可以叠加，上限后不再出现</div>
 
     </div>
+
+  </div>
+
+
+
+  <!-- OVERLAY: BOSS INTRO（冒险模式 2.0：Boss 入场演出 + 情报） -->
+
+  <div id="overlay-boss-intro" class="overlay boss-intro-overlay">
+
+    <div class="boss-intro-card">
+
+      <div class="boss-intro-portrait" id="boss-intro-portrait">👹</div>
+
+      <div class="boss-intro-title" id="boss-intro-title"></div>
+
+      <div class="boss-intro-name" id="boss-intro-name"></div>
+
+      <div class="boss-intro-quote" id="boss-intro-quote"></div>
+
+      <div class="boss-intro-power">
+
+        <div class="boss-intro-power-name" id="boss-intro-power-name"></div>
+
+        <div class="boss-intro-power-desc" id="boss-intro-power-desc"></div>
+
+      </div>
+
+      <div class="boss-intro-intel" id="boss-intro-intel"></div>
+
+      <div class="boss-intro-actions">
+
+        <button class="overlay-btn" onclick="cancelBossIntro()" data-i18n="boss.retreat">暂避锋芒</button>
+
+        <button class="overlay-btn green" onclick="confirmBossIntro()" data-i18n="boss.fight">开 战</button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- OVERLAY: WING CLEAR（翼间结算与补给三选一） -->
+
+  <div id="overlay-wing-clear" class="overlay wing-clear-overlay">
+
+    <div class="wing-clear-panel">
+
+      <div class="wing-clear-kicker" data-i18n="wing.cleared_kicker">WING CLEARED</div>
+
+      <div class="overlay-title" id="wing-clear-title"></div>
+
+      <div class="wing-clear-subtitle" id="wing-clear-subtitle"></div>
+
+      <div class="wing-clear-stats" id="wing-clear-stats"></div>
+
+      <div class="wing-clear-reward-hint" id="wing-clear-reward-hint"></div>
+
+      <div class="wing-clear-rewards">
+
+        <div class="wing-reward" onclick="chooseWingReward('heal')"><span class="wing-reward-icon">🛏️</span><span data-i18n="wing.reward_heal">回复 30% 生命</span></div>
+
+        <div class="wing-reward" onclick="chooseWingReward('gold')"><span class="wing-reward-icon">💰</span><span data-i18n="wing.reward_gold">获得 40 金币</span></div>
+
+        <div class="wing-reward" onclick="chooseWingReward('relic')"><span class="wing-reward-icon">🎁</span><span data-i18n="wing.reward_relic">随机遗物</span></div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- Boss 阶段横幅（受「战斗动画」开关影响：关闭时仍显示文字，不做动画） -->
+
+  <div id="boss-phase-banner" class="boss-phase-banner" aria-live="polite">
+
+    <div class="boss-phase-banner-name"></div>
+
+    <div class="boss-phase-banner-sub"></div>
 
   </div>
 
@@ -4304,6 +5348,443 @@ const TUTORIAL_ENEMIES = [
 const TUTORIAL_DECK = ['wisp','wisp','guardsman','archer','arcane_missiles','fireball','holy_light','stone_golem'];
 </script>
 
+<!-- js/data-wings.js -->
+<script>
+/* card-roguelike — data-wings module
+   冒险模式 2.0：五翼远征的数据表。
+
+   设计约束（见 docs/adventure-2.0.md）：
+   - 每个翼 = 一段独立的冒险（生态 / 节点密度 / Boss 池 / 规则修正 / 视觉主题）。
+   - bossPool 里的 id 必须与 js/data-bosses.js 一一对应（qa/validate-data.js 会校验）。
+   - mod 是「翼规则修正」，在战斗开始时作用到敌方数值上；文本只做展示。
+   - 本文件必须是纯数据：不读 localStorage、不调用 rng()，保证种子局可复现。 */
+
+const WINGS = [
+  {
+    id: 'forest',
+    name: '幽暗密林',
+    subtitle: '第一翼 · 被遗忘的林地',
+    icon: '🌲',
+    theme: 'wing-forest',
+    flavor: '树影在雾里移动，旧神的根须仍在呼吸。',
+    rows: 7,
+    nodePool: ['battle', 'battle', 'battle', 'event', 'shop', 'rest', 'treasure'],
+    bossPool: ['boss_forest_1', 'boss_forest_2', 'boss_forest_3'],
+    finalBoss: false,
+    mod: { label: '无修正', enemyHpMult: 1, enemyAtkBonus: 0, enemyManaBonus: 0, enemyHandBonus: 0 },
+  },
+  {
+    id: 'molten',
+    name: '熔火深渊',
+    subtitle: '第二翼 · 燃烧的裂谷',
+    icon: '🔥',
+    theme: 'wing-molten',
+    flavor: '岩浆在脚下翻涌，每一次呼吸都带着硫磺味。',
+    rows: 8,
+    nodePool: ['battle', 'battle', 'battle', 'elite', 'event', 'shop', 'rest', 'treasure'],
+    bossPool: ['boss_molten_1', 'boss_molten_2', 'boss_molten_3'],
+    finalBoss: false,
+    mod: { label: '熔火：敌方随从攻击 +1', enemyHpMult: 1.06, enemyAtkBonus: 1, enemyManaBonus: 0, enemyHandBonus: 0 },
+  },
+  {
+    id: 'frost',
+    name: '霜寂荒原',
+    subtitle: '第三翼 · 冻土与低语',
+    icon: '❄️',
+    theme: 'wing-frost',
+    flavor: '风把名字都冻住了，只剩雪下压着的低语。',
+    rows: 8,
+    nodePool: ['battle', 'battle', 'battle', 'elite', 'event', 'shop', 'rest', 'treasure'],
+    bossPool: ['boss_frost_1', 'boss_frost_2', 'boss_frost_3'],
+    finalBoss: false,
+    mod: { label: '霜寂：敌方起手 +1 法力', enemyHpMult: 1.12, enemyAtkBonus: 1, enemyManaBonus: 1, enemyHandBonus: 0 },
+  },
+  {
+    id: 'void',
+    name: '虚空回廊',
+    subtitle: '第四翼 · 没有尽头的走廊',
+    icon: '🌀',
+    theme: 'wing-void',
+    flavor: '回廊尽头还是回廊，你的倒影先一步转身。',
+    rows: 9,
+    nodePool: ['battle', 'battle', 'battle', 'elite', 'event', 'shop', 'rest', 'treasure'],
+    bossPool: ['boss_void_1', 'boss_void_2', 'boss_void_3'],
+    finalBoss: false,
+    mod: { label: '虚空：敌方生命与攻击提升', enemyHpMult: 1.18, enemyAtkBonus: 2, enemyManaBonus: 1, enemyHandBonus: 1 },
+  },
+  {
+    id: 'astral',
+    name: '星界终局',
+    subtitle: '第五翼 · 裂境的尽头',
+    icon: '🌌',
+    theme: 'wing-astral',
+    flavor: '群星在此熄灭，裂境之主正在等你。',
+    rows: 9,
+    nodePool: ['battle', 'battle', 'battle', 'elite', 'event', 'shop', 'rest', 'treasure'],
+    bossPool: ['boss_astral_1', 'boss_astral_2', 'boss_astral_3'],
+    finalBoss: true,
+    mod: { label: '星界：敌方全面强化', enemyHpMult: 1.25, enemyAtkBonus: 3, enemyManaBonus: 2, enemyHandBonus: 1 },
+  },
+];
+
+// 终局 Boss 固定（保证最终战是手工设计的多阶段首领，而不是随机抽到的普通 Boss）
+const FINAL_BOSS_ID = 'boss_astral_3';
+</script>
+
+<!-- js/data-bosses.js -->
+<script>
+/* card-roguelike — data-bosses module
+   冒险模式 2.0：五翼 × 3 = 15 名手工 Boss 的数据表。
+
+   设计约束（见 docs/adventure-2.0.md 4.2）：
+   - id 必须与 js/data-wings.js 的 bossPool 一一对应；每翼恰好 3 个。
+   - deck 里的每个 id 必须存在于 CARD_MAP（CARD_POOL 或 ENEMY_ONLY_CARDS）。
+   - phases[].hpRatio 在 0.1~0.9 之间严格递减；hpRatio 越高越早触发。
+   - heroPower / phases 的 skill 只能用引擎支持的枚举：
+     summon / buff / clear_armor / aoe / heal / weaken / mana_burn /
+     strike / fortify / insight / drain。
+   - enrage 二选一：{ buff: n } 或 { summons: [...] }。
+   - 本文件必须是纯数据：不读 localStorage、不调用 rng()，保证种子局可复现。 */
+
+const BOSSES = [
+  // ===================== 翼 0 · 幽暗密林（自然 / 召唤 / 护甲 / 成长） =====================
+  {
+    id: 'boss_forest_1',
+    wing: 0,
+    name: '古树之王',
+    title: '幽暗密林的守门者',
+    portrait: '🌳',
+    hp: 78,
+    deck: ['dr_root', 'dr_vine', 'wild_growth', 'moonfire', 'guardsman', 'healer', 'stone_golem', 'treant_call', 'ironbark', 'dr_bark_skin', 'ancient_guard', 'forest_king', 'dr_bear_form', 'neutral_minion_3', 'war_ironbark'],
+    ai: 'control',
+    personality: 'guardian',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '缠绕根须', icon: '🌿', description: '每 3 回合召唤 2 个 3/3 爪牙', every: 3, skill: 'summon' },
+    phases: [
+      { hpRatio: 0.5, onEnter: 'buff', skill: 'summon', every: 4 },
+    ],
+    enrage: { summons: [{ name: '古树守卫', attack: 4, hp: 5, art: '🌳', taunt: true }] },
+    intro: ['根须之下，你们踩着的每一寸都是我的年轮。', '退回去，或成为下一棵树的养分。'],
+    defeat: '年轮终究合上了……森林会替我记住你。',
+    intel: '它会不断召唤爪牙并持续强化，树海会越滚越大。优先清掉小怪、用护甲拖住节奏，别让成长滚起来。',
+  },
+  {
+    id: 'boss_forest_2',
+    wing: 0,
+    name: '苔沼之母·薇尔',
+    title: '腐根与低语的主母',
+    portrait: '🍄',
+    hp: 72,
+    deck: ['wisp', 'curse_decrepit', 'curse_mire', 'poison_snake', 'voodoo_doctor', 'beast_howler', 'dr_wolf_rider', 'hun_pack_alpha', 'mark_wild', 'murloc_tide', 'plague_toad', 'pack_alpha', 'summoner', 'dr_seer', 'dr_ancien', 'dru_epic_wildswarm'],
+    ai: 'control',
+    personality: 'commander',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '腐根低语', icon: '🍂', description: '每 3 回合让你沾染 2 层虚弱', every: 3, skill: 'weaken' },
+    phases: [
+      { hpRatio: 0.55, onEnter: 'summon', skill: 'buff', every: 3 },
+    ],
+    enrage: { buff: 2 },
+    intro: ['苔藓记得每一个走进沼泽的人的名字。', '别急，孩子，根须会慢慢读完你的故事。'],
+    defeat: '我的菌毯……会在别处重新发芽。',
+    intel: '她靠虚弱和铺场慢慢磨死对手，拖得越久越难打。用群伤换掉孢子群，别被虚弱拖慢输出节奏。',
+  },
+  {
+    id: 'boss_forest_3',
+    wing: 0,
+    name: '铁角鹿王·瑟兰',
+    title: '林冠之上的旧日君王',
+    portrait: '🦌',
+    hp: 84,
+    deck: ['armored_knight', 'war_ironbark', 'ironbark', 'war_shield_maiden', 'neutral_guard', 'stone_golem', 'guardsman', 'dru_epic_ironbark_2', 'dru_ancient_guardian', 'ancient_warrior', 'war_iron_skin', 'pal_shieldbearer_2', 'shield_bearer', 'mithril_barrier', 'war_armor_up'],
+    ai: 'aggressive',
+    personality: 'guardian',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '千年空青', icon: '🪨', description: '每 3 回合获得 5 点护甲', every: 3, skill: 'fortify' },
+    phases: [
+      { hpRatio: 0.6, onEnter: 'buff', skill: 'buff', every: 4 },
+      { hpRatio: 0.3, onEnter: 'summon', skill: 'summon', every: 3 },
+    ],
+    enrage: { buff: 3 },
+    intro: ['我守了这片林子一千年，不差你这一具骨头。', '抬起你的铁，让我看看够不够格。'],
+    defeat: '鹿角折断时，森林听见了自己的黄昏。',
+    intel: '它靠护甲与增益越打越硬，后期随从会变得很可怕。用破甲或直伤抢血，别和它拼消耗战。',
+  },
+
+  // ===================== 翼 1 · 熔火深渊（火焰 / 直伤 / 过载 / 自伤） =====================
+  {
+    id: 'boss_molten_1',
+    wing: 1,
+    name: '熔心暴君·戈玛',
+    title: '裂谷深处燃烧的王座',
+    portrait: '🌋',
+    hp: 94,
+    deck: ['mage_scorch', 'overload_missiles', 'elem_spark', 'overload_lightning', 'sa_magma', 'elem_wave', 'chain_fire', 'torch_bearer', 'mage_epic_combustion', 'fireball', 'war_hellfire', 'lava_burst', 'fire_elemental', 'flamestrike', 'mage_flame_walker'],
+    ai: 'aggressive',
+    personality: 'frenzy',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '熔渣飞溅', icon: '🔥', description: '每 2 回合对玩家英雄造成 3 点伤害', every: 2, skill: 'strike' },
+    phases: [
+      { hpRatio: 0.5, onEnter: 'aoe', skill: 'aoe', every: 3 },
+    ],
+    enrage: { summons: [{ name: '熔岩幼体', attack: 4, hp: 3, art: '🌋', taunt: false }] },
+    intro: ['岩浆记得每一次坍塌，也记得每一具尸骨。', '进来吧，我的王座还缺一层新鲜的灰。'],
+    defeat: '熔流……终于冷了，王座也让给你了。',
+    intel: '它的火焰会持续灼烧你的英雄，拖久了血线必然崩。尽快铺场抢血，不要指望靠恢复把血线拉回来。',
+  },
+  {
+    id: 'boss_molten_2',
+    wing: 1,
+    name: '灰烬女巫·塞莉',
+    title: '以自身为薪的焚咒者',
+    portrait: '🔮',
+    hp: 90,
+    deck: ['mage_scorch', 'war_soulfire', 'mage_arcane_explosion', 'mage_mana_wyrm', 'mage_apprentice', 'chain_fire', 'warlock_fel_flame', 'arcane_intellect', 'war_drain_life', 'mage_fireball_2', 'card_drawer', 'war_hellfire', 'mage_firestorm', 'flamestrike', 'boost_fireball'],
+    ai: 'spell',
+    personality: 'reflect',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '焚魂', icon: '💀', description: '每 3 回合灼烧你的灵魂：造成 2 点伤害并回复自身 2 点生命', every: 3, skill: 'drain' },
+    phases: [
+      { hpRatio: 0.55, onEnter: 'weaken', skill: 'mana_burn', every: 3 },
+      { hpRatio: 0.3, onEnter: 'aoe', skill: 'aoe', every: 3 },
+    ],
+    enrage: { buff: 2 },
+    intro: ['我把自己的名字烧成了灰，才换来这把火。', '你也想被人记住吗？那就先烧起来。'],
+    defeat: '火灭了……可灰烬还是热的。',
+    intel: '她的法术会持续消耗并自我治疗，过载会打乱你的每一点法力。留好解场牌，趁她法力见底时反打。',
+  },
+  {
+    id: 'boss_molten_3',
+    wing: 1,
+    name: '熔铁执政官·卡尔杜',
+    title: '把活人铸进铁里的执刑者',
+    portrait: '🔩',
+    hp: 102,
+    deck: ['war_pierce', 'battle_axe', 'war_shield_maiden', 'war_cleave', 'war_epic_shield_slam', 'sa_magma', 'war_iron_skin', 'war_armored_soldier', 'war_epic_bastion', 'war_epic_execution', 'war_felguard', 'sa_fire_elemental', 'fireball', 'war_iron_golem', 'war_colossus', 'fire_elemental'],
+    ai: 'control',
+    personality: 'commander',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '熔核过载', icon: '🔧', description: '每 2 回合扰乱你的魔力，使你下回合过载 1', every: 2, skill: 'mana_burn' },
+    phases: [
+      { hpRatio: 0.6, onEnter: 'buff', skill: 'aoe', every: 4 },
+      { hpRatio: 0.3, onEnter: 'summon', skill: 'buff', every: 3 },
+    ],
+    enrage: { buff: 3 },
+    intro: ['铁水浇进模具时，从不问里面装的是谁。', '站好，别动，这一炉正好缺个形状。'],
+    defeat: '模具裂了，这一炉……全废了。',
+    intel: '它会用重甲随从和过载挤压你的回合节奏。留低费解牌应对大怪，别把所有法力都押在同一回合。',
+  },
+
+  // ===================== 翼 2 · 霜寂荒原（冰冻 / 控场 / 抽牌 / 叠甲） =====================
+  {
+    id: 'boss_frost_1',
+    wing: 2,
+    name: '永冻女皇·瑟芮',
+    title: '雪原之下不肯闭眼的女王',
+    portrait: '👸',
+    hp: 108,
+    deck: ['sa_frost_shock_2', 'mage_frost_bolt', 'war_armor_up', 'armor_smith', 'mag_frost_nova', 'freeze_elem', 'water_elemental', 'elem_ice', 'mage_frost_giant', 'blizzard', 'boost_blizzard', 'arcane_intellect', 'card_drawer', 'iron_bastion', 'mithril_barrier'],
+    ai: 'control',
+    personality: 'guardian',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '霜冠凝结', icon: '🧊', description: '每 3 回合凝结冰甲，获得 5 点护甲', every: 3, skill: 'fortify' },
+    phases: [
+      { hpRatio: 0.55, onEnter: 'aoe', skill: 'heal', every: 4 },
+      { hpRatio: 0.3, onEnter: 'buff', skill: 'aoe', every: 3 },
+    ],
+    enrage: { buff: 2 },
+    intro: ['钟停了，雪却没停。你们也不许停。', '在我的王国里，呼吸是一种僭越。'],
+    defeat: '雪……终于停了。我也可以睡了。',
+    intel: '她以护甲和冰墙拖延，场面被解光就会回血。优先破甲抢血，别把战斗拖进长跑；她治疗前的空窗就是你的斩杀线。',
+  },
+  {
+    id: 'boss_frost_2',
+    wing: 2,
+    name: '白霜收割者·莫恩',
+    title: '在冻土上收割名字的镰',
+    portrait: '🪦',
+    hp: 112,
+    deck: ['frost_shock', 'sa_frost_shock_2', 'reb_undead', 'hun_venom_trap', 'war_hammer', 'frostwolf_grunt', 'reb_ghost', 'hun_poison_arrow', 'cultist', 'mag_frost_nova', 'card_drawer', 'summoner', 'death_stalker', 'undead_knight', 'reb_serpent', 'water_elemental'],
+    ai: 'aggressive',
+    personality: 'frenzy',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '寒棺启示', icon: '📜', description: '每 3 回合抽 2 张牌，为你预备下一口棺材', every: 3, skill: 'insight' },
+    phases: [
+      { hpRatio: 0.5, onEnter: 'weaken', skill: 'weaken', every: 3 },
+    ],
+    enrage: { summons: [{ name: '霜噬亡灵', attack: 5, hp: 4, art: '💀', taunt: false }] },
+    intro: ['每个名字都该有一个归宿，我负责送来。', '霜会替你轻轻合上眼睛，所以别眨眼。'],
+    defeat: '镰刀……原来也会冻住。',
+    intel: '它靠抽牌不断补充攻势，虚弱又会大幅削弱你的输出。抢在牌差被拉开之前结束战斗，拖到后期只会被活埋。',
+  },
+  {
+    id: 'boss_frost_3',
+    wing: 2,
+    name: '千镜冰像·缄默',
+    title: '只反射绝望的霜之守望',
+    portrait: '🪞',
+    hp: 118,
+    deck: ['frost_shock', 'mage_frost_bolt', 'mirror_entity', 'pal_epic_divine_armor', 'neutral_guard', 'war_armor_up', 'mithril_barrier', 'war_epic_bastion', 'pal_epic_holy_veil', 'mage_crystal_guard', 'mag_arcane_blast', 'priest_epic_mass_dispel', 'priest_epic_lightbomb', 'iron_bastion', 'mage_frost_giant'],
+    ai: 'control',
+    personality: 'reflect',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '霜蚀裂甲', icon: '💥', description: '每 3 回合震碎你的护甲', every: 3, skill: 'clear_armor' },
+    phases: [
+      { hpRatio: 0.55, onEnter: 'summon', skill: 'weaken', every: 3 },
+      { hpRatio: 0.25, onEnter: 'aoe', skill: 'heal', every: 4 },
+    ],
+    enrage: { buff: 2 },
+    intro: ['镜子里只有一个问题：你还剩多少？', '回答错误的人，会被冻在镜面下。'],
+    defeat: '镜子碎了……里面什么都没有。',
+    intel: '它会反复清空你的护甲并施加减益，硬碰硬很吃亏。用低费随从消耗它的解牌，等阶段空档再爆发。',
+  },
+
+  // ===================== 翼 3 · 虚空回廊（恶魔 / 复制 / 弃牌 / 削弱） =====================
+  {
+    id: 'boss_void_1',
+    wing: 3,
+    name: '虚空低语者·涅',
+    title: '在耳后念诵你名字的嘴',
+    portrait: '🌀',
+    hp: 128,
+    deck: ['blood_imp', 'warlock_dark_pact', 'warlock_soul_tap', 'curse_wound', 'warlock_discard_pact', 'shadow_bolt', 'voidwalker', 'priest_epic_mass_dispel', 'war_felguard', 'cultist', 'curse_mire', 'warlock_soul_burn', 'summoner', 'card_drawer', 'death_stalker'],
+    ai: 'spell',
+    personality: 'vampiric',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '虚空反哺', icon: '🌑', description: '每 4 回合吞噬回响，回复 10 点生命', every: 4, skill: 'heal' },
+    phases: [
+      { hpRatio: 0.6, onEnter: 'weaken', skill: 'mana_burn', every: 3 },
+      { hpRatio: 0.3, onEnter: 'aoe', skill: 'weaken', every: 3 },
+    ],
+    enrage: { buff: 2 },
+    intro: ['我数过你走过的每一步，包括梦里的。', '你的名字在我嘴里，念出来会疼吗？'],
+    defeat: '低语停了……我听见了自己的空白。',
+    intel: '它会持续削弱你并自行回血，越拖越难打。别指望拼消耗，抓住它回血前的空档一次打穿。',
+  },
+  {
+    id: 'boss_void_2',
+    wing: 3,
+    name: '无面篡夺者',
+    title: '偷走你面孔的回廊主人',
+    portrait: '🎭',
+    hp: 136,
+    deck: ['neutral_kobold', 'shadow_step', 'mirror_entity', 'ro_thief', 'war_voidcaller', 'assassinate', 'card_drawer', 'priest_epic_mass_dispel', 'summoner', 'voidwalker', 'mind_control', 'faceless', 'epic_void_giant', 'warlock_epic_nether', 'neu_epic_void_queen'],
+    ai: 'control',
+    personality: 'commander',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '影面复制', icon: '👥', description: '每 3 回合撕下你的影子，召唤 2 个 3/3 复制体', every: 3, skill: 'summon' },
+    phases: [
+      { hpRatio: 0.55, onEnter: 'buff', skill: 'summon', every: 3 },
+      { hpRatio: 0.25, onEnter: 'clear_armor', skill: 'buff', every: 2 },
+    ],
+    enrage: { summons: [{ name: '镜像体', attack: 6, hp: 6, art: '🎭', taunt: false }] },
+    intro: ['你确定镜子里那张脸，真的属于你吗？', '借我用一会儿，反正你也守不住。'],
+    defeat: '这张脸碎了……下面原本什么都没有。',
+    intel: '它会复制你的场面并不断滚雪球，连护甲也会被剥掉。用单体解牌点掉复制体，别让数量起来。',
+  },
+  {
+    id: 'boss_void_3',
+    wing: 3,
+    name: '深渊契约主·巴尔',
+    title: '以灵魂为抵押的放贷者',
+    portrait: '👹',
+    hp: 146,
+    deck: ['blood_imp', 'demon_imp', 'warlock_dark_pact', 'warlock_soul_tap', 'war_felguard', 'warlock_fel_flame', 'warlock_soul_burn', 'war_darkbargain', 'demon_lord', 'warlock_doom_call', 'war_shadowflame', 'war_doomguard', 'warlock_epic_demonheart', 'war_pit_lord', 'abyss_lord'],
+    ai: 'aggressive',
+    personality: 'vampiric',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '血契汲取', icon: '🩸', description: '每 2 回合吸取 2 点生命，为你我都记上一笔', every: 2, skill: 'drain' },
+    phases: [
+      { hpRatio: 0.6, onEnter: 'aoe', skill: 'summon', every: 3 },
+      { hpRatio: 0.3, onEnter: 'buff', skill: 'aoe', every: 3 },
+    ],
+    enrage: { summons: [{ name: '契约恶魔', attack: 7, hp: 7, art: '👹', taunt: false }] },
+    intro: ['签了这纸契约，你的灵魂就有了归处。', '利息很轻，只是你最后剩下的二十年。'],
+    defeat: '契约被撕毁了……这笔账，我记住了。',
+    intel: '它靠吸血和恶魔铺场滚雪球，拖下去必然崩盘。用嘲讽挡住恶魔，集中伤害逼它提前进入下一阶段。',
+  },
+
+  // ===================== 翼 4 · 星界终局（高强度 / 多阶段） =====================
+  {
+    id: 'boss_astral_1',
+    wing: 4,
+    name: '星蚀骑士·奥兰',
+    title: '在熄灭的群星间巡行的最后骑士',
+    portrait: '🌠',
+    hp: 162,
+    deck: ['pal_squire', 'hun_steady', 'war_pierce', 'battle_axe', 'charge_knight', 'war_rage_charge', 'hun_stampede', 'argent_commander', 'storm_falcon', 'guardian_king', 'mage_epic_meteor', 'pal_champion', 'lightbringer', 'ancient_warrior', 'pal_tirion', 'war_epic_juggernaut'],
+    ai: 'aggressive',
+    personality: 'frenzy',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '星芒突刺', icon: '⭐', description: '每 2 回合对玩家英雄造成 3 点伤害', every: 2, skill: 'strike' },
+    phases: [
+      { hpRatio: 0.6, onEnter: 'buff', skill: 'aoe', every: 3 },
+      { hpRatio: 0.3, onEnter: 'summon', skill: 'buff', every: 3 },
+    ],
+    enrage: { buff: 3 },
+    intro: ['群星都熄了，只有我的剑还亮着。', '报上名来，我按规矩替你刻上墓碑。'],
+    defeat: '剑光……终于和群星一起熄了。',
+    intel: '它的攻势又快又直，靠连续直接伤害压你的血线。多带嘲讽和治疗，别在它的节奏里硬换血。',
+  },
+  {
+    id: 'boss_astral_2',
+    wing: 4,
+    name: '织星者·薇丝',
+    title: '把命运纺成星轨的织手',
+    portrait: '🧵',
+    hp: 178,
+    deck: ['mage_scorch', 'mage_spark', 'mage_apprentice', 'neutral_spell_2', 'arcane_intellect', 'card_drawer', 'mage_arcane_echo', 'mage_epic_manaflood', 'mage_sorcerer', 'starfall', 'archmage', 'mage_epic_meteor', 'neu_epic_time_lord', 'mage_time_warp', 'neu_epic_storm_avatar'],
+    ai: 'spell',
+    personality: 'reflect',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '星轨重排', icon: '✨', description: '每 3 回合重排星轨，抽 2 张牌', every: 3, skill: 'insight' },
+    phases: [
+      { hpRatio: 0.55, onEnter: 'aoe', skill: 'mana_burn', every: 3 },
+      { hpRatio: 0.28, onEnter: 'summon', skill: 'aoe', every: 3 },
+    ],
+    enrage: { summons: [{ name: '星尘化身', attack: 6, hp: 8, art: '✨', taunt: false }] },
+    intro: ['你的每一次挣扎，都在我的线里。', '别急着剪断它，我还想再看一会儿。'],
+    defeat: '线断了……原来星轨也会迷路。',
+    intel: '它靠法术和过载拖慢你，牌会越抽越多。保留解场与直伤，在它重排星轨的间隙压低血线。',
+  },
+  {
+    id: 'boss_astral_3',
+    wing: 4,
+    name: '裂境之主·终焉',
+    title: '万翼尽头的最后一道门',
+    portrait: '🌌',
+    hp: 220,
+    deck: ['mage_spark', 'echo_shield', 'neutral_spell_2', 'warlock_soul_tap', 'flamestrike', 'sylvanas', 'faceless', 'mind_control', 'neu_epic_time_lord', 'giant', 'neu_epic_ancient_dragon', 'neu_epic_judgment_angel', 'ragnaros', 'pyroblast', 'neu_epic_void_queen', 'deathwing'],
+    ai: 'boss',
+    personality: 'commander',
+    isBoss: true,
+    rewardRelic: true,
+    heroPower: { name: '终焉凝视', icon: '💫', description: '每 2 回合凝视你，对玩家英雄造成 3 点伤害', every: 2, skill: 'strike' },
+    phases: [
+      { hpRatio: 0.55, onEnter: 'aoe', skill: 'summon', every: 3 },
+      { hpRatio: 0.28, onEnter: 'buff', skill: 'aoe', every: 3 },
+    ],
+    enrage: { summons: [{ name: '裂境之影', attack: 8, hp: 8, art: '🌌', taunt: true }] },
+    intro: ['五翼的骨头堆成台阶，你终于走到这里。', '门后没有答案，只有一直等在这里的我。'],
+    defeat: '原来……裂境之外，也还是夜。',
+    intel: '终局之战：它会召唤爪牙、强化全场，转阶段时爆发群伤。留好群解与大治疗，最后一阶段前别交光资源。',
+  },
+];
+</script>
+
 <!-- js/data-meta.js -->
 <script>
 const RELICS = [
@@ -5069,14 +6550,23 @@ const I18N_TEXTS = {
     'menu.title': '暗影裂境',
     'menu.subtitle': '卡牌肉鸽冒险',
     'menu.continue': '继续冒险',
-    'menu.new_run': '开始新冒险',
+    'menu.adventure': '🗺️ 冒险模式',
+    'adventure.title': '暗影裂境 · 冒险模式',
+    'adventure.subtitle': '五翼远征，直抵星界终局',
+    'adventure.begin': '开始远征',
+    'boss.retreat': '暂避锋芒',
+    'boss.fight': '开 战',
+    'wing.cleared_kicker': 'WING CLEARED',
+    'wing.reward_heal': '回复 30% 生命',
+    'wing.reward_gold': '获得 40 金币',
+    'wing.reward_relic': '随机遗物',
     'menu.daily': '📅 每日挑战',
     'menu.achievements': '🏆 成就',
     'menu.meta_shop': '💎 裂境圣所',
     'menu.settings': '⚙️ 设置',
     'menu.rules': '游戏规则',
     'menu.tutorial': '🎓 教学关卡',
-    'menu.info1': '深入暗影裂境，挑战三幕冒险。',
+    'menu.info1': '深入暗影裂境，穿越五翼冒险。',
     'menu.info2': '收集卡牌、获取遗物、击败首领，构建你的专属牌组。',
     'menu.info3': '每次冒险地图随机生成，死亡即重新开始。',
     'menu.info4': '通关或失败可获得裂境碎晶，用于永久强化。',
@@ -5179,7 +6669,7 @@ const I18N_TEXTS = {
       '<b>👤潜行</b>：随从在首次攻击前无法被法术或随从指定。<br> ' +
       '<b>⚡过载</b>：打出后下回合法力水晶减少。<br><br> ' +
       '<b style="color:var(--gold);">冒险模式</b><br> ' +
-      '三幕冒险，每幕有随机分支路径。节点类型：普通战斗、精英战、商店、事件、休息、宝箱、首领。<br> ' +
+      '五翼冒险，每翼有随机分支路径与专属首领。节点类型：普通战斗、精英战、商店、事件、休息、宝箱、首领。<br> ' +
       '击败敌人获得卡牌奖励和金币。商店购买卡牌和遗物。遗物提供被动加成。<br> ' +
       '生命值不会在战斗间完全恢复，合理规划路线！<br><br> ' +
       '<b style="color:var(--gold);">开局祝福</b><br> ' +
@@ -5246,14 +6736,23 @@ const I18N_TEXTS = {
     'menu.title': 'Shadow Rift',
     'menu.subtitle': 'Card Roguelike Adventure',
     'menu.continue': 'Continue Adventure',
-    'menu.new_run': 'New Adventure',
+    'menu.adventure': '🗺️ Adventure Mode',
+    'adventure.title': 'Shadow Rift · Adventure',
+    'adventure.subtitle': 'Five wings stand between you and the Astral End',
+    'adventure.begin': 'Begin Expedition',
+    'boss.retreat': 'Fall Back',
+    'boss.fight': 'FIGHT',
+    'wing.cleared_kicker': 'WING CLEARED',
+    'wing.reward_heal': 'Restore 30% Health',
+    'wing.reward_gold': 'Gain 40 Gold',
+    'wing.reward_relic': 'Random Relic',
     'menu.daily': '📅 Daily Challenge',
     'menu.achievements': '🏆 Achievements',
     'menu.meta_shop': '💎 Rift Sanctuary',
     'menu.settings': '⚙️ Settings',
     'menu.rules': 'How to Play',
     'menu.tutorial': '🎓 Tutorial',
-    'menu.info1': 'Descend into the Shadow Rift and brave a three-act adventure.',
+    'menu.info1': 'Descend into the Shadow Rift and brave a five-wing adventure.',
     'menu.info2': 'Collect cards, claim relics and defeat bosses to forge your own deck.',
     'menu.info3': 'Every run maps out a new path. Death sends you back to the start.',
     'menu.info4': 'Win or lose, you earn Rift Shards to spend on permanent upgrades.',
@@ -5356,7 +6855,7 @@ const I18N_TEXTS = {
       '<b>👤Stealth</b>: the minion cannot be targeted by spells or minions until it attacks.<br> ' +
       '<b>⚡Overload</b>: your mana crystals are reduced next turn after you play it.<br><br> ' +
       '<b style="color:var(--gold);">Adventure Mode</b><br> ' +
-      'A three-act adventure with branching paths in each act. Node types: normal battle, elite battle, shop, event, rest, treasure, boss.<br> ' +
+      'A five-wing adventure with branching paths and its own bosses in every wing. Node types: normal battle, elite battle, shop, event, rest, treasure, boss.<br> ' +
       'Defeat enemies to earn card rewards and gold. Buy cards and relics in the shop. Relics grant passive bonuses.<br> ' +
       'Health does not fully recover between battles, so plan your route carefully!<br><br> ' +
       '<b style="color:var(--gold);">Starting Blessing</b><br> ' +
@@ -5536,6 +7035,8 @@ function initGame(classId, opts) {
       portraitImg: cls.portraitImg,
     },
     enemy: null,
+    // 冒险模式 2.0：Boss 入场浮层确认后把选中的 Boss 交给 startBattle（正常路径用 map.bossId）
+    pendingBossId: null,
     battle: { turn: 1, isPlayerTurn: true, log: [], targetingMode: null, selectedMinion: null, isHeroAttacker: false, heroCanAttack: false, ended: false, enemyType: null, safetyTimer: null, attackSafetyTimer: null, spellTargeting: null, battlecryTargeting: null, heroPowerTargeting: null, firstCardPlayed: false },
     gold: 0,
     relics: [],
@@ -5720,13 +7221,13 @@ function applyStartingBonus(bonusId) {
 
 function generateMap(act) {
   G.act = act;
-  const map = { act, rows: [], currentRow: 0 };
+  // 冒险模式 2.0：翼数据驱动地图规模 / 节点池 / Boss 池（无尽模式自动回落到最后一翼）
+  const wing = wingData(act);
+  const map = { act, wing: wing.id, rows: [], currentRow: 0 };
   const isSprint = G.mode === 'sprint';
-  const numRows = isSprint ? 4 : (act === 2 ? 8 : 7);
-  const nodePool = act === 0
-    ? ['battle','battle','battle','event','shop','rest','treasure']
-    : ['battle','battle','elite','event','shop','rest','treasure','battle'];
-  
+  const numRows = isSprint ? Math.min(4, wing.rows || 7) : (wing.rows || 7);
+  const nodePool = (wing.nodePool || ['battle','battle','battle','event','shop','rest','treasure']).slice();
+
   let paths = [0, 1, 2];
   for (let r = 0; r < numRows; r++) {
     const row = [];
@@ -5743,8 +7244,9 @@ function generateMap(act) {
     }
     map.rows.push(row);
   }
-  // Ensure last row is boss
-  map.rows[numRows - 1] = [{ type: 'boss', completed: false, row: numRows - 1, col: 0, id: 'boss' }];
+  // Ensure last row is boss：Boss 在选择地图时定下，随存档保存，读档后不会漂移。
+  map.bossId = pickBossForWing(act);
+  map.rows[numRows - 1] = [{ type: 'boss', completed: false, row: numRows - 1, col: 0, id: 'boss', bossId: map.bossId }];
   // Mark first available nodes
   map.rows[0].forEach(n => n.available = true);
 
@@ -5831,12 +7333,12 @@ function hideOverlay(id) { document.getElementById(id).classList.remove('active'
 // ===================== MAP RENDERING =====================
 function renderMap() {
   const diffName = G.difficulty ? DIFFICULTY_SETTINGS[G.difficulty]?.name || '' : '';
-  let actName = ACT_NAMES[G.act];
-  if (G.act >= ACT_NAMES.length) {
-    const loop = G.act - ACT_NAMES.length + 1;
-    actName = `无尽轮回 · 第${loop}回`;
-  }
-  document.getElementById('map-act-title').textContent = actName + (diffName ? ` · ${diffName}` : '');
+  // 冒险模式 2.0：标题改用翼数据（含无尽轮回文案），并把翼主题挂到 #game 上
+  const wing = currentWing();
+  if (typeof applyWingTheme === 'function') applyWingTheme(G.act);
+  let actName = wing.loop > 0 ? wingLoopLabel(G.act) : wing.subtitle;
+  const modLabel = (wing.mod && !wing.loop && wing.index > 0) ? wing.mod.label : '';
+  document.getElementById('map-act-title').textContent = actName + (diffName ? ` · ${diffName}` : '') + (modLabel ? ` ｜ ${modLabel}` : '');
   document.getElementById('map-hp').textContent = `${G.player.hp}/${G.player.maxHp}`;
   document.getElementById('map-gold').textContent = G.gold;
   document.getElementById('map-deck').textContent = G.player.deck.length;
@@ -5889,16 +7391,17 @@ function renderMap() {
     row.forEach(node => {
       const nodeDiv = document.createElement('div');
       const info = NODE_TYPES[node.type];
+      const boss = node.type === 'boss' ? bossForNode(node) : null;
       nodeDiv.className = 'map-node';
       if (node.type === 'boss') nodeDiv.classList.add('boss');
       if (node.completed) nodeDiv.classList.add('completed');
       else if (node.available) nodeDiv.classList.add('available');
       else nodeDiv.classList.add('locked');
-      nodeDiv.textContent = info.icon;
-      nodeDiv.title = info.label;
+      nodeDiv.textContent = boss ? (boss.portrait || info.icon) : info.icon;
+      nodeDiv.title = boss ? `${boss.name} · ${boss.title || '首领'}` : info.label;
       const label = document.createElement('div');
       label.className = 'map-node-label';
-      label.textContent = node.completed ? '已完成' : info.label;
+      label.textContent = node.completed ? '已完成' : (boss ? boss.name : info.label);
       nodeDiv.appendChild(label);
 
       // Detail view: long-press or right-click
@@ -5941,16 +7444,24 @@ function showNodeDetail(node, info) {
     event: '随机事件，可能带来机遇或风险',
     rest: '酒馆，可恢复生命值或强化卡牌',
     treasure: '宝箱，免费获取一件遗物',
-    boss: '首领战，击败后进入下一幕',
+    boss: '首领战，击败后开启下一翼（Boss 情报可右键节点查看）',
   };
   const inner = document.getElementById('card-detail-inner');
   if (!inner) return;
+  const boss = node.type === 'boss' ? bossForNode(node) : null;
   // info 来自 NODE_TYPES（内置结构表），但文本上下文统一转义；color 是结构值（CSS 颜色），
   // 只在 style 属性里使用，不经过 escapeHtml —— 它来自静态数据表，不随存档变化。
   let html = '<div style="text-align:center;">';
-  html += `<div style="font-size:36px;margin-bottom:6px;">${escapeHtml(info.icon)}</div>`;
-  html += `<div style="font-size:16px;font-weight:bold;color:${info.color || 'var(--gold)'};">${escapeHtml(info.label)}</div>`;
+  html += `<div style="font-size:36px;margin-bottom:6px;">${escapeHtml(boss ? (boss.portrait || info.icon) : info.icon)}</div>`;
+  html += `<div style="font-size:16px;font-weight:bold;color:${info.color || 'var(--gold)'};">${escapeHtml(boss ? boss.name : info.label)}</div>`;
+  if (boss) html += `<div style="font-size:12px;color:#9dd;margin-top:2px;">${escapeHtml(boss.title || '首领')}</div>`;
   html += `<div style="font-size:13px;color:#ccc;margin-top:8px;padding:6px 10px;background:rgba(0,0,0,0.3);border-radius:6px;line-height:1.5;">${escapeHtml(nodeDesc[node.type] || '未知节点')}</div>`;
+  if (boss && boss.heroPower) {
+    html += `<div style="font-size:12px;color:#ffd76a;margin-top:8px;padding:6px 10px;background:rgba(255,215,0,0.08);border:1px solid rgba(255,215,0,0.25);border-radius:6px;line-height:1.5;">💠 ${escapeHtml(boss.heroPower.name)}：${escapeHtml(boss.heroPower.description || '')}</div>`;
+  }
+  if (boss && boss.intel) {
+    html += `<div style="font-size:12px;color:#b9c7dd;margin-top:8px;line-height:1.6;text-align:left;">${escapeHtml(boss.intel)}</div>`;
+  }
   if (node.completed) html += '<div style="font-size:12px;color:#888;margin-top:6px;">✓ 已完成</div>';
   else if (node.available) html += '<div style="font-size:12px;color:#ffd700;margin-top:6px;">▶ 可进入</div>';
   else html += '<div style="font-size:12px;color:#666;margin-top:6px;">🔒 未解锁</div>';
@@ -5967,7 +7478,7 @@ function enterNode(node) {
     case 'event': openEvent(); break;
     case 'rest': showOverlay('overlay-rest'); break;
     case 'treasure': openTreasure(); break;
-    case 'boss': startBattle('boss'); break;
+    case 'boss': openBossIntro(node); break;
   }
 }
 
@@ -5998,20 +7509,23 @@ function completeNode() {
   }
   G.currentNode = null;
   
-  // Check if act completed (boss defeated)
+  // Check if wing completed (boss defeated)
   if (node.type === 'boss') {
-    const mode = G.mode || 'endless';
-    G.act++;
-    const victoryAt = mode === 'sprint' ? 1 : 3;
-    // 无尽模式没有“终局”：打完 3 幕 Boss 后继续生成更强的地图，永远进不了下面的
-    // 通关分支。此前 first_victory_endless 的判断被写在 `mode !== 'endless'` 分支内部，
-    // 条件与分支互斥、成就没有任何可达路径。按成就定义「通关无限模式（3幕后继续）」，
-    // 在无尽模式首次打完第 3 幕 Boss 时单独解锁；标准/极速模式的成就逻辑不变。
-    if (mode === 'endless' && G.act >= victoryAt &&
-        !isAchievementUnlocked('first_victory_endless')) {
+    const mode = G.mode || 'standard';
+    const clearedWing = G.act;
+    const wing = WINGS[clearedWing] || currentWing();
+    // 冒险模式 2.0：Boss 击杀 / 翼通关写入局外图鉴（Hub 星级与 Boss 图鉴读取）
+    if (typeof recordBossKill === 'function') recordBossKill(node.bossId || (G.map && G.map.bossId));
+    if (typeof recordWingClear === 'function') recordWingClear(wing.id);
+    const totalWings = wingsToVictory();
+    const wonRun = mode !== 'endless' && clearedWing + 1 >= totalWings;
+    G.act = clearedWing + 1;
+    // 无尽模式第 5 翼后继续生成更强的地图（第一轮回合 5 翼，之后每轮 +1）
+    const endlessLoop = mode === 'endless' && G.act >= WINGS.length;
+    if (endlessLoop && !isAchievementUnlocked('first_victory_endless')) {
       unlockAchievement('first_victory_endless');
     }
-    if (mode !== 'endless' && G.act >= victoryAt) {
+    if (wonRun) {
       clearSave();
       saveMetaProgress('victory');
       // P2-1: Achievement tracking on victory
@@ -6049,15 +7563,19 @@ function completeNode() {
       checkAchievements();
       // P2-8：终局（胜利结算）不经过 saveGame，这里显式把本局统计落盘
       if (typeof flushStatWrites === 'function') flushStatWrites();
-      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)} · 成长祝福 ${escapeHtml(Object.keys(G.perks || {}).reduce((sum, k) => sum + perkStacks(k), 0))} 层</span>${challengeModDetailHtml()}`;
+      const wingCount = Math.min(G.act, WINGS.length);
+      document.getElementById('victory-info').innerHTML = `你征服了暗影裂境 ${escapeHtml(wingCount)} 翼！<br><span style="color:var(--gold);">获得 💎 ${escapeHtml(meta.lastShards || 8)} 裂境碎晶</span><br><span style="color:#9dd;">最终等级 Lv.${escapeHtml(G.level || 1)} · 成长祝福 ${escapeHtml(Object.keys(G.perks || {}).reduce((sum, k) => sum + perkStacks(k), 0))} 层</span>${challengeModDetailHtml()}`;
       playSfx('victory');
       showOverlay('overlay-victory');
-    } else {
+    } else if (endlessLoop) {
       // 无限模式：持续生成更强的地图
       generateMap(G.act);
       showScreen('map');
       renderMap();
       saveGame();
+    } else {
+      // 翼间结算：先弹「补给三选一」，确认后再进入下一翼（Hearthstone 章节之间的休整感）
+      showWingClear(clearedWing);
     }
   } else {
     showScreen('map');
@@ -6084,10 +7602,12 @@ function startBattle(type) {
   if (isTut1 || isTut2) {
     enemyData = { ...TUTORIAL_ENEMIES[isTut1 ? 0 : 1] };
   } else {
-    // 无限模式：第3幕后循环使用第三幕敌人并逐步增强
-    const bossIdx = Math.min(G.act, ENEMIES.boss.length - 1);
+    // 冒险模式 2.0：Boss 来自当前翼的 Boss 池（地图生成时已定下 id，随存档保存，读档不漂移）
     if (type === 'boss') {
-      enemyData = { ...ENEMIES.boss[bossIdx] };
+      const boss = (G.currentNode && G.currentNode.bossId ? bossById(G.currentNode.bossId) : null)
+        || (G.map && G.map.bossId ? bossById(G.map.bossId) : null)
+        || bossForNode(G.currentNode || {});
+      enemyData = boss ? { ...boss } : { ...ENEMIES.boss[Math.min(G.act, ENEMIES.boss.length - 1)] };
     } else if (type === 'elite') {
       // 第11轮：按当前幕筛选精英池（第N幕 = act N），增强后兜底全池
       const elitePool = ENEMIES.elite.filter(e => !e.act || e.act === Math.min(G.act + 1, 3));
@@ -6099,10 +7619,13 @@ function startBattle(type) {
       const np = normalPool.length ? normalPool : ENEMIES.normal;
       enemyData = { ...np[Math.floor(rng() * np.length)] };
     }
+    // 翼规则修正：生命 / 随从攻击 / 起手法力 / 起手手牌（战斗数值层生效，Hub 与地图只展示文案）
+    enemyData = applyWingMods(enemyData);
   }
-  // 无限模式缩放：每多1幕 +18% 生命、+12% 攻击
-  const endlessBoost = (G.mode === 'endless' && G.act > 2) ? Math.pow(1.18, G.act - 2) : 1;
-  const endlessAtkBoost = (G.mode === 'endless' && G.act > 2) ? Math.pow(1.12, G.act - 2) : 1;
+  // 无限模式缩放：超过最后一翼后每轮回 +18% 生命、+12% 攻击
+  const endlessLoop = (G.mode === 'endless') ? Math.max(0, G.act - (WINGS.length - 1)) : 0;
+  const endlessBoost = endlessLoop > 0 ? Math.pow(1.18, endlessLoop) : 1;
+  const endlessAtkBoost = endlessLoop > 0 ? Math.pow(1.12, endlessLoop) : 1;
   if (endlessBoost !== 1) {
     enemyData.hp = Math.floor(enemyData.hp * endlessBoost);
     enemyData.attack = Math.max(1, Math.floor((enemyData.attack || 0) * endlessAtkBoost));
@@ -6113,10 +7636,14 @@ function startBattle(type) {
     hp: enemyData.hp, maxHp: enemyData.hp,
     armor: 0,
     hand: [], drawPile: [], discardPile: [], minions: [],
-    maxMana: 0, mana: 0, overload: 0,
+    // 翼规则「起手 +N 法力」直接体现在敌方初始法力（首回合再 +1）
+    maxMana: enemyData.wingManaBonus || 0, mana: enemyData.wingManaBonus || 0, overload: 0,
     weapon: null,
     spellPower: 0,
     intent: null,
+    // 冒险模式 2.0：Boss 专属英雄技能（每 every 个敌方回合自动结算一次）
+    heroPower: enemyData.heroPower || null,
+    powerTick: 0,
     evolvePoints: enemyData.isBoss ? 2 : 1,
   };
   
@@ -6136,8 +7663,10 @@ function startBattle(type) {
     const data = getCardData(id);
     if (data) {
       // Apply difficulty attack multiplier to enemy minions/weapons (getCardData returns a fresh copy)
-      if (dEnemyAtk !== 1 && (data.type === 'minion' || data.type === 'weapon')) {
-        data.attack = Math.max(1, Math.round((data.attack || 0) * dEnemyAtk));
+      if (data.type === 'minion' || data.type === 'weapon') {
+        if (dEnemyAtk !== 1) data.attack = Math.max(1, Math.round((data.attack || 0) * dEnemyAtk));
+        // 翼规则「敌方随从攻击 +N」：只影响随从/武器攻击，不影响法术与生命
+        if (enemyData.wingAtkBonus) data.attack = Math.max(1, (data.attack || 0) + enemyData.wingAtkBonus);
       }
       G.enemy.drawPile.push({ ...data, uid: uid() });
     }
@@ -6200,8 +7729,8 @@ function startBattle(type) {
   for (let i = 0; i < drawCount; i++) {
     drawCard(G.player, false);
   }
-  // Enemy starting hand (difficulty affects it)
-  const enemyDrawCount = G.difficulty === 'easy' ? 3 : G.difficulty === 'hard' ? 5 : 4;
+  // Enemy starting hand (difficulty affects it + 翼规则)
+  const enemyDrawCount = (G.difficulty === 'easy' ? 3 : G.difficulty === 'hard' ? 5 : 4) + (enemyData.wingHandBonus || 0);
   for (let i = 0; i < enemyDrawCount; i++) {
     drawCard(G.enemy, false);
   }
@@ -6611,6 +8140,14 @@ function startEnemyTurn() {
   G.enemy.intent = '敌方回合';
   // 第28轮：Boss 转阶段检查（阶段切换 + 每回合阶段技能）
   if (G.enemy && G.enemy.isBoss && G.enemy.phases) checkBossPhase(G.enemy);
+  // 冒险模式 2.0：Boss 专属英雄技能（独立于阶段技能；每 every 个敌方回合结算一次）
+  if (G.enemy && G.enemy.isBoss && G.enemy.heroPower && G.enemy.heroPower.skill && G.enemy.heroPower.every) {
+    G.enemy.powerTick = (G.enemy.powerTick || 0) + 1;
+    if (G.enemy.powerTick % G.enemy.heroPower.every === 0) {
+      if (typeof applyBossPhaseSkill === 'function') applyBossPhaseSkill(G.enemy, G.enemy.heroPower.skill);
+      addBattleLog(`💠 ${G.enemy.name} 使用英雄技能：${G.enemy.heroPower.name}`, 'enemy');
+    }
+  }
   // 第15轮：敌方回合开始结算状态 + 敏捷护甲
   if (typeof tickStatuses === 'function') tickStatuses(G.enemy);
   if (typeof hasStatus === 'function' && hasStatus(G.enemy, 'agility')) {
@@ -7918,6 +9455,8 @@ function checkBossPhase(b) {
   if (active > (b.activePhase || 0)) {
     const prev = b.activePhase || 0;
     b.activePhase = active;
+    // 冒险模式 2.0：阶段切换是全屏演出（文字横幅），异步动画不影响战斗结算
+    if (typeof showBossPhaseBanner === 'function') showBossPhaseBanner(b.name, active);
     for (let p = prev; p < active; p++) {
       const ph = b.phases[p];
       addBattleLog(`🔮 ${b.name} 进入第${p + 1}阶段！`, 'enemy');
@@ -7976,6 +9515,30 @@ function applyBossPhaseSkill(b, skill) {
     case 'mana_burn': {
       G.player.overload = (G.player.overload || 0) + 1;
       addBattleLog(`${b.name} 扰乱魔力，你下回合过载1`, 'enemy');
+      break;
+    }
+    case 'strike': {
+      dealDamage(G.player, 3, b);
+      addBattleLog(`${b.name} 对英雄造成3点伤害`, 'enemy');
+      break;
+    }
+    case 'fortify': {
+      b.armor = (b.armor || 0) + 5;
+      floatText('enemy-portrait', '+5甲', 'armor');
+      addBattleLog(`${b.name} 获得5点护甲`, 'enemy');
+      break;
+    }
+    case 'insight': {
+      for (let i = 0; i < 2; i++) drawCard(b, false);
+      addBattleLog(`${b.name} 抽了2张牌`, 'enemy');
+      break;
+    }
+    case 'drain': {
+      dealDamage(G.player, 2, b);
+      const heal = Math.min(b.maxHp, b.hp + 2) - b.hp;
+      b.hp += heal;
+      if (heal > 0) floatText('enemy-portrait', '+' + heal, 'heal');
+      addBattleLog(`${b.name} 汲取生命：造成2点伤害并回复${heal}点生命`, 'enemy');
       break;
     }
     default: break;
@@ -9397,8 +10960,16 @@ function renderBattle(forceFull) {
   if (enemySkillEl) {
     const aiTypes = { aggressive: '⚔️ 激进', control: '🛡️ 控制', spell: '🔮 法术', boss: '💀 首领' };
     const skillText = aiTypes[G.enemy.ai] || '⚔️';
-    enemySkillEl.textContent = skillText;
-    enemySkillEl.title = `AI策略：${skillText} | 牌库${G.enemy.drawPile.length}张`;
+    // 冒险模式 2.0：Boss 专属英雄技能优先展示（玩家需要随时能看到每 N 回合会触发什么）
+    if (G.enemy.heroPower && G.enemy.heroPower.name) {
+      enemySkillEl.textContent = `💠 ${G.enemy.heroPower.name}`;
+      enemySkillEl.title = `${G.enemy.heroPower.description || ''}（每 ${G.enemy.heroPower.every || '?'} 回合）| AI策略：${skillText} | 牌库${G.enemy.drawPile.length}张`;
+      enemySkillEl.classList.add('boss-power-badge');
+    } else {
+      enemySkillEl.textContent = skillText;
+      enemySkillEl.title = `AI策略：${skillText} | 牌库${G.enemy.drawPile.length}张`;
+      enemySkillEl.classList.remove('boss-power-badge');
+    }
   }
   
   // Player info
@@ -11557,7 +13128,7 @@ function endTutorialDemo() {
 
 // ===================== TUTORIAL =====================
 const TUTORIAL_STEPS = [
-  { icon: '⚔️', title: '欢迎来到暗影裂境', text: '这是一款卡牌肉鸽冒险游戏。你将操控英雄穿越三幕关卡，击败敌人、收集卡牌和遗物、最终挑战首领！' },
+  { icon: '⚔️', title: '欢迎来到暗影裂境', text: '这是一款卡牌肉鸽冒险游戏。你将操控英雄穿越五翼冒险，击败敌人、收集卡牌和遗物、最终挑战裂境之主！' },
   { icon: '💎', title: '法力水晶', text: '每回合开始获得法力水晶（第1回合1个，之后每回合+1，上限10）。打出卡牌需要消耗法力，合理分配法力是关键！' },
   { icon: '🃏', title: '打出卡牌', text: '点击手牌中的卡牌即可打出。随从需要等下回合才能攻击；法术立即生效；武器装备后让英雄可以攻击。' },
   { icon: '🗡️', title: '攻击敌人', text: '点击自己的随从选中后，再点击敌方随从或英雄进行攻击。装备武器后英雄也可直接攻击。注意：有嘲讽随从时必须先消灭嘲讽！' },
@@ -11571,7 +13142,7 @@ const TUTORIAL_STEPS = [
   { icon: '📈', title: '魔力增幅（新机制）', text: '带有"魔力增幅"标识的法术，每当你使用一张法术牌，它的费用就-1（有上限）。前期多用法术，后期就能低费打出强力大法术！' },
   { icon: '🧭', title: '检索（新机制）', text: '带有"检索"效果的法术会从你的牌库中定向抽取指定类型的牌（如随从、法术、野兽、低费牌等）直接加入手牌。检索是构筑关键卡组的核心手段，务必善用牌库！' },
   { icon: '🐾', title: '种族体系（新机制）', text: '卡牌带有种族标签：野兽、元素、机械、龙、鱼人、恶魔。同种族卡牌之间存在协同效果（如"你的野兽+1/+1"）。收集同种族卡牌能打出强大的体系combo！' },
-  { icon: '🎮', title: '游戏模式', text: '· 标准模式：经典3幕通关  · 无限模式：第3幕后无尽轮回，敌人每幕+18%生命/+12%攻击，可无限刷取碎晶  · 极速模式：单幕快节奏，初始+20%生命和25金币，适合速通' },
+  { icon: '🎮', title: '游戏模式', text: '· 标准模式：经典五翼通关（幽暗密林 → 熔火深渊 → 霜寂荒原 → 虚空回廊 → 星界终局）  · 无限模式：第5翼后无尽轮回，敌人每轮+18%生命/+12%攻击，可无限刷取碎晶  · 极速模式：双翼速通，初始+20%生命和25金币，适合快速体验' },
   { icon: '🎓', title: '教学关', text: '首次冒险会先进入2个教学战斗，跟着引导横幅学习打牌、随从、英雄技能和法术的用法。教学完成后将使用你的完整卡组正式冒险！' },
   { icon: '🏆', title: '局外成长（裂境碎晶）', text: '击败首领、通关或挑战失败都会获得💎裂境碎晶。在主菜单点击"裂境强化"可以永久升级：初始生命、初始金币、稀有奖励概率等，让每一次冒险都更强！' },
   { icon: '❓', title: '卡牌类型与稀有度', text: '· 随从：召唤上场，下回合可攻击 · 法术：立即生效，可分为伤害/治疗/增益/检索等 · 武器：装备后英雄可攻击，有耐久度 · 稀有度：普通→稀有→史诗→传说，越稀有通常越强力，奖励选择中传说卡出现率较低' },
@@ -12145,6 +13716,44 @@ function metaLevel(id) {
   } catch(e) { return 0; }
 }
 
+// ===================== 冒险模式 2.0：图鉴 / 翼通关记录 =====================
+// 只更新局外 meta 的增量计数，不改变 totalRuns / victories 等既有统计语义。
+function persistMetaProgress(meta) {
+  try {
+    const out = JSON.stringify(meta);
+    localStorage.setItem(META_KEY, out);
+    _metaCache = meta;
+    _metaCacheRaw = out;
+  } catch (e) { /* 存储不可用时静默降级，不影响对局 */ }
+}
+
+function recordBossKill(bossId) {
+  if (!bossId) return;
+  try {
+    const meta = getMetaProgress();
+    meta.bossKills = meta.bossKills || {};
+    meta.bossKills[bossId] = (meta.bossKills[bossId] || 0) + 1;
+    persistMetaProgress(meta);
+  } catch (e) { /* ignore */ }
+}
+
+function recordWingClear(wingId) {
+  if (!wingId) return;
+  try {
+    const meta = getMetaProgress();
+    meta.wingClears = meta.wingClears || {};
+    meta.wingClears[wingId] = (meta.wingClears[wingId] || 0) + 1;
+    persistMetaProgress(meta);
+  } catch (e) { /* ignore */ }
+}
+
+function wingClearCount() {
+  try {
+    const clears = getMetaProgress().wingClears || {};
+    return Object.keys(clears).filter((id) => clears[id] > 0).length;
+  } catch (e) { return 0; }
+}
+
 function showMetaShop() {
   const meta = getMetaProgress();
   document.getElementById('meta-shards').textContent = meta.shards || 0;
@@ -12384,7 +13993,10 @@ function updateMainMenu() {
     if (meta.totalRuns > 0) {
       // meta 来自 localStorage（META_KEY），字段值可被同源页面或手改存档写成字符串，
       // 因此统计数字也要转义后再拼 innerHTML。
-      statsEl.innerHTML = `总冒险 ${escapeHtml(meta.totalRuns)} 次 | 通关 ${escapeHtml(meta.victories || 0)} 次<br>💎 裂境碎晶: ${escapeHtml(meta.shards || 0)}`;
+      const wingCleared = (typeof wingClearCount === 'function') ? wingClearCount() : 0;
+      const bossKills = Object.keys(meta.bossKills || {}).length;
+      statsEl.innerHTML = `总冒险 ${escapeHtml(meta.totalRuns)} 次 | 通关 ${escapeHtml(meta.victories || 0)} 次<br>` +
+        `征服 ${escapeHtml(wingCleared)} 翼 · Boss 图鉴 ${escapeHtml(bossKills)} | 💎 裂境碎晶: ${escapeHtml(meta.shards || 0)}`;
     } else {
       statsEl.innerHTML = '';
     }
@@ -12516,6 +14128,263 @@ if (SETTINGS.music) {
 }
 </script>
 
+<!-- js/adventure.js -->
+<script>
+/* card-roguelike — adventure module（冒险模式 2.0）
+   五翼远征的流程层：冒险总览（Hub）、Boss 选择 / 入场演出、阶段横幅、翼间结算与推进。
+
+   设计约束：
+   - 随机选择只允许走 rng()（种子局可复现）；Boss 选择在 generateMap 时定下并随地图存档，
+     读档后不会漂移。
+   - 进入 innerHTML 的动态文本一律 escapeHtml；静态结构才直接拼接。
+   - 本模块不定义新的全局状态字段（G.act 即翼索引）：存档白名单无需扩容，
+     老存档（没有 map.bossId）走 bossForNode 的确定性兜底。 */
+
+// ===================== 翼数据查询 =====================
+
+// G.act 可能超出 WINGS（无尽模式）：取最后一翼的数据并标记轮次，数值缩放在战斗侧处理。
+function wingData(act) {
+  const idx = Math.max(0, Math.min(Number(act) || 0, WINGS.length - 1));
+  const wing = WINGS[idx];
+  const loop = Math.max(0, (Number(act) || 0) - (WINGS.length - 1));
+  return { ...wing, index: idx, loop };
+}
+
+function currentWing() {
+  return wingData(G ? G.act : 0);
+}
+
+function wingsToVictory() {
+  const mode = (G && G.mode) || 'standard';
+  if (mode === 'endless') return Infinity;
+  return mode === 'sprint' ? 2 : WINGS.length;
+}
+
+function bossById(id) {
+  if (!id || typeof BOSSES === 'undefined') return null;
+  return BOSSES.find((b) => b.id === id) || null;
+}
+
+// 翼内 Boss 轮换：前四翼在池中随机，终局翼固定最终 Boss；无尽轮回从终局池随机（不含最终 Boss）。
+function pickBossForWing(act) {
+  const wing = wingData(act);
+  if (typeof BOSSES === 'undefined' || !BOSSES.length) return null;
+  if ((Number(act) || 0) === WINGS.length - 1) return FINAL_BOSS_ID;
+  const pool = wing.bossPool.filter((id) => id !== FINAL_BOSS_ID && bossById(id));
+  if (!pool.length) return FINAL_BOSS_ID;
+  return pool[Math.floor(rng() * pool.length)];
+}
+
+// Boss 节点 → Boss 数据：优先用地图生成时定下的 id；老存档没有 id 时取该翼第一个 Boss（确定性兜底）。
+function bossForNode(node) {
+  if (node && node.bossId) return bossById(node.bossId);
+  const fromMap = G && G.map && G.map.bossId ? bossById(G.map.bossId) : null;
+  if (fromMap) return fromMap;
+  const wing = currentWing();
+  const fallbackId = wing.bossPool.find((id) => bossById(id));
+  return bossById(fallbackId) || (typeof BOSSES !== 'undefined' ? BOSSES[0] : null);
+}
+
+// 翼规则修正：战斗开始时作用到敌方数值（生命 / 随从攻击 / 起手法力 / 起手手牌）。
+function applyWingMods(enemyData) {
+  const mod = currentWing().mod || {};
+  const out = { ...enemyData };
+  if (mod.enemyHpMult && mod.enemyHpMult !== 1) out.hp = Math.max(1, Math.round(out.hp * mod.enemyHpMult));
+  out.wingAtkBonus = mod.enemyAtkBonus || 0;
+  out.wingManaBonus = mod.enemyManaBonus || 0;
+  out.wingHandBonus = mod.enemyHandBonus || 0;
+  return out;
+}
+
+function wingModLabel(act) {
+  const mod = wingData(typeof act === 'number' ? act : (G ? G.act : 0)).mod;
+  return mod ? mod.label : '';
+}
+
+// 把当前翼的视觉主题挂到 #game 上；切换时先清掉旧主题，避免多主题叠加。
+function applyWingTheme(act) {
+  const host = document.getElementById('game');
+  if (!host) return;
+  const wing = wingData(typeof act === 'number' ? act : (G ? G.act : 0));
+  [...host.classList].filter((c) => c.indexOf('wing-') === 0).forEach((c) => host.classList.remove(c));
+  host.classList.add(wing.theme || 'wing-forest');
+}
+
+// 无尽模式轮次：供 UI 文案使用
+function wingLoopLabel(act) {
+  const wing = wingData(act);
+  return wing.loop > 0 ? `无尽轮回 · 第${wing.loop + 1}回` : '';
+}
+
+// ===================== 冒险总览（Hub） =====================
+
+function renderAdventureHub() {
+  const meta = (typeof getMetaProgress === 'function') ? getMetaProgress() : {};
+  const wingClears = meta.wingClears || {};
+  const bossKills = meta.bossKills || {};
+  const host = document.getElementById('adv-wings');
+  if (!host) return;
+
+  const clearedCount = WINGS.filter((w) => (wingClears[w.id] || 0) > 0).length;
+  const killedCount = (typeof BOSSES !== 'undefined' ? BOSSES : []).filter((b) => (bossKills[b.id] || 0) > 0).length;
+  const progress = document.getElementById('adv-hub-progress');
+  if (progress) {
+    progress.textContent = `已征服 ${clearedCount} / ${WINGS.length} 翼 · Boss 图鉴 ${killedCount} / ${(typeof BOSSES !== 'undefined' ? BOSSES.length : 0)}`;
+  }
+
+  const frag = document.createDocumentFragment();
+  WINGS.forEach((wing, i) => {
+    const card = document.createElement('div');
+    card.className = 'adv-wing-card ' + (wing.theme || '');
+    if ((wingClears[wing.id] || 0) > 0) card.classList.add('cleared');
+    if (i === 0) card.classList.add('current');
+
+    const bosses = wing.bossPool.map((id) => bossById(id)).filter(Boolean);
+    const bossRows = bosses.map((b) => {
+      const killed = (bossKills[b.id] || 0) > 0;
+      return `<div class="adv-wing-boss${killed ? ' killed' : ''}">` +
+        `<span class="adv-wing-boss-icon">${escapeHtml(b.portrait || '👹')}</span>` +
+        `<span class="adv-wing-boss-name">${escapeHtml(b.name)}</span>` +
+        `<span class="adv-wing-boss-state">${killed ? '✓' : '·'}</span>` +
+        `</div>`;
+    }).join('');
+    const stars = (wingClears[wing.id] || 0) > 0 ? '★' : '☆';
+    card.innerHTML =
+      `<div class="adv-wing-head">` +
+        `<div class="adv-wing-icon">${escapeHtml(wing.icon)}</div>` +
+        `<div class="adv-wing-heading"><div class="adv-wing-name">${escapeHtml(wing.name)} <span class="adv-wing-star">${stars}</span></div>` +
+        `<div class="adv-wing-sub">${escapeHtml(wing.subtitle)}</div></div>` +
+        `<div class="adv-wing-index">${i + 1}/${WINGS.length}</div>` +
+      `</div>` +
+      `<div class="adv-wing-flavor">${escapeHtml(wing.flavor)}</div>` +
+      `<div class="adv-wing-bosses">${bossRows}</div>` +
+      `<div class="adv-wing-mod">⚙ ${escapeHtml(wing.mod ? wing.mod.label : '')}</div>`;
+    frag.appendChild(card);
+  });
+  host.replaceChildren(frag);
+}
+
+function showAdventureHub() {
+  renderAdventureHub();
+  showScreen('adventure');
+  if (typeof playMusic === 'function') playMusic('menu');
+}
+
+function startAdventure() {
+  // 从总览进入正式流程：沿用「清档 → 选职业 → 开局祝福 → 第一翼」的既有链路。
+  startNewRun();
+}
+
+// ===================== Boss 入场演出 =====================
+
+let _bossIntroBoss = null;
+
+function openBossIntro(node) {
+  const boss = bossForNode(node);
+  if (!boss) { startBattle('boss'); return; }
+  _bossIntroBoss = boss;
+  const wing = currentWing();
+  const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  set('boss-intro-portrait', boss.portrait || '👹');
+  set('boss-intro-name', boss.name || '未知首领');
+  set('boss-intro-title', `${wing.name} · ${boss.title && boss.title.indexOf(wing.name) === 0 ? '首领' : (boss.title || '首领')}`);
+  set('boss-intro-quote', (boss.intro && boss.intro[0]) || '……');
+  set('boss-intro-power-name', boss.heroPower ? `💠 ${boss.heroPower.name}` : '💠 首领技能');
+  set('boss-intro-power-desc', boss.heroPower ? boss.heroPower.description : '');
+  set('boss-intro-intel', boss.intel || '');
+  showOverlay('overlay-boss-intro');
+}
+
+function cancelBossIntro() {
+  _bossIntroBoss = null;
+  hideOverlay('overlay-boss-intro');
+}
+
+function confirmBossIntro() {
+  hideOverlay('overlay-boss-intro');
+  const boss = _bossIntroBoss;
+  _bossIntroBoss = null;
+  // 把本次选中的 Boss 交给 startBattle（节点上的 bossId 优先，这里作为保底）
+  if (boss) G.pendingBossId = boss.id;
+  startBattle('boss');
+}
+
+// ===================== Boss 阶段横幅 =====================
+
+let _phaseBannerTimer = null;
+
+function showBossPhaseBanner(bossName, phaseNo) {
+  const el = document.getElementById('boss-phase-banner');
+  if (!el) return;
+  const nameEl = el.querySelector('.boss-phase-banner-name');
+  const subEl = el.querySelector('.boss-phase-banner-sub');
+  if (nameEl) nameEl.textContent = bossName || '首领';
+  if (subEl) subEl.textContent = phaseNo >= 3 ? `第 ${phaseNo} 阶段 · 终局形态` : `第 ${phaseNo} 阶段`;
+  el.classList.add('show');
+  if (_phaseBannerTimer) clearTimeout(_phaseBannerTimer);
+  _phaseBannerTimer = setTimeout(() => {
+    el.classList.remove('show');
+    _phaseBannerTimer = null;
+  }, 1800);
+}
+
+// ===================== 翼间结算 =====================
+
+let _pendingWingAdvance = -1;
+
+function showWingClear(clearedWing) {
+  const wing = WINGS[clearedWing] || currentWing();
+  _pendingWingAdvance = clearedWing + 1;
+  const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  set('wing-clear-title', `${wing.name} · 已征服`);
+  set('wing-clear-subtitle', wing.subtitle || '');
+  const stats = G && G.battleStats ? G.battleStats : { dmgDealt: 0, dmgTaken: 0, cardsPlayed: 0 };
+  set('wing-clear-stats', `本翼伤害 ${stats.dmgDealt} · 承受 ${stats.dmgTaken} · 出牌 ${stats.cardsPlayed}`);
+  set('wing-clear-reward-hint', '选择一份翼间补给，然后进入下一翼');
+  showOverlay('overlay-wing-clear');
+}
+
+function chooseWingReward(kind) {
+  if (!G) return;
+  let msg = '';
+  if (kind === 'heal') {
+    const amt = Math.max(1, Math.floor(G.player.maxHp * 0.3));
+    G.player.hp = Math.min(G.player.maxHp, G.player.hp + amt);
+    msg = `恢复了 ${amt} 点生命`;
+  } else if (kind === 'gold') {
+    if (typeof gainGold === 'function') gainGold(G, 40); else G.gold += 40;
+    msg = '获得 40 金币';
+  } else if (kind === 'relic') {
+    if (typeof grantRelic === 'function') grantRelic(G);
+    msg = '获得一件遗物';
+  }
+  hideOverlay('overlay-wing-clear');
+  if (typeof showToast === 'function') showToast(msg);
+  advanceWing();
+}
+
+// 进入下一翼（先保存再切图，保证存档里是「下一翼」的状态）
+function advanceWing() {
+  const next = _pendingWingAdvance >= 0 ? _pendingWingAdvance : (G ? G.act + 1 : 1);
+  _pendingWingAdvance = -1;
+  if (!G) return;
+  G.act = next;
+  generateMap(G.act);
+  showScreen('map');
+  renderMap();
+  renderAdventureHub();
+  saveGame();
+  if (typeof showToast === 'function') {
+    const wing = currentWing();
+    showToast(wing.loop > 0 ? `进入 ${wingLoopLabel(G.act)}` : `进入 ${wing.name}`);
+  }
+}
+
+// ===================== 图鉴 / 通关记录（局外 meta） =====================
+// 击杀 / 通关记录在 completeNode 里通过 meta.js 的 recordBossKill / recordWingClear 落盘；
+// 本模块只负责把这些数据显示到 Hub（renderAdventureHub 读取 meta.bossKills / meta.wingClears）。
+</script>
+
 <!-- js/ui-feedback.js -->
 <script>
 /* card-roguelike — ui-feedback module（体验层：Toast / 确认弹窗 / 菜单与退出）
@@ -12618,10 +14487,9 @@ function updateMenuSaveSummary() {
     ? CLASSES[state.selectedClass].name : String(state.selectedClass || '');
   const actIdx = Math.max(0, Math.floor(Number(state.act)) || 0);
   let actName;
-  if (typeof ACT_NAMES !== 'undefined' && ACT_NAMES[actIdx]) actName = ACT_NAMES[actIdx];
-  else if (actIdx >= 3) actName = '无尽轮回';
-  else if (actIdx === 0) actName = '第一幕';
-  else actName = '第' + (actIdx + 1) + '幕';
+  if (typeof WINGS !== 'undefined' && WINGS[actIdx]) actName = WINGS[actIdx].name;
+  else if (typeof wingLoopLabel === 'function' && typeof WINGS !== 'undefined' && actIdx >= WINGS.length) actName = wingLoopLabel(actIdx);
+  else actName = '第' + (actIdx + 1) + '翼';
   const hp = Math.max(0, Math.floor(Number(state.player.hp)) || 0);
   const maxHp = Math.max(0, Math.floor(Number(state.player.maxHp)) || 0);
   const lv = Math.max(1, Math.floor(Number(state.level)) || 1);
@@ -12643,6 +14511,8 @@ const SAFE_OVERLAY_CLOSERS = [
   ['overlay-meta-shop', function () { closeMetaShop(); }],
   ['overlay-deck', function () { closeDeckView(); }],
   ['overlay-tutorial', function () { skipTutorial(); }],
+  // 冒险模式 2.0：Boss 入场演出可 Esc 撤退（不消耗节点，回到地图）
+  ['overlay-boss-intro', function () { cancelBossIntro(); }],
 ];
 
 // Esc 关闭最上层的「可安全关闭」浮层；返回是否关闭了东西

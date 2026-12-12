@@ -490,8 +490,16 @@ function renderBattle(forceFull) {
   if (enemySkillEl) {
     const aiTypes = { aggressive: '⚔️ 激进', control: '🛡️ 控制', spell: '🔮 法术', boss: '💀 首领' };
     const skillText = aiTypes[G.enemy.ai] || '⚔️';
-    enemySkillEl.textContent = skillText;
-    enemySkillEl.title = `AI策略：${skillText} | 牌库${G.enemy.drawPile.length}张`;
+    // 冒险模式 2.0：Boss 专属英雄技能优先展示（玩家需要随时能看到每 N 回合会触发什么）
+    if (G.enemy.heroPower && G.enemy.heroPower.name) {
+      enemySkillEl.textContent = `💠 ${G.enemy.heroPower.name}`;
+      enemySkillEl.title = `${G.enemy.heroPower.description || ''}（每 ${G.enemy.heroPower.every || '?'} 回合）| AI策略：${skillText} | 牌库${G.enemy.drawPile.length}张`;
+      enemySkillEl.classList.add('boss-power-badge');
+    } else {
+      enemySkillEl.textContent = skillText;
+      enemySkillEl.title = `AI策略：${skillText} | 牌库${G.enemy.drawPile.length}张`;
+      enemySkillEl.classList.remove('boss-power-badge');
+    }
   }
   
   // Player info

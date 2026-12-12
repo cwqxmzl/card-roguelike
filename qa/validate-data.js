@@ -116,6 +116,7 @@ async function main() {
       w.eval(
         'JSON.stringify({' +
           'cards:CARD_POOL, classes:CLASSES, enemies:ENEMIES, relics:RELICS,' +
+          'wings:WINGS, bosses:BOSSES, finalBossId:FINAL_BOSS_ID, nodeTypes:NODE_TYPES,' +
           'meta:META_UPGRADES, bonuses:STARTING_BONUSES,' +
           'active:ACTIVE_TREASURES, passive:PASSIVE_TREASURES,' +
           'events:EVENTS, tutorialDeck:TUTORIAL_DECK, coin:COIN_CARD,' +
@@ -295,6 +296,8 @@ async function main() {
     'data-classes.js',
     'data-treasures.js',
     'data-enemies.js',
+    'data-wings.js',
+    'data-bosses.js',
     'data-meta.js',
     'data-perks.js',
     'data-act.js',
@@ -367,6 +370,104 @@ async function main() {
   ok('升级经验阈值递增且等级 1 阈值合理（<= 60）',
     xp1 > 0 && xp1 < xp2 && xp2 < xp5 && xp1 <= 60,
     [xp1, xp2, xp5].join(' / '));
+
+  // ---------- 8. 冒险模式 2.0：五翼与 Boss ----------
+  section('8. 冒险模式 2.0 五翼与 Boss');
+
+  const wings = Array.isArray(data.wings) ? data.wings : [];
+  const bosses = Array.isArray(data.bosses) ? data.bosses : [];
+  const nodeTypes = data.nodeTypes || {};
+  // 与 js/battle-combat.js applyBossPhaseSkill 的 switch 保持一致：
+  // 新增技能必须同时进这个白名单，否则数据里写了也只会静默走 default。
+  const BOSS_SKILLS = new Set(['summon', 'buff', 'clear_armor', 'aoe', 'heal', 'weaken', 'mana_burn',
+    'strike', 'fortify', 'insight', 'drain']);
+  const BOSS_AI = new Set(['aggressive', 'control', 'spell', 'boss']);
+
+  ok('五翼数据存在且为 5 翼', wings.length === 5, String(wings.length));
+  const wingDup = wings.map((w) => w.id).filter((id, i, a) => a.indexOf(id) !== i);
+  ok('翼 id 唯一', wingDup.length === 0, [...new Set(wingDup)].join(','));
+  const badWing = wings.filter((w) => !w.id || !w.name || !w.subtitle || !w.icon || !w.theme ||
+    typeof w.rows !== 'number' || w.rows < 4 || w.rows > 12 ||
+    !Array.isArray(w.nodePool) || !w.nodePool.length ||
+    !w.mod || typeof w.mod.enemyHpMult !== 'number' || typeof w.mod.enemyAtkBonus !== 'number');
+  ok('翼字段完整（名称/主题/行数/节点池/规则修正）', badWing.length === 0, badWing.map((w) => w.id || '?').join(','));
+  const badNodePool = wings.filter((w) => (w.nodePool || []).some((t) => !nodeTypes[t]));
+  ok('翼节点池引用的节点类型都存在', badNodePool.length === 0, badNodePool.map((w) => w.id).join(','));
+  const NODE_TYPE_SET = new Set(['battle', 'elite', 'boss', 'shop', 'event', 'rest', 'treasure', 'tutorial_1', 'tutorial_2']);
+  ok('节点类型表覆盖核心类型', Object.keys(nodeTypes).every((k) => NODE_TYPE_SET.has(k)),
+    Object.keys(nodeTypes).filter((k) => !NODE_TYPE_SET.has(k)).join(','));
+
+  ok('Boss 数量 = 15（五翼 × 3）', bosses.length === 15, String(bosses.length));
+  const bossDup = bosses.map((b) => b.id).filter((id, i, a) => a.indexOf(id) !== i);
+  ok('Boss id 唯一', bossDup.length === 0, [...new Set(bossDup)].join(','));
+  const missingPoolBoss = [];
+  const bossWingMismatch = [];
+  const coveredBoss = new Set();
+  wings.forEach((w, i) => {
+    const pool = w.bossPool || [];
+    if (pool.length !== 3) missingPoolBoss.push(w.id + ':pool=' + pool.length);
+    pool.forEach((id) => {
+      coveredBoss.add(id);
+      const b = bosses.find((x) => x.id === id);
+      if (!b) missingPoolBoss.push(w.id + ':' + id);
+      else if (b.wing !== i) bossWingMismatch.push(id + ':wing=' + b.wing);
+    });
+  });
+  ok('每个翼恰好 3 个 Boss 且全部可解析', missingPoolBoss.length === 0, missingPoolBoss.slice(0, 6).join(','));
+  ok('Boss.wing 与所属翼一致', bossWingMismatch.length === 0, bossWingMismatch.join(','));
+  ok('Boss 池覆盖全部 Boss（无孤儿数据）', coveredBoss.size === bosses.length,
+    '覆盖 ' + coveredBoss.size + '/' + bosses.length);
+
+  const costOf = new Map(cards.map((c) => [c.id, c.cost]));
+  const missingBossCard = [];
+  const badBossField = [];
+  const badPhase = [];
+  const badBossHeroPower = [];
+  const badCurve = [];
+  bosses.forEach((b) => {
+    if (!b.id || !b.name || !b.title || !b.portrait || typeof b.hp !== 'number' || b.hp < 40 ||
+        !BOSS_AI.has(b.ai) || !b.personality || !b.isBoss ||
+        !Array.isArray(b.intro) || b.intro.length < 1 || typeof b.defeat !== 'string' || !b.intel) {
+      badBossField.push(b.id || '?');
+    }
+    if (!Array.isArray(b.phases) || b.phases.length < 1 || b.phases.length > 2) {
+      badPhase.push(b.id + ':count=' + (b.phases || []).length);
+    } else {
+      let prev = 1;
+      b.phases.forEach((p, idx) => {
+        if (typeof p.hpRatio !== 'number' || p.hpRatio <= 0.05 || p.hpRatio >= 0.95 || p.hpRatio >= prev) {
+          badPhase.push(b.id + ':ratio' + idx + '=' + p.hpRatio);
+        }
+        prev = p.hpRatio;
+        [p.onEnter, p.skill].forEach((s) => { if (s && !BOSS_SKILLS.has(s)) badPhase.push(b.id + ':skill=' + s); });
+      });
+    }
+    const hp = b.heroPower;
+    if (!hp || !hp.name || !hp.icon || !hp.description || !BOSS_SKILLS.has(hp.skill) ||
+        typeof hp.every !== 'number' || hp.every < 2 || hp.every > 4) {
+      badBossHeroPower.push(b.id);
+    }
+    if (!b.enrage || (!b.enrage.buff && !Array.isArray(b.enrage.summons))) badBossField.push(b.id + ':enrage');
+    const deck = Array.isArray(b.deck) ? b.deck : [];
+    if (deck.length < 8 || deck.length > 20) badCurve.push(b.id + ':deck=' + deck.length);
+    const cheap = deck.filter((id) => (costOf.get(id) ?? 99) <= 2).length;
+    if (cheap < 3) badCurve.push(b.id + ':cheap=' + cheap);
+    if (new Set(deck).size !== deck.length) badCurve.push(b.id + ':dup');
+    deck.forEach((id) => { if (!cardIds.has(id)) missingBossCard.push(b.id + ':' + id); });
+  });
+  ok('Boss 字段完整（名称/称号/立绘/血量/AI/台词/情报/狂暴）', badBossField.length === 0, badBossField.slice(0, 5).join(','));
+  ok('Boss 阶段配置合法（比例递减、技能已实现、1~2 段）', badPhase.length === 0, badPhase.slice(0, 6).join(','));
+  ok('Boss 英雄技能合法（每 2~4 回合、技能已实现）', badBossHeroPower.length === 0, badBossHeroPower.slice(0, 6).join(','));
+  ok('Boss 卡组引用的卡都存在', missingBossCard.length === 0, missingBossCard.slice(0, 6).join(','));
+  ok('Boss 卡组数量与低费曲线合理（8~20 张、≥3 张低费、无重复）', badCurve.length === 0, badCurve.slice(0, 6).join(','));
+
+  const finalBoss = bosses.find((b) => b.id === data.finalBossId);
+  ok('终局 Boss 存在且在最后一翼', !!finalBoss && finalBoss.wing === wings.length - 1,
+    finalBoss ? ('wing=' + finalBoss.wing) : 'missing');
+  ok('终局 Boss 双阶段且血量 ≥ 200', !!finalBoss && finalBoss.phases.length === 2 && finalBoss.hp >= 200,
+    finalBoss ? (finalBoss.hp + '/phases=' + finalBoss.phases.length) : 'missing');
+  ok('终局 Boss 在最后一翼的 Boss 池中',
+    !!finalBoss && (wings[wings.length - 1].bossPool || []).includes(finalBoss.id));
 
   finish();
 }

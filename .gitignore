@@ -2,3 +2,7 @@ qa-results/
 node_modules/
 *.log
 .DS_Store
+# 临时诊断产物（真浏览器截图 / CDP 脚本 / 注入页面），约定以 _ 前缀命名
+index._*.html
+qa/_*.js
+qa/_*.py

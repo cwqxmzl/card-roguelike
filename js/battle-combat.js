@@ -128,6 +128,8 @@ function checkBossPhase(b) {
   if (active > (b.activePhase || 0)) {
     const prev = b.activePhase || 0;
     b.activePhase = active;
+    // 冒险模式 2.0：阶段切换是全屏演出（文字横幅），异步动画不影响战斗结算
+    if (typeof showBossPhaseBanner === 'function') showBossPhaseBanner(b.name, active);
     for (let p = prev; p < active; p++) {
       const ph = b.phases[p];
       addBattleLog(`🔮 ${b.name} 进入第${p + 1}阶段！`, 'enemy');
@@ -186,6 +188,30 @@ function applyBossPhaseSkill(b, skill) {
     case 'mana_burn': {
       G.player.overload = (G.player.overload || 0) + 1;
       addBattleLog(`${b.name} 扰乱魔力，你下回合过载1`, 'enemy');
+      break;
+    }
+    case 'strike': {
+      dealDamage(G.player, 3, b);
+      addBattleLog(`${b.name} 对英雄造成3点伤害`, 'enemy');
+      break;
+    }
+    case 'fortify': {
+      b.armor = (b.armor || 0) + 5;
+      floatText('enemy-portrait', '+5甲', 'armor');
+      addBattleLog(`${b.name} 获得5点护甲`, 'enemy');
+      break;
+    }
+    case 'insight': {
+      for (let i = 0; i < 2; i++) drawCard(b, false);
+      addBattleLog(`${b.name} 抽了2张牌`, 'enemy');
+      break;
+    }
+    case 'drain': {
+      dealDamage(G.player, 2, b);
+      const heal = Math.min(b.maxHp, b.hp + 2) - b.hp;
+      b.hp += heal;
+      if (heal > 0) floatText('enemy-portrait', '+' + heal, 'heal');
+      addBattleLog(`${b.name} 汲取生命：造成2点伤害并回复${heal}点生命`, 'enemy');
       break;
     }
     default: break;

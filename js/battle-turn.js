@@ -13,10 +13,12 @@ function startBattle(type) {
   if (isTut1 || isTut2) {
     enemyData = { ...TUTORIAL_ENEMIES[isTut1 ? 0 : 1] };
   } else {
-    // 无限模式：第3幕后循环使用第三幕敌人并逐步增强
-    const bossIdx = Math.min(G.act, ENEMIES.boss.length - 1);
+    // 冒险模式 2.0：Boss 来自当前翼的 Boss 池（地图生成时已定下 id，随存档保存，读档不漂移）
     if (type === 'boss') {
-      enemyData = { ...ENEMIES.boss[bossIdx] };
+      const boss = (G.currentNode && G.currentNode.bossId ? bossById(G.currentNode.bossId) : null)
+        || (G.map && G.map.bossId ? bossById(G.map.bossId) : null)
+        || bossForNode(G.currentNode || {});
+      enemyData = boss ? { ...boss } : { ...ENEMIES.boss[Math.min(G.act, ENEMIES.boss.length - 1)] };
     } else if (type === 'elite') {
       // 第11轮：按当前幕筛选精英池（第N幕 = act N），增强后兜底全池
       const elitePool = ENEMIES.elite.filter(e => !e.act || e.act === Math.min(G.act + 1, 3));
@@ -28,10 +30,13 @@ function startBattle(type) {
       const np = normalPool.length ? normalPool : ENEMIES.normal;
       enemyData = { ...np[Math.floor(rng() * np.length)] };
     }
+    // 翼规则修正：生命 / 随从攻击 / 起手法力 / 起手手牌（战斗数值层生效，Hub 与地图只展示文案）
+    enemyData = applyWingMods(enemyData);
   }
-  // 无限模式缩放：每多1幕 +18% 生命、+12% 攻击
-  const endlessBoost = (G.mode === 'endless' && G.act > 2) ? Math.pow(1.18, G.act - 2) : 1;
-  const endlessAtkBoost = (G.mode === 'endless' && G.act > 2) ? Math.pow(1.12, G.act - 2) : 1;
+  // 无限模式缩放：超过最后一翼后每轮回 +18% 生命、+12% 攻击
+  const endlessLoop = (G.mode === 'endless') ? Math.max(0, G.act - (WINGS.length - 1)) : 0;
+  const endlessBoost = endlessLoop > 0 ? Math.pow(1.18, endlessLoop) : 1;
+  const endlessAtkBoost = endlessLoop > 0 ? Math.pow(1.12, endlessLoop) : 1;
   if (endlessBoost !== 1) {
     enemyData.hp = Math.floor(enemyData.hp * endlessBoost);
     enemyData.attack = Math.max(1, Math.floor((enemyData.attack || 0) * endlessAtkBoost));
@@ -42,10 +47,14 @@ function startBattle(type) {
     hp: enemyData.hp, maxHp: enemyData.hp,
     armor: 0,
     hand: [], drawPile: [], discardPile: [], minions: [],
-    maxMana: 0, mana: 0, overload: 0,
+    // 翼规则「起手 +N 法力」直接体现在敌方初始法力（首回合再 +1）
+    maxMana: enemyData.wingManaBonus || 0, mana: enemyData.wingManaBonus || 0, overload: 0,
     weapon: null,
     spellPower: 0,
     intent: null,
+    // 冒险模式 2.0：Boss 专属英雄技能（每 every 个敌方回合自动结算一次）
+    heroPower: enemyData.heroPower || null,
+    powerTick: 0,
     evolvePoints: enemyData.isBoss ? 2 : 1,
   };
   
@@ -65,8 +74,10 @@ function startBattle(type) {
     const data = getCardData(id);
     if (data) {
       // Apply difficulty attack multiplier to enemy minions/weapons (getCardData returns a fresh copy)
-      if (dEnemyAtk !== 1 && (data.type === 'minion' || data.type === 'weapon')) {
-        data.attack = Math.max(1, Math.round((data.attack || 0) * dEnemyAtk));
+      if (data.type === 'minion' || data.type === 'weapon') {
+        if (dEnemyAtk !== 1) data.attack = Math.max(1, Math.round((data.attack || 0) * dEnemyAtk));
+        // 翼规则「敌方随从攻击 +N」：只影响随从/武器攻击，不影响法术与生命
+        if (enemyData.wingAtkBonus) data.attack = Math.max(1, (data.attack || 0) + enemyData.wingAtkBonus);
       }
       G.enemy.drawPile.push({ ...data, uid: uid() });
     }
@@ -129,8 +140,8 @@ function startBattle(type) {
   for (let i = 0; i < drawCount; i++) {
     drawCard(G.player, false);
   }
-  // Enemy starting hand (difficulty affects it)
-  const enemyDrawCount = G.difficulty === 'easy' ? 3 : G.difficulty === 'hard' ? 5 : 4;
+  // Enemy starting hand (difficulty affects it + 翼规则)
+  const enemyDrawCount = (G.difficulty === 'easy' ? 3 : G.difficulty === 'hard' ? 5 : 4) + (enemyData.wingHandBonus || 0);
   for (let i = 0; i < enemyDrawCount; i++) {
     drawCard(G.enemy, false);
   }

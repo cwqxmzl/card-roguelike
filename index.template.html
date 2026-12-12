@@ -44,7 +44,7 @@
 
     <div id="menu-save-summary" class="menu-save-summary" style="display:none;"></div>
 
-    <div class="menu-btn" onclick="startNewRun()" data-i18n="menu.new_run">开始新冒险</div>
+    <div class="menu-btn" onclick="showAdventureHub()" data-i18n="menu.adventure">🗺️ 冒险模式</div>
 
     <div class="menu-btn secondary" onclick="showDailyChallenge()" data-i18n="menu.daily">📅 每日挑战</div>
 
@@ -71,6 +71,38 @@
     </div>
 
     <div id="menu-stats" style="font-size:11px;color:#555;margin-top:12px;"></div>
+
+  </div>
+
+
+
+  <!-- ADVENTURE HUB SCREEN（冒险模式 2.0：五翼总览） -->
+
+  <div id="screen-adventure" class="screen">
+
+    <div class="adv-hub">
+
+      <div class="adv-hub-head">
+
+        <div class="menu-title adv-hub-title" data-i18n="adventure.title">暗影裂境 · 冒险模式</div>
+
+        <div class="menu-subtitle adv-hub-subtitle" data-i18n="adventure.subtitle">五翼远征，直抵星界终局</div>
+
+        <div class="adv-hub-progress" id="adv-hub-progress"></div>
+
+      </div>
+
+      <div class="adv-wings" id="adv-wings"></div>
+
+      <div class="adv-hub-actions">
+
+        <div class="menu-btn" onclick="startAdventure()" data-i18n="adventure.begin">开始远征</div>
+
+        <div class="menu-btn secondary" onclick="showScreen('menu')" data-i18n="common.back_menu">返回主菜单</div>
+
+      </div>
+
+    </div>
 
   </div>
 
@@ -925,6 +957,88 @@
       <div class="levelup-hint" data-i18n="levelup.hint">每次升级三选一；部分祝福可以叠加，上限后不再出现</div>
 
     </div>
+
+  </div>
+
+
+
+  <!-- OVERLAY: BOSS INTRO（冒险模式 2.0：Boss 入场演出 + 情报） -->
+
+  <div id="overlay-boss-intro" class="overlay boss-intro-overlay">
+
+    <div class="boss-intro-card">
+
+      <div class="boss-intro-portrait" id="boss-intro-portrait">👹</div>
+
+      <div class="boss-intro-title" id="boss-intro-title"></div>
+
+      <div class="boss-intro-name" id="boss-intro-name"></div>
+
+      <div class="boss-intro-quote" id="boss-intro-quote"></div>
+
+      <div class="boss-intro-power">
+
+        <div class="boss-intro-power-name" id="boss-intro-power-name"></div>
+
+        <div class="boss-intro-power-desc" id="boss-intro-power-desc"></div>
+
+      </div>
+
+      <div class="boss-intro-intel" id="boss-intro-intel"></div>
+
+      <div class="boss-intro-actions">
+
+        <button class="overlay-btn" onclick="cancelBossIntro()" data-i18n="boss.retreat">暂避锋芒</button>
+
+        <button class="overlay-btn green" onclick="confirmBossIntro()" data-i18n="boss.fight">开 战</button>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- OVERLAY: WING CLEAR（翼间结算与补给三选一） -->
+
+  <div id="overlay-wing-clear" class="overlay wing-clear-overlay">
+
+    <div class="wing-clear-panel">
+
+      <div class="wing-clear-kicker" data-i18n="wing.cleared_kicker">WING CLEARED</div>
+
+      <div class="overlay-title" id="wing-clear-title"></div>
+
+      <div class="wing-clear-subtitle" id="wing-clear-subtitle"></div>
+
+      <div class="wing-clear-stats" id="wing-clear-stats"></div>
+
+      <div class="wing-clear-reward-hint" id="wing-clear-reward-hint"></div>
+
+      <div class="wing-clear-rewards">
+
+        <div class="wing-reward" onclick="chooseWingReward('heal')"><span class="wing-reward-icon">🛏️</span><span data-i18n="wing.reward_heal">回复 30% 生命</span></div>
+
+        <div class="wing-reward" onclick="chooseWingReward('gold')"><span class="wing-reward-icon">💰</span><span data-i18n="wing.reward_gold">获得 40 金币</span></div>
+
+        <div class="wing-reward" onclick="chooseWingReward('relic')"><span class="wing-reward-icon">🎁</span><span data-i18n="wing.reward_relic">随机遗物</span></div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- Boss 阶段横幅（受「战斗动画」开关影响：关闭时仍显示文字，不做动画） -->
+
+  <div id="boss-phase-banner" class="boss-phase-banner" aria-live="polite">
+
+    <div class="boss-phase-banner-name"></div>
+
+    <div class="boss-phase-banner-sub"></div>
 
   </div>
 

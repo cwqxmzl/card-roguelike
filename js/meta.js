@@ -4,7 +4,7 @@
 
 // ===================== TUTORIAL =====================
 const TUTORIAL_STEPS = [
-  { icon: '⚔️', title: '欢迎来到暗影裂境', text: '这是一款卡牌肉鸽冒险游戏。你将操控英雄穿越三幕关卡，击败敌人、收集卡牌和遗物、最终挑战首领！' },
+  { icon: '⚔️', title: '欢迎来到暗影裂境', text: '这是一款卡牌肉鸽冒险游戏。你将操控英雄穿越五翼冒险，击败敌人、收集卡牌和遗物、最终挑战裂境之主！' },
   { icon: '💎', title: '法力水晶', text: '每回合开始获得法力水晶（第1回合1个，之后每回合+1，上限10）。打出卡牌需要消耗法力，合理分配法力是关键！' },
   { icon: '🃏', title: '打出卡牌', text: '点击手牌中的卡牌即可打出。随从需要等下回合才能攻击；法术立即生效；武器装备后让英雄可以攻击。' },
   { icon: '🗡️', title: '攻击敌人', text: '点击自己的随从选中后，再点击敌方随从或英雄进行攻击。装备武器后英雄也可直接攻击。注意：有嘲讽随从时必须先消灭嘲讽！' },
@@ -18,7 +18,7 @@ const TUTORIAL_STEPS = [
   { icon: '📈', title: '魔力增幅（新机制）', text: '带有"魔力增幅"标识的法术，每当你使用一张法术牌，它的费用就-1（有上限）。前期多用法术，后期就能低费打出强力大法术！' },
   { icon: '🧭', title: '检索（新机制）', text: '带有"检索"效果的法术会从你的牌库中定向抽取指定类型的牌（如随从、法术、野兽、低费牌等）直接加入手牌。检索是构筑关键卡组的核心手段，务必善用牌库！' },
   { icon: '🐾', title: '种族体系（新机制）', text: '卡牌带有种族标签：野兽、元素、机械、龙、鱼人、恶魔。同种族卡牌之间存在协同效果（如"你的野兽+1/+1"）。收集同种族卡牌能打出强大的体系combo！' },
-  { icon: '🎮', title: '游戏模式', text: '· 标准模式：经典3幕通关  · 无限模式：第3幕后无尽轮回，敌人每幕+18%生命/+12%攻击，可无限刷取碎晶  · 极速模式：单幕快节奏，初始+20%生命和25金币，适合速通' },
+  { icon: '🎮', title: '游戏模式', text: '· 标准模式：经典五翼通关（幽暗密林 → 熔火深渊 → 霜寂荒原 → 虚空回廊 → 星界终局）  · 无限模式：第5翼后无尽轮回，敌人每轮+18%生命/+12%攻击，可无限刷取碎晶  · 极速模式：双翼速通，初始+20%生命和25金币，适合快速体验' },
   { icon: '🎓', title: '教学关', text: '首次冒险会先进入2个教学战斗，跟着引导横幅学习打牌、随从、英雄技能和法术的用法。教学完成后将使用你的完整卡组正式冒险！' },
   { icon: '🏆', title: '局外成长（裂境碎晶）', text: '击败首领、通关或挑战失败都会获得💎裂境碎晶。在主菜单点击"裂境强化"可以永久升级：初始生命、初始金币、稀有奖励概率等，让每一次冒险都更强！' },
   { icon: '❓', title: '卡牌类型与稀有度', text: '· 随从：召唤上场，下回合可攻击 · 法术：立即生效，可分为伤害/治疗/增益/检索等 · 武器：装备后英雄可攻击，有耐久度 · 稀有度：普通→稀有→史诗→传说，越稀有通常越强力，奖励选择中传说卡出现率较低' },
@@ -592,6 +592,44 @@ function metaLevel(id) {
   } catch(e) { return 0; }
 }
 
+// ===================== 冒险模式 2.0：图鉴 / 翼通关记录 =====================
+// 只更新局外 meta 的增量计数，不改变 totalRuns / victories 等既有统计语义。
+function persistMetaProgress(meta) {
+  try {
+    const out = JSON.stringify(meta);
+    localStorage.setItem(META_KEY, out);
+    _metaCache = meta;
+    _metaCacheRaw = out;
+  } catch (e) { /* 存储不可用时静默降级，不影响对局 */ }
+}
+
+function recordBossKill(bossId) {
+  if (!bossId) return;
+  try {
+    const meta = getMetaProgress();
+    meta.bossKills = meta.bossKills || {};
+    meta.bossKills[bossId] = (meta.bossKills[bossId] || 0) + 1;
+    persistMetaProgress(meta);
+  } catch (e) { /* ignore */ }
+}
+
+function recordWingClear(wingId) {
+  if (!wingId) return;
+  try {
+    const meta = getMetaProgress();
+    meta.wingClears = meta.wingClears || {};
+    meta.wingClears[wingId] = (meta.wingClears[wingId] || 0) + 1;
+    persistMetaProgress(meta);
+  } catch (e) { /* ignore */ }
+}
+
+function wingClearCount() {
+  try {
+    const clears = getMetaProgress().wingClears || {};
+    return Object.keys(clears).filter((id) => clears[id] > 0).length;
+  } catch (e) { return 0; }
+}
+
 function showMetaShop() {
   const meta = getMetaProgress();
   document.getElementById('meta-shards').textContent = meta.shards || 0;
@@ -831,7 +869,10 @@ function updateMainMenu() {
     if (meta.totalRuns > 0) {
       // meta 来自 localStorage（META_KEY），字段值可被同源页面或手改存档写成字符串，
       // 因此统计数字也要转义后再拼 innerHTML。
-      statsEl.innerHTML = `总冒险 ${escapeHtml(meta.totalRuns)} 次 | 通关 ${escapeHtml(meta.victories || 0)} 次<br>💎 裂境碎晶: ${escapeHtml(meta.shards || 0)}`;
+      const wingCleared = (typeof wingClearCount === 'function') ? wingClearCount() : 0;
+      const bossKills = Object.keys(meta.bossKills || {}).length;
+      statsEl.innerHTML = `总冒险 ${escapeHtml(meta.totalRuns)} 次 | 通关 ${escapeHtml(meta.victories || 0)} 次<br>` +
+        `征服 ${escapeHtml(wingCleared)} 翼 · Boss 图鉴 ${escapeHtml(bossKills)} | 💎 裂境碎晶: ${escapeHtml(meta.shards || 0)}`;
     } else {
       statsEl.innerHTML = '';
     }

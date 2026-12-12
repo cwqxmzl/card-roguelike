@@ -33,14 +33,23 @@ const I18N_TEXTS = {
     'menu.title': '暗影裂境',
     'menu.subtitle': '卡牌肉鸽冒险',
     'menu.continue': '继续冒险',
-    'menu.new_run': '开始新冒险',
+    'menu.adventure': '🗺️ 冒险模式',
+    'adventure.title': '暗影裂境 · 冒险模式',
+    'adventure.subtitle': '五翼远征，直抵星界终局',
+    'adventure.begin': '开始远征',
+    'boss.retreat': '暂避锋芒',
+    'boss.fight': '开 战',
+    'wing.cleared_kicker': 'WING CLEARED',
+    'wing.reward_heal': '回复 30% 生命',
+    'wing.reward_gold': '获得 40 金币',
+    'wing.reward_relic': '随机遗物',
     'menu.daily': '📅 每日挑战',
     'menu.achievements': '🏆 成就',
     'menu.meta_shop': '💎 裂境圣所',
     'menu.settings': '⚙️ 设置',
     'menu.rules': '游戏规则',
     'menu.tutorial': '🎓 教学关卡',
-    'menu.info1': '深入暗影裂境，挑战三幕冒险。',
+    'menu.info1': '深入暗影裂境，穿越五翼冒险。',
     'menu.info2': '收集卡牌、获取遗物、击败首领，构建你的专属牌组。',
     'menu.info3': '每次冒险地图随机生成，死亡即重新开始。',
     'menu.info4': '通关或失败可获得裂境碎晶，用于永久强化。',
@@ -143,7 +152,7 @@ const I18N_TEXTS = {
       '<b>👤潜行</b>：随从在首次攻击前无法被法术或随从指定。<br> ' +
       '<b>⚡过载</b>：打出后下回合法力水晶减少。<br><br> ' +
       '<b style="color:var(--gold);">冒险模式</b><br> ' +
-      '三幕冒险，每幕有随机分支路径。节点类型：普通战斗、精英战、商店、事件、休息、宝箱、首领。<br> ' +
+      '五翼冒险，每翼有随机分支路径与专属首领。节点类型：普通战斗、精英战、商店、事件、休息、宝箱、首领。<br> ' +
       '击败敌人获得卡牌奖励和金币。商店购买卡牌和遗物。遗物提供被动加成。<br> ' +
       '生命值不会在战斗间完全恢复，合理规划路线！<br><br> ' +
       '<b style="color:var(--gold);">开局祝福</b><br> ' +
@@ -210,14 +219,23 @@ const I18N_TEXTS = {
     'menu.title': 'Shadow Rift',
     'menu.subtitle': 'Card Roguelike Adventure',
     'menu.continue': 'Continue Adventure',
-    'menu.new_run': 'New Adventure',
+    'menu.adventure': '🗺️ Adventure Mode',
+    'adventure.title': 'Shadow Rift · Adventure',
+    'adventure.subtitle': 'Five wings stand between you and the Astral End',
+    'adventure.begin': 'Begin Expedition',
+    'boss.retreat': 'Fall Back',
+    'boss.fight': 'FIGHT',
+    'wing.cleared_kicker': 'WING CLEARED',
+    'wing.reward_heal': 'Restore 30% Health',
+    'wing.reward_gold': 'Gain 40 Gold',
+    'wing.reward_relic': 'Random Relic',
     'menu.daily': '📅 Daily Challenge',
     'menu.achievements': '🏆 Achievements',
     'menu.meta_shop': '💎 Rift Sanctuary',
     'menu.settings': '⚙️ Settings',
     'menu.rules': 'How to Play',
     'menu.tutorial': '🎓 Tutorial',
-    'menu.info1': 'Descend into the Shadow Rift and brave a three-act adventure.',
+    'menu.info1': 'Descend into the Shadow Rift and brave a five-wing adventure.',
     'menu.info2': 'Collect cards, claim relics and defeat bosses to forge your own deck.',
     'menu.info3': 'Every run maps out a new path. Death sends you back to the start.',
     'menu.info4': 'Win or lose, you earn Rift Shards to spend on permanent upgrades.',
@@ -320,7 +338,7 @@ const I18N_TEXTS = {
       '<b>👤Stealth</b>: the minion cannot be targeted by spells or minions until it attacks.<br> ' +
       '<b>⚡Overload</b>: your mana crystals are reduced next turn after you play it.<br><br> ' +
       '<b style="color:var(--gold);">Adventure Mode</b><br> ' +
-      'A three-act adventure with branching paths in each act. Node types: normal battle, elite battle, shop, event, rest, treasure, boss.<br> ' +
+      'A five-wing adventure with branching paths and its own bosses in every wing. Node types: normal battle, elite battle, shop, event, rest, treasure, boss.<br> ' +
       'Defeat enemies to earn card rewards and gold. Buy cards and relics in the shop. Relics grant passive bonuses.<br> ' +
       'Health does not fully recover between battles, so plan your route carefully!<br><br> ' +
       '<b style="color:var(--gold);">Starting Blessing</b><br> ' +

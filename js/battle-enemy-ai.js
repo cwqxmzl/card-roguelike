@@ -122,6 +122,14 @@ function startEnemyTurn() {
   G.enemy.intent = '敌方回合';
   // 第28轮：Boss 转阶段检查（阶段切换 + 每回合阶段技能）
   if (G.enemy && G.enemy.isBoss && G.enemy.phases) checkBossPhase(G.enemy);
+  // 冒险模式 2.0：Boss 专属英雄技能（独立于阶段技能；每 every 个敌方回合结算一次）
+  if (G.enemy && G.enemy.isBoss && G.enemy.heroPower && G.enemy.heroPower.skill && G.enemy.heroPower.every) {
+    G.enemy.powerTick = (G.enemy.powerTick || 0) + 1;
+    if (G.enemy.powerTick % G.enemy.heroPower.every === 0) {
+      if (typeof applyBossPhaseSkill === 'function') applyBossPhaseSkill(G.enemy, G.enemy.heroPower.skill);
+      addBattleLog(`💠 ${G.enemy.name} 使用英雄技能：${G.enemy.heroPower.name}`, 'enemy');
+    }
+  }
   // 第15轮：敌方回合开始结算状态 + 敏捷护甲
   if (typeof tickStatuses === 'function') tickStatuses(G.enemy);
   if (typeof hasStatus === 'function' && hasStatus(G.enemy, 'agility')) {

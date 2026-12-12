@@ -271,7 +271,7 @@ async function main() {
 
   const bodyText = d.body ? d.body.textContent : '';
   ok('渲染出游戏标题', bodyText.includes('暗影裂境'));
-  ok('渲染出开始入口', bodyText.includes('开始新冒险'));
+  ok('渲染出冒险模式入口', bodyText.includes('冒险模式'));
 
   // 注意：脚本里用 const/let 声明的顶层绑定不会挂到 window 上，
   // 跨 realm 只能经 eval 读取，不能用 w.CLASSES 这种属性访问。
@@ -1084,10 +1084,10 @@ async function main() {
     const endlessResult = JSON.parse(ev(
       '(function(){' +
         'localStorage.removeItem(ACHIEVEMENT_KEY);' +
-        'G.mode = "endless"; G.act = 2; G.difficulty = "normal"; G.selectedClass = "mage";' +
+        'G.mode = "endless"; G.act = 4; G.difficulty = "normal"; G.selectedClass = "mage";' +
         'G.dailyChallenge = false; G.challengeMods = []; G.gold = 0; G.relics = [];' +
         'G.player.hp = 60; G.player.maxHp = 70;' +
-        'G.map = { act: 2, rows: [[], []] };' +
+        'G.map = { act: 4, rows: [[], []] };' +
         'G.currentNode = { id: "boss-test", type: "boss", completed: false, available: true, row: 0, connections: [] };' +
         'completeNode();' +
         'return JSON.stringify({ act: G.act, hasMap: !!G.map,' +
@@ -1095,21 +1095,21 @@ async function main() {
           'standard: isAchievementUnlocked("first_victory") });' +
       '})()'
     ));
-    ok('无尽模式打完第 3 幕 Boss 后解锁「无尽征途」', endlessResult.endless === true,
+    ok('无尽模式打完第 5 翼 Boss 后解锁「无尽征途」', endlessResult.endless === true,
       JSON.stringify(endlessResult));
     ok('无尽模式不会误发标准模式成就「初次通关」', endlessResult.standard === false,
       JSON.stringify(endlessResult));
-    ok('无尽模式通关后继续生成下一幕地图（不被当成终局）',
-      endlessResult.act === 3 && endlessResult.hasMap === true,
+    ok('无尽模式通关后继续生成下一翼地图（不被当成终局）',
+      endlessResult.act === 5 && endlessResult.hasMap === true,
       JSON.stringify({ act: endlessResult.act, hasMap: endlessResult.hasMap }));
 
     const standardResult = JSON.parse(ev(
       '(function(){' +
         'localStorage.removeItem(ACHIEVEMENT_KEY);' +
-        'G.mode = "standard"; G.act = 2; G.difficulty = "normal"; G.selectedClass = "mage";' +
+        'G.mode = "standard"; G.act = 4; G.difficulty = "normal"; G.selectedClass = "mage";' +
         'G.dailyChallenge = false; G.challengeMods = []; G.gold = 0; G.relics = [];' +
         'G.player.hp = 60; G.player.maxHp = 70;' +
-        'G.map = { act: 2, rows: [[], []] };' +
+        'G.map = { act: 4, rows: [[], []] };' +
         'G.currentNode = { id: "boss-test", type: "boss", completed: false, available: true, row: 0, connections: [] };' +
         'completeNode();' +
         'return JSON.stringify({ standard: isAchievementUnlocked("first_victory"),' +
@@ -2307,7 +2307,7 @@ async function main() {
   // 20.2 所有屏幕都必须是 #game 的直接子元素（屏幕被提前闭合时，内容会漏到外面）
   const gameEl = d.getElementById('game');
   const screenEls = [...d.querySelectorAll('.screen')];
-  ok('存在 4 个游戏屏幕（菜单 / 选职业 / 地图 / 战斗）', screenEls.length === 4, String(screenEls.length));
+  ok('存在 5 个游戏屏幕（菜单 / 冒险总览 / 选职业 / 地图 / 战斗）', screenEls.length === 5, String(screenEls.length));
   ok('所有 .screen 都是 #game 的直接子元素',
     screenEls.every((s) => s.parentElement === gameEl),
     screenEls.filter((s) => s.parentElement !== gameEl).map((s) => s.id).join(','));
@@ -2353,6 +2353,67 @@ async function main() {
     return [...dup];
   })();
   ok('文档内 id 唯一', duplicateIds.length === 0, duplicateIds.join(','));
+
+  // ---------- 21. 冒险模式 2.0：五翼 / Boss 入场 / 翼间推进 ----------
+  section('21. 冒险模式 2.0（五翼 / Boss 入场 / 翼间推进）');
+
+  // 21.1 冒险总览（Hub）
+  ev('clearSave(); showAdventureHub();');
+  ok('冒险总览屏幕被激活', d.getElementById('screen-adventure').classList.contains('active'));
+  const wingCards = [...d.querySelectorAll('#adv-wings .adv-wing-card')];
+  ok('总览渲染 5 个翼', wingCards.length === 5, String(wingCards.length));
+  ok('每个翼展示 3 个 Boss', wingCards.length === 5 &&
+    wingCards.every((c) => c.querySelectorAll('.adv-wing-boss').length === 3));
+  ok('总览进度文案包含五翼', /\/ 5 翼/.test(d.getElementById('adv-hub-progress').textContent || ''),
+    d.getElementById('adv-hub-progress').textContent);
+
+  // 21.2 开始远征 → 选职业 → 第一翼地图（Boss 在生成地图时定档）
+  ev('startAdventure();');
+  ok('开始远征进入选职业', d.getElementById('screen-class-select').classList.contains('active'));
+  ev('selectClass("mage");');
+  ev('applyStartingBonus(STARTING_BONUSES[0].id);');
+  ok('开局进入地图屏幕', d.getElementById('screen-map').classList.contains('active'));
+  const mapBoss = ev('G.map.bossId');
+  ok('地图生成时定下合法 Boss', typeof mapBoss === 'string' && ev('!!bossById(G.map.bossId)'), String(mapBoss));
+  const bossNodeInfo = ev('(function(){var row=G.map.rows[G.map.rows.length-1];var n=row[0];var b=bossForNode(n)||{};' +
+    'return {type:n.type,id:n.bossId||"",name:b.name||"",hp:b.hp||0};})()');
+  ok('Boss 节点类型为 boss 且携带定档 id', bossNodeInfo.type === 'boss' && bossNodeInfo.id === mapBoss,
+    JSON.stringify(bossNodeInfo));
+  const bossNodeLabel = d.querySelector('.map-node.boss .map-node-label');
+  ok('地图上的 Boss 节点显示 Boss 名字', !!bossNodeLabel && bossNodeLabel.textContent === bossNodeInfo.name,
+    bossNodeLabel ? bossNodeLabel.textContent : 'missing');
+
+  // 21.3 Boss 入场演出（先看情报再决定开战）
+  ev('openBossIntro(G.map.rows[G.map.rows.length-1][0]);');
+  ok('Boss 入场浮层打开', d.getElementById('overlay-boss-intro').classList.contains('active'));
+  ok('入场浮层显示 Boss 名称', d.getElementById('boss-intro-name').textContent === bossNodeInfo.name,
+    d.getElementById('boss-intro-name').textContent);
+  ok('入场浮层显示英雄技能', (d.getElementById('boss-intro-power-name').textContent || '').indexOf('💠') >= 0);
+  ok('入场浮层显示机制情报', (d.getElementById('boss-intro-intel').textContent || '').length > 0);
+  ev('cancelBossIntro();');
+  ok('暂避后浮层关闭且未开战',
+    !d.getElementById('overlay-boss-intro').classList.contains('active') && ev('!G.enemy'));
+
+  // 21.4 击败 Boss → 翼间结算 → 补给三选一 → 进入第二翼
+  ev('G.currentNode = G.map.rows[G.map.rows.length-1][0]; completeNode();');
+  ok('击败 Boss 后打开翼间结算', d.getElementById('overlay-wing-clear').classList.contains('active'));
+  ok('翼间结算显示翼名', (d.getElementById('wing-clear-title').textContent || '').includes('幽暗密林'),
+    d.getElementById('wing-clear-title').textContent);
+  const goldBefore = ev('G.gold');
+  ev('chooseWingReward("gold");');
+  ok('翼间补给生效（金币 +40）', ev('G.gold') === goldBefore + 40, String(ev('G.gold')));
+  ok('选择补给后进入第二翼', ev('G.act') === 1, String(ev('G.act')));
+  ok('第二翼地图行数来自翼数据', ev('G.map.rows.length') === ev('WINGS[1].rows'),
+    ev('G.map.rows.length') + '/' + ev('WINGS[1].rows'));
+  ok('第二翼地图主题切换', ev('document.getElementById("game").classList.contains(WINGS[1].theme)') === true);
+  ok('翼通关写入局外图鉴', ev('((getMetaProgress().wingClears||{}).forest||0) >= 1'));
+  ok('Boss 击杀写入局外图鉴', ev('Object.keys(getMetaProgress().bossKills||{}).length >= 1'));
+
+  // 21.5 Boss 阶段 / 英雄技能的数据契约（运行时抽样，防止数据写了引擎不认）
+  ok('Boss 英雄技能数据可被运行时读取',
+    ev('(function(){var b=BOSSES[0];return !!(b.heroPower&&b.heroPower.skill&&b.heroPower.every&&b.phases&&b.phases.length);})()'));
+  ok('Boss 选择走统一随机源（不出现 Math.random）',
+    !/Math\.random/.test(fs.readFileSync(path.join(ROOT, 'js', 'adventure.js'), 'utf8')));
 
   // 收尾：清空提示与浮层，避免影响最终「无未捕获错误」判定
   clearToasts();
