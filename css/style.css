@@ -3212,3 +3212,823 @@ html.animations-off .boss-phase-banner.show {
   border-color: rgba(255, 215, 0, 0.45);
   background: rgba(255, 215, 0, 0.08);
 }
+
+
+
+/* ============================================================
+   冒险模式 2.0 M2 —— 伙伴选择 + 战前构筑台（只追加，不改既有规则）
+   ------------------------------------------------------------
+   · 选择器一律带 #screen-* 前缀，压过后面的 .menu-title / .menu-btn
+     等既有类规则；不覆盖 .menu-btn 的边框/渐变/配色，只调布局与尺寸。
+   · 动效只用 transform / opacity；区块末尾统一在
+     html.animations-off 与 prefers-reduced-motion: reduce 下关闭。
+   · 分节：A 伙伴选择 / B 构筑台 / C 响应式 / D 动效关闭。
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   A) 伙伴选择（#screen-companion）
+   3 张伙伴卡横排；大图标圆形底座 + 主题色描边 + 暗金被动框。
+   ------------------------------------------------------------ */
+#screen-companion {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  padding: 20px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+/* 保留 .screen 的显隐逻辑：只有 .active 时才 flex */
+#screen-companion.active { display: flex; }
+#screen-companion .companion-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 1120px;
+  margin: auto 0;
+}
+#screen-companion .menu-title.companion-title {
+  font-size: clamp(26px, 2.4vw, 38px);
+  line-height: 1.15;
+  letter-spacing: clamp(3px, 0.45vw, 8px);
+  margin: 0;
+  max-width: 100%;
+}
+#screen-companion .companion-subtitle {
+  font-size: clamp(12px, 1.05vw, 15px);
+  line-height: 1.4;
+  letter-spacing: clamp(1px, 0.18vw, 3px);
+  color: #9a90b4;
+  margin: 0;
+}
+#screen-companion .companion-class-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--wing-accent-border, rgba(212,175,55,0.22));
+  background: rgba(0,0,0,0.28);
+  color: var(--wing-accent, var(--gold));
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.08em;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+}
+#screen-companion .companion-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 1120px;
+  margin-top: 4px;
+}
+#screen-companion .companion-card {
+  --companion-accent: var(--gold);
+  --companion-accent-soft: rgba(212,175,55,0.15);
+  --companion-accent-glow: rgba(212,175,55,0.35);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 22px 18px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--companion-accent-soft);
+  background:
+    radial-gradient(120% 62% at 50% 0%, var(--companion-accent-soft) 0%, rgba(0,0,0,0) 56%),
+    linear-gradient(170deg, rgba(30,24,50,0.97) 0%, rgba(9,7,18,0.98) 82%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.07),
+    inset 0 -20px 34px rgba(0,0,0,0.38),
+    0 8px 26px rgba(0,0,0,0.45);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+#screen-companion .companion-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255,255,255,0), var(--companion-accent-glow), rgba(255,255,255,0));
+  opacity: 0.7;
+}
+#screen-companion .companion-card:nth-child(2) {
+  --companion-accent: #6cc7ff;
+  --companion-accent-soft: rgba(108,199,255,0.15);
+  --companion-accent-glow: rgba(108,199,255,0.38);
+}
+#screen-companion .companion-card:nth-child(3) {
+  --companion-accent: #a26cff;
+  --companion-accent-soft: rgba(162,108,255,0.16);
+  --companion-accent-glow: rgba(162,108,255,0.40);
+}
+#screen-companion .companion-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--companion-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.09),
+    0 14px 32px rgba(0,0,0,0.55),
+    0 0 22px var(--companion-accent-glow);
+}
+#screen-companion .companion-icon {
+  flex: 0 0 auto;
+  width: 92px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 44px;
+  line-height: 1;
+  border-radius: 50%;
+  border: 2px solid var(--companion-accent);
+  background:
+    radial-gradient(circle at 50% 36%, var(--companion-accent-soft) 0%, rgba(0,0,0,0.55) 70%);
+  box-shadow:
+    0 0 26px var(--companion-accent-glow),
+    inset 0 0 22px rgba(0,0,0,0.55);
+}
+#screen-companion .companion-name {
+  margin-top: 12px;
+  font-size: clamp(17px, 1.35vw, 20px);
+  line-height: 1.25;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: #efe9fd;
+}
+#screen-companion .companion-card .companion-title,
+#screen-companion .companion-card .companion-card-title {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.14em;
+  color: var(--companion-accent);
+  opacity: 0.85;
+}
+#screen-companion .companion-passive {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 11px;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid rgba(212,175,55,0.28);
+  background: linear-gradient(180deg, rgba(44,32,22,0.55) 0%, rgba(0,0,0,0.32) 100%);
+  box-shadow: inset 0 0 16px rgba(0,0,0,0.35);
+  font-size: 12px;
+  line-height: 1.5;
+  color: #d4c7b0;
+}
+#screen-companion .companion-passive-icon {
+  flex: 0 0 auto;
+  font-size: 15px;
+  line-height: 1.4;
+}
+#screen-companion .companion-bonus {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #9b92b2;
+}
+#screen-companion .companion-flavor {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  min-height: 3em;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-style: italic;
+  color: #8f87a8;
+}
+#screen-companion .companion-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+}
+#screen-companion .companion-tags span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.32);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: #aaa1c2;
+}
+#screen-companion .companion-card .select-hint {
+  width: 100%;
+  margin-top: 12px;
+  padding: 6px 0;
+  border-radius: 8px;
+  border: 1px solid rgba(212,175,55,0.30);
+  background: rgba(212,175,55,0.14);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1.3;
+  letter-spacing: 0.10em;
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+#screen-companion .companion-card:hover .select-hint {
+  background: rgba(212,175,55,0.28);
+  box-shadow: 0 0 16px rgba(212,175,55,0.22);
+}
+#screen-companion .companion-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+/* 只调布局/尺寸，保留 .menu-btn 既有外观 */
+#screen-companion .companion-actions .menu-btn {
+  width: auto;
+  min-width: 190px;
+  margin: 0;
+  padding: 9px 32px;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
+/* ------------------------------------------------------------
+   B) 战前构筑台（#screen-deckbuild）
+   1854×984：head ≈80、body 撑满、actions ≈60、hint 18。
+   左 62% 卡池（内部滚动 8 列密集卡）、右 38% 曲线 + 卡组清单。
+   ------------------------------------------------------------ */
+#screen-deckbuild {
+  flex-direction: column;
+  padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+}
+/* 保留 .screen 的显隐逻辑 */
+#screen-deckbuild.active { display: flex; }
+#screen-deckbuild .deckbuild-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 1560px;
+  height: 100%;
+  min-height: 0;
+  margin: 0 auto;
+}
+#screen-deckbuild .deckbuild-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 0 0 auto;
+  padding: 8px 2px 10px;
+  border-bottom: 1px solid rgba(212,175,55,0.14);
+}
+#screen-deckbuild .deckbuild-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+#screen-deckbuild .deckbuild-title {
+  font-size: clamp(24px, 2.2vw, 34px);
+  line-height: 1.2;
+  letter-spacing: clamp(2px, 0.3vw, 5px);
+  text-align: left;
+  margin: 0;
+  max-width: 100%;
+}
+#screen-deckbuild .deckbuild-subtitle {
+  font-size: clamp(11px, 0.95vw, 13px);
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  text-align: left;
+  color: #8f86a6;
+  margin: 0;
+}
+#screen-deckbuild .deckbuild-subtitle:empty { display: none; }
+#deckbuild-count {
+  flex: 0 0 auto;
+  min-width: 118px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(212,175,55,0.35);
+  background: rgba(0,0,0,0.38);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.06);
+  color: var(--gold-light);
+  font-size: 14px;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#screen-deckbuild .deckbuild-body {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 12px;
+  min-height: 0;
+}
+#screen-deckbuild .deckbuild-pool-pane,
+#screen-deckbuild .deckbuild-side-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.09);
+  background: linear-gradient(180deg, rgba(22,16,38,0.72) 0%, rgba(8,6,16,0.80) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 6px 20px rgba(0,0,0,0.35);
+}
+#screen-deckbuild .deckbuild-pool-pane { flex: 0 0 62%; }
+#screen-deckbuild .deckbuild-side-pane { flex: 1 1 0; }
+#screen-deckbuild .deckbuild-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+}
+#screen-deckbuild .deckbuild-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#screen-deckbuild .deck-filter {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.28);
+  color: #a49bbd;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+#screen-deckbuild .deck-filter:hover {
+  border-color: rgba(212,175,55,0.55);
+  color: var(--gold-light);
+}
+#screen-deckbuild .deck-filter.active {
+  border-color: rgba(212,175,55,0.70);
+  background: rgba(212,175,55,0.16);
+  color: var(--gold-light);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.10), 0 0 12px rgba(212,175,55,0.14);
+}
+#deckbuild-search {
+  flex: 0 1 190px;
+  min-width: 120px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.13);
+  background: rgba(0,0,0,0.35);
+  color: #e2dcf0;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+#deckbuild-search::placeholder { color: #6f6889; }
+#deckbuild-search:focus {
+  border-color: rgba(212,175,55,0.65);
+  box-shadow: 0 0 12px rgba(212,175,55,0.16);
+}
+#screen-deckbuild .deckbuild-pool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  align-content: start;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 2px 4px 4px 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+#screen-deckbuild .deckbuild-pool-grid::-webkit-scrollbar,
+#screen-deckbuild .deckbuild-list::-webkit-scrollbar { width: 6px; }
+#screen-deckbuild .deckbuild-pool-grid::-webkit-scrollbar-track,
+#screen-deckbuild .deckbuild-list::-webkit-scrollbar-track { background: rgba(0,0,0,0.30); border-radius: 3px; }
+#screen-deckbuild .deckbuild-pool-grid::-webkit-scrollbar-thumb,
+#screen-deckbuild .deckbuild-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+#screen-deckbuild .deck-pool-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 62px;
+  padding: 7px 6px 5px;
+  border-radius: 9px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: linear-gradient(180deg, rgba(34,26,56,0.88) 0%, rgba(12,8,22,0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+#screen-deckbuild .deck-pool-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(212,175,55,0.50);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.45), 0 0 12px rgba(212,175,55,0.12);
+  z-index: 1;
+}
+#screen-deckbuild .deck-pool-card.selected {
+  border-color: rgba(212,175,55,0.75);
+  background:
+    linear-gradient(180deg, rgba(212,175,55,0.12) 0%, rgba(20,14,36,0.92) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(212,175,55,0.22),
+    0 0 14px rgba(212,175,55,0.14);
+}
+#screen-deckbuild .deck-pool-cost {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(120,170,255,0.70);
+  background: radial-gradient(circle at 35% 30%, #7fb2ff 0%, var(--mana, #3080ff) 70%);
+  box-shadow: 0 0 6px rgba(48,128,255,0.35);
+  color: #eaf2ff;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 1;
+}
+#screen-deckbuild .deck-pool-art {
+  margin-top: 4px;
+  font-size: 20px;
+  line-height: 1;
+}
+#screen-deckbuild .deck-pool-name {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #cfc8e2;
+}
+#screen-deckbuild .deck-pool-count {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  padding: 0 4px;
+  min-width: 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(212,175,55,0.35);
+  background: rgba(212,175,55,0.16);
+  color: var(--gold-light);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+}
+#screen-deckbuild .deckbuild-curve {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 100px;
+  padding: 2px 2px 0;
+}
+#screen-deckbuild .deck-curve-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+#screen-deckbuild .deck-curve-num {
+  flex: 0 0 auto;
+  height: 14px;
+  font-size: 10px;
+  line-height: 14px;
+  color: #8f86a6;
+  font-variant-numeric: tabular-nums;
+}
+#screen-deckbuild .deck-curve-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 24px;
+  min-height: 40px;
+  border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.06);
+  background: rgba(0,0,0,0.35);
+  overflow: hidden;
+}
+#screen-deckbuild .deck-curve-fill {
+  display: block;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, var(--gold-light) 0%, var(--gold) 45%, #8a6020 100%);
+  box-shadow: 0 0 6px rgba(212,175,55,0.25);
+}
+#screen-deckbuild .deck-curve-label {
+  flex: 0 0 auto;
+  height: 14px;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 14px;
+  color: #7f7696;
+}
+#screen-deckbuild .deckbuild-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 8px 4px 0 0;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+#screen-deckbuild .deck-list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(255,255,255,0.025);
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #cfc8e2;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+#screen-deckbuild .deck-list-row:hover {
+  border-color: rgba(192,57,43,0.30);
+  background: rgba(192,57,43,0.10);
+}
+#screen-deckbuild .deck-list-cost {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(120,170,255,0.60);
+  background: radial-gradient(circle at 35% 30%, #7fb2ff 0%, var(--mana, #3080ff) 70%);
+  color: #eaf2ff;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 1;
+}
+#screen-deckbuild .deck-list-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#screen-deckbuild .deck-list-count {
+  flex: 0 0 auto;
+  color: var(--gold);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+#screen-deckbuild .deck-list-minus {
+  flex: 0 0 auto;
+  width: 16px;
+  text-align: center;
+  color: var(--red);
+  font-weight: bold;
+  opacity: 0.7;
+}
+#screen-deckbuild .deck-list-row:hover .deck-list-minus { opacity: 1; color: #ff8f8f; }
+#screen-deckbuild .deckbuild-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 6px 0;
+}
+/* 只调布局/尺寸，保留 .menu-btn 既有边框、渐变与配色 */
+#screen-deckbuild .deckbuild-actions .menu-btn {
+  width: auto;
+  min-width: 150px;
+  margin: 0;
+  padding: 12px 28px;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+#screen-deckbuild #deckbuild-start.disabled {
+  opacity: 0.45;
+  border-color: #4a4658;
+  color: #8a849c;
+  background: linear-gradient(180deg, #24202f, #17131f);
+  box-shadow: none;
+  pointer-events: none;
+  cursor: default;
+}
+#screen-deckbuild .deckbuild-hint {
+  flex: 0 0 auto;
+  min-height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: #7f7696;
+  transition: color .2s ease, text-shadow .2s ease;
+}
+#screen-deckbuild .deckbuild-hint.ready {
+  color: var(--green);
+  text-shadow: 0 0 12px rgba(39,174,96,0.35);
+}
+
+/* ------------------------------------------------------------
+   C) 响应式
+   ≤1100：构筑台主体改上下两栏（pool 上 / side 下），整屏可滚动；
+   ≤900：伙伴卡 1 列；
+   ≤640：构筑台按钮换行、pool 3 列、头部与工具栏收窄。
+   ------------------------------------------------------------ */
+@media (max-width: 1100px) {
+  #screen-deckbuild {
+    overflow-y: auto;
+    padding: 10px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  #screen-deckbuild .deckbuild-wrap {
+    height: auto;
+    min-height: 100%;
+    max-width: 100%;
+    gap: 10px;
+  }
+  #screen-deckbuild .deckbuild-body {
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #screen-deckbuild .deckbuild-pool-pane {
+    flex: 0 0 auto;
+    height: clamp(300px, 46vh, 440px);
+  }
+  #screen-deckbuild .deckbuild-side-pane {
+    flex: 0 0 auto;
+    height: clamp(250px, 38vh, 360px);
+  }
+  #screen-deckbuild .deckbuild-actions { flex-wrap: wrap; }
+}
+@media (max-width: 900px) {
+  #screen-companion { padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px)); }
+  #screen-companion .companion-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    max-width: 560px;
+  }
+  #screen-companion .companion-card { padding: 18px 16px 14px; }
+  #screen-companion .menu-title.companion-title { font-size: clamp(24px, 5vw, 30px); }
+}
+@media (max-width: 640px) {
+  #screen-deckbuild .deckbuild-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  #screen-deckbuild .deckbuild-heading { flex: 1 1 100%; }
+  #screen-deckbuild .deckbuild-title { font-size: 22px; }
+  #screen-deckbuild .deckbuild-subtitle { font-size: 11.5px; }
+  #screen-deckbuild #deckbuild-count {
+    min-width: 0;
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+  #screen-deckbuild .deckbuild-toolbar { flex-wrap: wrap; }
+  #deckbuild-search { flex: 1 1 100%; width: 100%; }
+  #screen-deckbuild .deckbuild-pool-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  #screen-deckbuild .deckbuild-actions { gap: 8px; }
+  #screen-deckbuild .deckbuild-actions .menu-btn {
+    flex: 1 1 calc(50% - 8px);
+    width: auto;
+    min-width: 0;
+    padding: 9px 10px;
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+  #screen-deckbuild .deckbuild-hint { font-size: 11px; }
+  #screen-companion .companion-actions .menu-btn {
+    width: min(240px, 80vw);
+    min-width: 0;
+  }
+}
+
+/* ------------------------------------------------------------
+   D) 入场动效（仅 transform / opacity）+ 关闭约定
+   ------------------------------------------------------------ */
+#screen-companion.active .companion-card {
+  animation: companionCardIn 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+}
+#screen-companion.active .companion-card:nth-child(2) { animation-delay: 0.06s; }
+#screen-companion.active .companion-card:nth-child(3) { animation-delay: 0.12s; }
+@keyframes companionCardIn {
+  0%   { opacity: 0; transform: translateY(18px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+#screen-deckbuild.active .deckbuild-wrap {
+  animation: deckbuildIn 0.26s ease-out both;
+}
+@keyframes deckbuildIn {
+  0%   { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+html.animations-off #screen-companion.active .companion-card,
+html.animations-off #screen-deckbuild.active .deckbuild-wrap {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #screen-companion.active .companion-card,
+  #screen-deckbuild.active .deckbuild-wrap {
+    animation: none !important;
+  }
+}
+
+/* ===== 冒险模式 2.0 M2 收尾：异变三选一浮层 + 构筑台 Toast 避让 ===== */
+
+/* 异变浮层：标题下方一行说明 + 三张横排卡片（复用 reward-type-card 的配色） */
+#overlay-anomaly .anomaly-subtitle {
+  font-size: 13px;
+  color: #aaa;
+  margin: 8px 0 16px;
+  text-align: center;
+}
+#overlay-anomaly .anomaly-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  max-width: 860px;
+}
+#overlay-anomaly .anomaly-card {
+  width: 236px;
+  min-height: 172px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 14px 14px;
+  cursor: pointer;
+}
+#overlay-anomaly .anomaly-card .reward-type-title {
+  font-size: 18px;
+  color: var(--gold);
+  margin: 0;
+}
+#overlay-anomaly .anomaly-card .reward-type-desc {
+  font-size: 12px;
+  color: #aaa;
+  line-height: 1.55;
+  min-height: 52px;
+}
+#overlay-anomaly .anomaly-card .select-hint {
+  margin-top: auto;
+}
+@media (max-width: 860px) {
+  #overlay-anomaly .anomaly-card { width: min(300px, 88vw); min-height: 150px; }
+}
+
+/* 构筑台底部是按钮行：Toast 上移，避免盖住「开始冒险 / 自动组牌」 */
+#screen-deckbuild.active ~ #toast-layer {
+  bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+}

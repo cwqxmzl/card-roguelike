@@ -398,6 +398,10 @@ function saveGame() {
       // 否则「存档 → 继续游戏」后会静默退化成普通对局（每日结算、词条倍率、种子复现全部丢失）。
       dailyChallenge: !!G.dailyChallenge,
       challengeMods: G.challengeMods || [],
+      // 冒险模式 2.0 M2：伙伴（被动天赋已并入 relics，这里保存展示信息与重选追溯）
+      companion: G.companion || null,
+      // 冒险模式 2.0 M2：异变（整局规则修正）必须随存档保存，否则续档后异变失效
+      anomaly: G.anomaly || null,
       customSeed: G.customSeed || null,
       // 每日挑战修正落下的消费标志，读档后也要继续生效
       goldMult: G.goldMult || 1,
@@ -476,6 +480,9 @@ function continueRun() {
     // 恢复每日挑战 / 挑战词条 / 自定义种子局状态（与 saveGame 白名单一一对应）
     dailyChallenge: !!state.dailyChallenge,
     challengeMods: state.challengeMods || [],
+    // 冒险模式 2.0 M2：旧存档没有伙伴字段时回落到 null（不影响对局）
+    companion: state.companion || null,
+    anomaly: state.anomaly || null,
     customSeed: state.customSeed || null,
     // 恢复每日挑战修正的消费标志
     goldMult: state.goldMult || 1,
@@ -563,6 +570,8 @@ function saveMetaProgress(result) {
     }
     // 每日挑战碎晶翻倍（第33轮）
     if (G && G.dailyChallenge) shards = Math.floor(shards * 2);
+    // 异变「凶兆」：高风险换取碎晶 +25%
+    if (G && typeof hasAnomaly === 'function' && hasAnomaly('anomaly_omen')) shards = Math.floor(shards * 1.25);
     meta.shards = (meta.shards || 0) + shards;
     meta.lastShards = shards;
     const out = JSON.stringify(meta);

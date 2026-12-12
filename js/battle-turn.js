@@ -67,6 +67,11 @@ function startBattle(type) {
       G.enemy.hp = G.enemy.maxHp;
     }
   }
+  // 异变「凶兆」：敌方生命 +10%（高风险换取碎晶 +25%，见 saveMetaProgress）
+  if (typeof hasAnomaly === 'function' && hasAnomaly('anomaly_omen')) {
+    G.enemy.maxHp = Math.floor(G.enemy.maxHp * 1.1);
+    G.enemy.hp = G.enemy.maxHp;
+  }
   
   // Build enemy deck
   const dEnemyAtk = (G.difficulty && DIFFICULTY_SETTINGS[G.difficulty]) ? ((DIFFICULTY_SETTINGS[G.difficulty].enemyAtkMult || 1) * ((G.challengeMods || []).includes('challenge_wounds') ? 1.15 : 1)) : 1;
@@ -116,6 +121,8 @@ function startBattle(type) {
   // 升级祝福「钢铁意志」：每层战斗开始 +4 护甲（与遗物护甲可叠加）
   const perkArmor = (typeof perkStacks === 'function') ? perkStacks('perk_armor') : 0;
   if (perkArmor > 0) G.player.armor += 4 * perkArmor;
+  // 异变「磐石之躯」：每场战斗开始 +6 护甲
+  if (typeof hasAnomaly === 'function' && hasAnomaly('anomaly_armor')) G.player.armor += 6;
   
   // Relic: extra mana start（按等级提升首回合法力）
   if (hasRelic('extra_mana_start')) {
@@ -129,6 +136,11 @@ function startBattle(type) {
     G.player.maxMana += perkMana;
     G.player.mana = G.player.maxMana;
   }
+  // 异变「魔力涌动」：每场战斗首回合 +1 法力（startPlayerTurn 会再 +1 常规成长）
+  if (typeof hasAnomaly === 'function' && hasAnomaly('anomaly_mana')) {
+    G.player.maxMana += 1;
+    G.player.mana = G.player.maxMana;
+  }
   // 第9轮：战神之怒遗物（英雄技能免费）
   if (hasRelic('hero_power_free')) G.player.heroPower.cost = 0;
   // 第9轮：圣盾徽章遗物（战斗开始英雄获得圣盾）
@@ -136,7 +148,9 @@ function startBattle(type) {
   
   // Draw starting hand (3 cards + relic bonus + 升级祝福「洞察先机」)
   let drawCount = NumericConfig.START_DRAW + (hasRelic('extra_draw') ? 1 : 0) + (hasRelic('extra_draw_2') ? 2 : 0) + (hasRelic('extra_draw_3') ? 3 : 0)
-    + ((typeof perkStacks === 'function') ? perkStacks('perk_draw') : 0);
+    + ((typeof perkStacks === 'function') ? perkStacks('perk_draw') : 0)
+    // 异变「先见之明」：起手 +1 张
+    + ((typeof hasAnomaly === 'function' && hasAnomaly('anomaly_draw')) ? 1 : 0);
   for (let i = 0; i < drawCount; i++) {
     drawCard(G.player, false);
   }

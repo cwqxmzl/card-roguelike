@@ -117,6 +117,8 @@ async function main() {
         'JSON.stringify({' +
           'cards:CARD_POOL, classes:CLASSES, enemies:ENEMIES, relics:RELICS,' +
           'wings:WINGS, bosses:BOSSES, finalBossId:FINAL_BOSS_ID, nodeTypes:NODE_TYPES,' +
+          'companions:COMPANIONS, passiveTreasures:PASSIVE_TREASURES,' +
+          'anomalies:ANOMALIES,' +
           'meta:META_UPGRADES, bonuses:STARTING_BONUSES,' +
           'active:ACTIVE_TREASURES, passive:PASSIVE_TREASURES,' +
           'events:EVENTS, tutorialDeck:TUTORIAL_DECK, coin:COIN_CARD,' +
@@ -298,6 +300,8 @@ async function main() {
     'data-enemies.js',
     'data-wings.js',
     'data-bosses.js',
+    'data-companions.js',
+    'data-anomalies.js',
     'data-meta.js',
     'data-perks.js',
     'data-act.js',
@@ -468,6 +472,61 @@ async function main() {
     finalBoss ? (finalBoss.hp + '/phases=' + finalBoss.phases.length) : 'missing');
   ok('终局 Boss 在最后一翼的 Boss 池中',
     !!finalBoss && (wings[wings.length - 1].bossPool || []).includes(finalBoss.id));
+
+  // ---------- 9. 冒险模式 2.0 M2：伙伴 ----------
+  section('9. 冒险模式 2.0 M2 伙伴');
+
+  const companions = Array.isArray(data.companions) ? data.companions : [];
+  const passiveTreasureList = Array.isArray(data.passiveTreasures) ? data.passiveTreasures : [];
+  const passiveTreasureIds = new Set(passiveTreasureList.map((t) => t.id));
+  ok('伙伴数量 = 12', companions.length === 12, String(companions.length));
+  const compDup = companions.map((c) => c.id).filter((id, i, a) => a.indexOf(id) !== i);
+  ok('伙伴 id 唯一', compDup.length === 0, [...new Set(compDup)].join(','));
+  const compNameDup = companions.map((c) => c.name).filter((n, i, a) => a.indexOf(n) !== i);
+  ok('伙伴名称唯一', compNameDup.length === 0, [...new Set(compNameDup)].join(','));
+  const badComp = companions.filter((c) =>
+    !c.id || !c.name || !c.title || !c.icon || !c.description || !c.flavor ||
+    !Array.isArray(c.tags) || c.tags.length === 0);
+  ok('伙伴字段完整（名称/称号/图标/被动说明/台词/标签）', badComp.length === 0,
+    badComp.slice(0, 5).map((c) => c.id || '?').join(','));
+  const missingCompRelic = companions.filter((c) => !passiveTreasureIds.has(c.passiveRelic));
+  ok('伙伴被动天赋都指向真实被动遗物', missingCompRelic.length === 0,
+    missingCompRelic.map((c) => c.id + ':' + c.passiveRelic).join(','));
+  const compRelicDup = companions.map((c) => c.passiveRelic).filter((id, i, a) => a.indexOf(id) !== i);
+  ok('伙伴被动互不重复', compRelicDup.length === 0, [...new Set(compRelicDup)].join(','));
+  const passiveEffectKinds = new Set(companions.map((c) => {
+    const t = passiveTreasureList.find((x) => x.id === c.passiveRelic);
+    return t && t.effect;
+  }).filter(Boolean));
+  ok('伙伴被动覆盖至少 8 种不同效果', passiveEffectKinds.size >= 8, [...passiveEffectKinds].join(','));
+  const badCompBonus = [];
+  const missingCompCard = [];
+  companions.forEach((c) => {
+    const cards = Array.isArray(c.bonusCards) ? c.bonusCards : [];
+    if (cards.length !== 2 || cards[0] === cards[1]) badCompBonus.push(c.id);
+    cards.forEach((id) => { if (!cardIds.has(id)) missingCompCard.push(c.id + ':' + id); });
+  });
+  ok('每名伙伴恰好 2 张不同专属卡', badCompBonus.length === 0, badCompBonus.join(','));
+  ok('伙伴专属卡引用可解析', missingCompCard.length === 0, missingCompCard.slice(0, 5).join(','));
+
+  // ---------- 10. 冒险模式 2.0 M2：异变 ----------
+  section('10. 冒险模式 2.0 M2 异变');
+
+  const anomalies = Array.isArray(data.anomalies) ? data.anomalies : [];
+  const ANOMALY_EFFECTS = new Set(['mana_battle_start', 'draw_battle_start', 'armor_battle_start',
+    'gold_battle_win', 'elite_bonus_choice', 'omen_risk']);
+  ok('异变数量 = 6', anomalies.length === 6, String(anomalies.length));
+  const anomalyDup = anomalies.map((a) => a.id).filter((id, i, arr) => arr.indexOf(id) !== i);
+  ok('异变 id 唯一', anomalyDup.length === 0, [...new Set(anomalyDup)].join(','));
+  const badAnomaly = anomalies.filter((a) => !a.id || !a.name || !a.icon || !a.description || !ANOMALY_EFFECTS.has(a.effect));
+  ok('异变字段完整（名称/图标/说明/合法 effect）', badAnomaly.length === 0,
+    badAnomaly.slice(0, 5).map((a) => a.id || '?').join(','));
+  const allAnomalyEffects = new Set(anomalies.map((a) => a.effect));
+  ok('异变效果覆盖多种规则维度（>=5 种）', allAnomalyEffects.size >= 5, [...allAnomalyEffects].join(','));
+  // 数据里写了 effect 但实现层没有消费点，就是「选了没效果」的静默缺陷；
+  // 实现层用 hasAnomaly('<id>') 消费，因此这里校验每个 id 都被实现引用。
+  const unusedAnomaly = anomalies.filter((a) => !implSource.includes("'" + a.id + "'") && !implSource.includes('"' + a.id + '"'));
+  ok('每个异变都有实现层消费点', unusedAnomaly.length === 0, unusedAnomaly.map((a) => a.id).join(','));
 
   finish();
 }

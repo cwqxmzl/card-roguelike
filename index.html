@@ -3229,6 +3229,826 @@ html.animations-off .boss-phase-banner.show {
   border-color: rgba(255, 215, 0, 0.45);
   background: rgba(255, 215, 0, 0.08);
 }
+
+
+
+/* ============================================================
+   冒险模式 2.0 M2 —— 伙伴选择 + 战前构筑台（只追加，不改既有规则）
+   ------------------------------------------------------------
+   · 选择器一律带 #screen-* 前缀，压过后面的 .menu-title / .menu-btn
+     等既有类规则；不覆盖 .menu-btn 的边框/渐变/配色，只调布局与尺寸。
+   · 动效只用 transform / opacity；区块末尾统一在
+     html.animations-off 与 prefers-reduced-motion: reduce 下关闭。
+   · 分节：A 伙伴选择 / B 构筑台 / C 响应式 / D 动效关闭。
+   ============================================================ */
+
+/* ------------------------------------------------------------
+   A) 伙伴选择（#screen-companion）
+   3 张伙伴卡横排；大图标圆形底座 + 主题色描边 + 暗金被动框。
+   ------------------------------------------------------------ */
+#screen-companion {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  padding: 20px 24px calc(24px + env(safe-area-inset-bottom, 0px));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+/* 保留 .screen 的显隐逻辑：只有 .active 时才 flex */
+#screen-companion.active { display: flex; }
+#screen-companion .companion-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 1120px;
+  margin: auto 0;
+}
+#screen-companion .menu-title.companion-title {
+  font-size: clamp(26px, 2.4vw, 38px);
+  line-height: 1.15;
+  letter-spacing: clamp(3px, 0.45vw, 8px);
+  margin: 0;
+  max-width: 100%;
+}
+#screen-companion .companion-subtitle {
+  font-size: clamp(12px, 1.05vw, 15px);
+  line-height: 1.4;
+  letter-spacing: clamp(1px, 0.18vw, 3px);
+  color: #9a90b4;
+  margin: 0;
+}
+#screen-companion .companion-class-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--wing-accent-border, rgba(212,175,55,0.22));
+  background: rgba(0,0,0,0.28);
+  color: var(--wing-accent, var(--gold));
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.08em;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05);
+}
+#screen-companion .companion-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 1120px;
+  margin-top: 4px;
+}
+#screen-companion .companion-card {
+  --companion-accent: var(--gold);
+  --companion-accent-soft: rgba(212,175,55,0.15);
+  --companion-accent-glow: rgba(212,175,55,0.35);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  padding: 22px 18px 16px;
+  border-radius: 16px;
+  border: 1px solid var(--companion-accent-soft);
+  background:
+    radial-gradient(120% 62% at 50% 0%, var(--companion-accent-soft) 0%, rgba(0,0,0,0) 56%),
+    linear-gradient(170deg, rgba(30,24,50,0.97) 0%, rgba(9,7,18,0.98) 82%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.07),
+    inset 0 -20px 34px rgba(0,0,0,0.38),
+    0 8px 26px rgba(0,0,0,0.45);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+}
+#screen-companion .companion-card::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 18%;
+  right: 18%;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(255,255,255,0), var(--companion-accent-glow), rgba(255,255,255,0));
+  opacity: 0.7;
+}
+#screen-companion .companion-card:nth-child(2) {
+  --companion-accent: #6cc7ff;
+  --companion-accent-soft: rgba(108,199,255,0.15);
+  --companion-accent-glow: rgba(108,199,255,0.38);
+}
+#screen-companion .companion-card:nth-child(3) {
+  --companion-accent: #a26cff;
+  --companion-accent-soft: rgba(162,108,255,0.16);
+  --companion-accent-glow: rgba(162,108,255,0.40);
+}
+#screen-companion .companion-card:hover {
+  transform: translateY(-6px);
+  border-color: var(--companion-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,0.09),
+    0 14px 32px rgba(0,0,0,0.55),
+    0 0 22px var(--companion-accent-glow);
+}
+#screen-companion .companion-icon {
+  flex: 0 0 auto;
+  width: 92px;
+  height: 92px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 44px;
+  line-height: 1;
+  border-radius: 50%;
+  border: 2px solid var(--companion-accent);
+  background:
+    radial-gradient(circle at 50% 36%, var(--companion-accent-soft) 0%, rgba(0,0,0,0.55) 70%);
+  box-shadow:
+    0 0 26px var(--companion-accent-glow),
+    inset 0 0 22px rgba(0,0,0,0.55);
+}
+#screen-companion .companion-name {
+  margin-top: 12px;
+  font-size: clamp(17px, 1.35vw, 20px);
+  line-height: 1.25;
+  font-weight: bold;
+  letter-spacing: 0.04em;
+  color: #efe9fd;
+}
+#screen-companion .companion-card .companion-title,
+#screen-companion .companion-card .companion-card-title {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.35;
+  letter-spacing: 0.14em;
+  color: var(--companion-accent);
+  opacity: 0.85;
+}
+#screen-companion .companion-passive {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin-top: 12px;
+  padding: 9px 11px;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid rgba(212,175,55,0.28);
+  background: linear-gradient(180deg, rgba(44,32,22,0.55) 0%, rgba(0,0,0,0.32) 100%);
+  box-shadow: inset 0 0 16px rgba(0,0,0,0.35);
+  font-size: 12px;
+  line-height: 1.5;
+  color: #d4c7b0;
+}
+#screen-companion .companion-passive-icon {
+  flex: 0 0 auto;
+  font-size: 15px;
+  line-height: 1.4;
+}
+#screen-companion .companion-bonus {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #9b92b2;
+}
+#screen-companion .companion-flavor {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  width: 100%;
+  min-height: 3em;
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  font-style: italic;
+  color: #8f87a8;
+}
+#screen-companion .companion-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+}
+#screen-companion .companion-tags span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.32);
+  font-size: 10px;
+  line-height: 1.5;
+  letter-spacing: 0.04em;
+  color: #aaa1c2;
+}
+#screen-companion .companion-card .select-hint {
+  width: 100%;
+  margin-top: 12px;
+  padding: 6px 0;
+  border-radius: 8px;
+  border: 1px solid rgba(212,175,55,0.30);
+  background: rgba(212,175,55,0.14);
+  color: var(--gold);
+  font-size: 12px;
+  font-weight: bold;
+  line-height: 1.3;
+  letter-spacing: 0.10em;
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+#screen-companion .companion-card:hover .select-hint {
+  background: rgba(212,175,55,0.28);
+  box-shadow: 0 0 16px rgba(212,175,55,0.22);
+}
+#screen-companion .companion-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+/* 只调布局/尺寸，保留 .menu-btn 既有外观 */
+#screen-companion .companion-actions .menu-btn {
+  width: auto;
+  min-width: 190px;
+  margin: 0;
+  padding: 9px 32px;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
+/* ------------------------------------------------------------
+   B) 战前构筑台（#screen-deckbuild）
+   1854×984：head ≈80、body 撑满、actions ≈60、hint 18。
+   左 62% 卡池（内部滚动 8 列密集卡）、右 38% 曲线 + 卡组清单。
+   ------------------------------------------------------------ */
+#screen-deckbuild {
+  flex-direction: column;
+  padding: 10px 18px calc(10px + env(safe-area-inset-bottom, 0px));
+  overflow: hidden;
+}
+/* 保留 .screen 的显隐逻辑 */
+#screen-deckbuild.active { display: flex; }
+#screen-deckbuild .deckbuild-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  max-width: 1560px;
+  height: 100%;
+  min-height: 0;
+  margin: 0 auto;
+}
+#screen-deckbuild .deckbuild-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex: 0 0 auto;
+  padding: 8px 2px 10px;
+  border-bottom: 1px solid rgba(212,175,55,0.14);
+}
+#screen-deckbuild .deckbuild-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+#screen-deckbuild .deckbuild-title {
+  font-size: clamp(24px, 2.2vw, 34px);
+  line-height: 1.2;
+  letter-spacing: clamp(2px, 0.3vw, 5px);
+  text-align: left;
+  margin: 0;
+  max-width: 100%;
+}
+#screen-deckbuild .deckbuild-subtitle {
+  font-size: clamp(11px, 0.95vw, 13px);
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  text-align: left;
+  color: #8f86a6;
+  margin: 0;
+}
+#screen-deckbuild .deckbuild-subtitle:empty { display: none; }
+#deckbuild-count {
+  flex: 0 0 auto;
+  min-width: 118px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(212,175,55,0.35);
+  background: rgba(0,0,0,0.38);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.06);
+  color: var(--gold-light);
+  font-size: 14px;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+#screen-deckbuild .deckbuild-body {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 12px;
+  min-height: 0;
+}
+#screen-deckbuild .deckbuild-pool-pane,
+#screen-deckbuild .deckbuild-side-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.09);
+  background: linear-gradient(180deg, rgba(22,16,38,0.72) 0%, rgba(8,6,16,0.80) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 6px 20px rgba(0,0,0,0.35);
+}
+#screen-deckbuild .deckbuild-pool-pane { flex: 0 0 62%; }
+#screen-deckbuild .deckbuild-side-pane { flex: 1 1 0; }
+#screen-deckbuild .deckbuild-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-bottom: 8px;
+}
+#screen-deckbuild .deckbuild-filters {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#screen-deckbuild .deck-filter {
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: rgba(0,0,0,0.28);
+  color: #a49bbd;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: color .18s ease, border-color .18s ease, background-color .18s ease, box-shadow .18s ease;
+}
+#screen-deckbuild .deck-filter:hover {
+  border-color: rgba(212,175,55,0.55);
+  color: var(--gold-light);
+}
+#screen-deckbuild .deck-filter.active {
+  border-color: rgba(212,175,55,0.70);
+  background: rgba(212,175,55,0.16);
+  color: var(--gold-light);
+  box-shadow: inset 0 1px 0 rgba(255,240,190,0.10), 0 0 12px rgba(212,175,55,0.14);
+}
+#deckbuild-search {
+  flex: 0 1 190px;
+  min-width: 120px;
+  padding: 5px 11px;
+  border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.13);
+  background: rgba(0,0,0,0.35);
+  color: #e2dcf0;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease;
+}
+#deckbuild-search::placeholder { color: #6f6889; }
+#deckbuild-search:focus {
+  border-color: rgba(212,175,55,0.65);
+  box-shadow: 0 0 12px rgba(212,175,55,0.16);
+}
+#screen-deckbuild .deckbuild-pool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  align-content: start;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 2px 4px 4px 2px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+#screen-deckbuild .deckbuild-pool-grid::-webkit-scrollbar,
+#screen-deckbuild .deckbuild-list::-webkit-scrollbar { width: 6px; }
+#screen-deckbuild .deckbuild-pool-grid::-webkit-scrollbar-track,
+#screen-deckbuild .deckbuild-list::-webkit-scrollbar-track { background: rgba(0,0,0,0.30); border-radius: 3px; }
+#screen-deckbuild .deckbuild-pool-grid::-webkit-scrollbar-thumb,
+#screen-deckbuild .deckbuild-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+#screen-deckbuild .deck-pool-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 62px;
+  padding: 7px 6px 5px;
+  border-radius: 9px;
+  border: 1px solid rgba(255,255,255,0.10);
+  background: linear-gradient(180deg, rgba(34,26,56,0.88) 0%, rgba(12,8,22,0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+#screen-deckbuild .deck-pool-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(212,175,55,0.50);
+  box-shadow: 0 6px 16px rgba(0,0,0,0.45), 0 0 12px rgba(212,175,55,0.12);
+  z-index: 1;
+}
+#screen-deckbuild .deck-pool-card.selected {
+  border-color: rgba(212,175,55,0.75);
+  background:
+    linear-gradient(180deg, rgba(212,175,55,0.12) 0%, rgba(20,14,36,0.92) 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(212,175,55,0.22),
+    0 0 14px rgba(212,175,55,0.14);
+}
+#screen-deckbuild .deck-pool-cost {
+  position: absolute;
+  top: 3px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(120,170,255,0.70);
+  background: radial-gradient(circle at 35% 30%, #7fb2ff 0%, var(--mana, #3080ff) 70%);
+  box-shadow: 0 0 6px rgba(48,128,255,0.35);
+  color: #eaf2ff;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 1;
+}
+#screen-deckbuild .deck-pool-art {
+  margin-top: 4px;
+  font-size: 20px;
+  line-height: 1;
+}
+#screen-deckbuild .deck-pool-name {
+  width: 100%;
+  margin-top: 4px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #cfc8e2;
+}
+#screen-deckbuild .deck-pool-count {
+  position: absolute;
+  top: 3px;
+  right: 4px;
+  padding: 0 4px;
+  min-width: 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(212,175,55,0.35);
+  background: rgba(212,175,55,0.16);
+  color: var(--gold-light);
+  font-size: 10px;
+  line-height: 14px;
+  text-align: center;
+}
+#screen-deckbuild .deckbuild-curve {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 100px;
+  padding: 2px 2px 0;
+}
+#screen-deckbuild .deck-curve-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+#screen-deckbuild .deck-curve-num {
+  flex: 0 0 auto;
+  height: 14px;
+  font-size: 10px;
+  line-height: 14px;
+  color: #8f86a6;
+  font-variant-numeric: tabular-nums;
+}
+#screen-deckbuild .deck-curve-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 24px;
+  min-height: 40px;
+  border-radius: 4px;
+  border: 1px solid rgba(255,255,255,0.06);
+  background: rgba(0,0,0,0.35);
+  overflow: hidden;
+}
+#screen-deckbuild .deck-curve-fill {
+  display: block;
+  width: 100%;
+  border-radius: 2px 2px 0 0;
+  background: linear-gradient(180deg, var(--gold-light) 0%, var(--gold) 45%, #8a6020 100%);
+  box-shadow: 0 0 6px rgba(212,175,55,0.25);
+}
+#screen-deckbuild .deck-curve-label {
+  flex: 0 0 auto;
+  height: 14px;
+  margin-top: 2px;
+  font-size: 10px;
+  line-height: 14px;
+  color: #7f7696;
+}
+#screen-deckbuild .deckbuild-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: 8px;
+  padding: 8px 4px 0 0;
+  border-top: 1px solid rgba(255,255,255,0.07);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+#screen-deckbuild .deck-list-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(255,255,255,0.025);
+  font-size: 11.5px;
+  line-height: 1.3;
+  color: #cfc8e2;
+  cursor: pointer;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+#screen-deckbuild .deck-list-row:hover {
+  border-color: rgba(192,57,43,0.30);
+  background: rgba(192,57,43,0.10);
+}
+#screen-deckbuild .deck-list-cost {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(120,170,255,0.60);
+  background: radial-gradient(circle at 35% 30%, #7fb2ff 0%, var(--mana, #3080ff) 70%);
+  color: #eaf2ff;
+  font-size: 10px;
+  font-weight: bold;
+  line-height: 1;
+}
+#screen-deckbuild .deck-list-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#screen-deckbuild .deck-list-count {
+  flex: 0 0 auto;
+  color: var(--gold);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+}
+#screen-deckbuild .deck-list-minus {
+  flex: 0 0 auto;
+  width: 16px;
+  text-align: center;
+  color: var(--red);
+  font-weight: bold;
+  opacity: 0.7;
+}
+#screen-deckbuild .deck-list-row:hover .deck-list-minus { opacity: 1; color: #ff8f8f; }
+#screen-deckbuild .deckbuild-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  flex: 0 0 auto;
+  padding: 6px 0;
+}
+/* 只调布局/尺寸，保留 .menu-btn 既有边框、渐变与配色 */
+#screen-deckbuild .deckbuild-actions .menu-btn {
+  width: auto;
+  min-width: 150px;
+  margin: 0;
+  padding: 12px 28px;
+  font-size: 18px;
+  letter-spacing: 2px;
+}
+#screen-deckbuild #deckbuild-start.disabled {
+  opacity: 0.45;
+  border-color: #4a4658;
+  color: #8a849c;
+  background: linear-gradient(180deg, #24202f, #17131f);
+  box-shadow: none;
+  pointer-events: none;
+  cursor: default;
+}
+#screen-deckbuild .deckbuild-hint {
+  flex: 0 0 auto;
+  min-height: 18px;
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  text-align: center;
+  color: #7f7696;
+  transition: color .2s ease, text-shadow .2s ease;
+}
+#screen-deckbuild .deckbuild-hint.ready {
+  color: var(--green);
+  text-shadow: 0 0 12px rgba(39,174,96,0.35);
+}
+
+/* ------------------------------------------------------------
+   C) 响应式
+   ≤1100：构筑台主体改上下两栏（pool 上 / side 下），整屏可滚动；
+   ≤900：伙伴卡 1 列；
+   ≤640：构筑台按钮换行、pool 3 列、头部与工具栏收窄。
+   ------------------------------------------------------------ */
+@media (max-width: 1100px) {
+  #screen-deckbuild {
+    overflow-y: auto;
+    padding: 10px 14px calc(16px + env(safe-area-inset-bottom, 0px));
+  }
+  #screen-deckbuild .deckbuild-wrap {
+    height: auto;
+    min-height: 100%;
+    max-width: 100%;
+    gap: 10px;
+  }
+  #screen-deckbuild .deckbuild-body {
+    flex: 0 0 auto;
+    flex-direction: column;
+    gap: 10px;
+  }
+  #screen-deckbuild .deckbuild-pool-pane {
+    flex: 0 0 auto;
+    height: clamp(300px, 46vh, 440px);
+  }
+  #screen-deckbuild .deckbuild-side-pane {
+    flex: 0 0 auto;
+    height: clamp(250px, 38vh, 360px);
+  }
+  #screen-deckbuild .deckbuild-actions { flex-wrap: wrap; }
+}
+@media (max-width: 900px) {
+  #screen-companion { padding: 14px 14px calc(18px + env(safe-area-inset-bottom, 0px)); }
+  #screen-companion .companion-cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    max-width: 560px;
+  }
+  #screen-companion .companion-card { padding: 18px 16px 14px; }
+  #screen-companion .menu-title.companion-title { font-size: clamp(24px, 5vw, 30px); }
+}
+@media (max-width: 640px) {
+  #screen-deckbuild .deckbuild-head {
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  #screen-deckbuild .deckbuild-heading { flex: 1 1 100%; }
+  #screen-deckbuild .deckbuild-title { font-size: 22px; }
+  #screen-deckbuild .deckbuild-subtitle { font-size: 11.5px; }
+  #screen-deckbuild #deckbuild-count {
+    min-width: 0;
+    padding: 4px 12px;
+    font-size: 12px;
+  }
+  #screen-deckbuild .deckbuild-toolbar { flex-wrap: wrap; }
+  #deckbuild-search { flex: 1 1 100%; width: 100%; }
+  #screen-deckbuild .deckbuild-pool-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  #screen-deckbuild .deckbuild-actions { gap: 8px; }
+  #screen-deckbuild .deckbuild-actions .menu-btn {
+    flex: 1 1 calc(50% - 8px);
+    width: auto;
+    min-width: 0;
+    padding: 9px 10px;
+    font-size: 14px;
+    letter-spacing: 1px;
+  }
+  #screen-deckbuild .deckbuild-hint { font-size: 11px; }
+  #screen-companion .companion-actions .menu-btn {
+    width: min(240px, 80vw);
+    min-width: 0;
+  }
+}
+
+/* ------------------------------------------------------------
+   D) 入场动效（仅 transform / opacity）+ 关闭约定
+   ------------------------------------------------------------ */
+#screen-companion.active .companion-card {
+  animation: companionCardIn 0.34s cubic-bezier(0.2, 0.9, 0.25, 1.05) both;
+}
+#screen-companion.active .companion-card:nth-child(2) { animation-delay: 0.06s; }
+#screen-companion.active .companion-card:nth-child(3) { animation-delay: 0.12s; }
+@keyframes companionCardIn {
+  0%   { opacity: 0; transform: translateY(18px) scale(0.97); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+#screen-deckbuild.active .deckbuild-wrap {
+  animation: deckbuildIn 0.26s ease-out both;
+}
+@keyframes deckbuildIn {
+  0%   { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+html.animations-off #screen-companion.active .companion-card,
+html.animations-off #screen-deckbuild.active .deckbuild-wrap {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #screen-companion.active .companion-card,
+  #screen-deckbuild.active .deckbuild-wrap {
+    animation: none !important;
+  }
+}
+
+/* ===== 冒险模式 2.0 M2 收尾：异变三选一浮层 + 构筑台 Toast 避让 ===== */
+
+/* 异变浮层：标题下方一行说明 + 三张横排卡片（复用 reward-type-card 的配色） */
+#overlay-anomaly .anomaly-subtitle {
+  font-size: 13px;
+  color: #aaa;
+  margin: 8px 0 16px;
+  text-align: center;
+}
+#overlay-anomaly .anomaly-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+  max-width: 860px;
+}
+#overlay-anomaly .anomaly-card {
+  width: 236px;
+  min-height: 172px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 14px 14px;
+  cursor: pointer;
+}
+#overlay-anomaly .anomaly-card .reward-type-title {
+  font-size: 18px;
+  color: var(--gold);
+  margin: 0;
+}
+#overlay-anomaly .anomaly-card .reward-type-desc {
+  font-size: 12px;
+  color: #aaa;
+  line-height: 1.55;
+  min-height: 52px;
+}
+#overlay-anomaly .anomaly-card .select-hint {
+  margin-top: auto;
+}
+@media (max-width: 860px) {
+  #overlay-anomaly .anomaly-card { width: min(300px, 88vw); min-height: 150px; }
+}
+
+/* 构筑台底部是按钮行：Toast 上移，避免盖住「开始冒险 / 自动组牌」 */
+#screen-deckbuild.active ~ #toast-layer {
+  bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+}
 </style>
 
 </head>
@@ -3378,6 +4198,112 @@ html.animations-off .boss-phase-banner.show {
     <div class="class-cards" id="class-cards-container"></div>
 
     <div class="menu-btn secondary class-select-back" onclick="showScreen('menu')" data-i18n="class_select.back">返回</div>
+
+  </div>
+
+
+
+  <!-- COMPANION SELECT SCREEN（冒险模式 2.0 M2：伙伴选择） -->
+
+  <div id="screen-companion" class="screen">
+
+    <div class="companion-wrap">
+
+      <div class="menu-title companion-title" data-i18n="companion.title">选择你的伙伴</div>
+
+      <div class="menu-subtitle companion-subtitle" data-i18n="companion.subtitle">伙伴提供一项被动天赋与两张专属卡牌，只能选一位</div>
+
+      <div class="companion-class-line" id="companion-class-line"></div>
+
+      <div class="companion-cards" id="companion-cards"></div>
+
+      <div class="companion-actions">
+
+        <div class="menu-btn secondary" onclick="backToClassSelect()" data-i18n="common.back">返回</div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- DECK BUILD SCREEN（冒险模式 2.0 M2：战前构筑台） -->
+
+  <div id="screen-deckbuild" class="screen">
+
+    <div class="deckbuild-wrap">
+
+      <div class="deckbuild-head">
+
+        <div class="deckbuild-heading">
+
+          <div class="menu-title deckbuild-title" data-i18n="deckbuild.title">构筑你的冒险牌组</div>
+
+          <div class="menu-subtitle deckbuild-subtitle" id="deckbuild-subtitle" data-i18n="deckbuild.subtitle"></div>
+
+        </div>
+
+        <div class="deckbuild-count" id="deckbuild-count">0 / 20</div>
+
+      </div>
+
+      <div class="deckbuild-body">
+
+        <div class="deckbuild-pool-pane">
+
+          <div class="deckbuild-toolbar">
+
+            <div class="deckbuild-filters" id="deckbuild-filters">
+
+              <button class="deck-filter active" data-filter="all" onclick="setDeckFilter('all')" data-i18n="deckbuild.filter_all">全部</button>
+
+              <button class="deck-filter" data-filter="minion" onclick="setDeckFilter('minion')" data-i18n="deckbuild.filter_minion">随从</button>
+
+              <button class="deck-filter" data-filter="spell" onclick="setDeckFilter('spell')" data-i18n="deckbuild.filter_spell">法术</button>
+
+              <button class="deck-filter" data-filter="weapon" onclick="setDeckFilter('weapon')" data-i18n="deckbuild.filter_weapon">武器</button>
+
+              <button class="deck-filter" data-filter="class" onclick="setDeckFilter('class')" data-i18n="deckbuild.filter_class">仅职业</button>
+
+            </div>
+
+            <input id="deckbuild-search" class="deckbuild-search" type="search" placeholder="搜索卡牌" data-i18n-placeholder="deckbuild.search" oninput="searchDeckPool(this.value)" autocomplete="off">
+
+          </div>
+
+          <div class="deckbuild-pool-grid" id="deckbuild-pool"></div>
+
+        </div>
+
+        <div class="deckbuild-side-pane">
+
+          <div class="deckbuild-curve" id="deckbuild-curve"></div>
+
+          <div class="deckbuild-list" id="deckbuild-list"></div>
+
+        </div>
+
+      </div>
+
+      <div class="deckbuild-hint" id="deckbuild-hint"></div>
+
+      <div class="deckbuild-actions">
+
+        <div class="menu-btn secondary" onclick="autoBuildDeck()" data-i18n="deckbuild.auto">自动组牌</div>
+
+        <div class="menu-btn secondary" onclick="loadDeckPreset()" data-i18n="deckbuild.preset">上次卡组</div>
+
+        <div class="menu-btn secondary" onclick="clearDeckSelection()" data-i18n="deckbuild.clear">清空</div>
+
+        <div class="menu-btn" id="deckbuild-start" onclick="confirmDeckBuild()" data-i18n="deckbuild.start">开始冒险</div>
+
+        <div class="menu-btn secondary" onclick="backToCompanion()" data-i18n="common.back">返回</div>
+
+      </div>
+
+    </div>
 
   </div>
 
@@ -4206,6 +5132,20 @@ html.animations-off .boss-phase-banner.show {
       </div>
 
     </div>
+
+  </div>
+
+
+
+  <!-- OVERLAY: ANOMALY DRAFT（冒险前异变三选一） -->
+
+  <div id="overlay-anomaly" class="overlay anomaly-overlay">
+
+    <div class="overlay-title" data-i18n="anomaly.title">选择本次冒险的异变</div>
+
+    <div class="anomaly-subtitle" data-i18n="anomaly.subtitle">异变会改变整局规则，只能选择一项</div>
+
+    <div class="anomaly-cards" id="anomaly-cards"></div>
 
   </div>
 
@@ -5785,6 +6725,212 @@ const BOSSES = [
 ];
 </script>
 
+<!-- js/data-companions.js -->
+<script>
+/* card-roguelike — data-companions module（冒险模式 2.0 M2）
+   伙伴数据表：选完职业后，从 3 名随机伙伴中选 1 名；伙伴提供
+   - 一项被动天赋（passiveRelic，复用既有 PASSIVE_TREASURES 遗物，消费点已被战斗流程验证）
+   - 两张专属卡牌（bonusCards，进入战前构筑牌池，不直接塞进卡组）
+
+   字段约束（qa/validate-data.js 与 js/companion.js 依赖）：
+   - id 稳定且唯一：companion_ + 英文短名。
+   - passiveRelic 必须是 js/data-treasures.js 里 PASSIVE_TREASURES 的某个 id，且 12 名伙伴互不重复。
+   - bonusCards 恰好 2 个，必须是 js/data-cards.js 里 CARD_POOL 的真实 id，两名牌不能相同。
+   - description 与 passiveRelic 的 description 一致（展示层会补「被动：」前缀）。
+   - 本文件必须是纯数据：不读写存档、不调用任何随机函数（统一随机源只在 js/rng.js），
+     保证种子局可复现；qa/smoke.js 会静态扫描 js/ 目录防回潮。 */
+
+const COMPANIONS = [
+  {
+    id: 'companion_owl',
+    name: '林枭·知语',
+    title: '密林的守望者',
+    icon: '🦉',
+    passiveRelic: 'extra_draw',
+    description: '每场战斗开始多抽1张牌',
+    bonusCards: ['arcane_intellect', 'scout'],
+    flavor: '它记得每一片叶子的名字，也记得每一个死去的人。',
+    tags: ['抽牌', '秘术'],
+  },
+  {
+    id: 'companion_bulwark',
+    name: '石垒·铁誓',
+    title: '沉默的城墙',
+    icon: '🛡️',
+    passiveRelic: 'armor_start',
+    description: '每场战斗开始获得3点护甲',
+    bonusCards: ['mithril_barrier', 'earth_shield'],
+    flavor: '墙不倒，是因为没人听见它喊疼。',
+    tags: ['护甲', '坚守'],
+  },
+  {
+    id: 'companion_stargazer',
+    name: '星陨·烬言',
+    title: '观星的低语者',
+    icon: '✨',
+    passiveRelic: 'spell_cost_1',
+    description: '你的法术牌费用-1（不低于1）',
+    bonusCards: ['arcane_missiles', 'spellblade'],
+    flavor: '星辰坠落的轨迹，写在每一张牌背上。',
+    tags: ['法术', '低费'],
+  },
+  {
+    id: 'companion_drummer',
+    name: '战鼓·岩心',
+    title: '荒原的鼓手',
+    icon: '🥁',
+    passiveRelic: 'plus_1_1',
+    description: '你的所有随从获得+1/+1',
+    bonusCards: ['inspiring_leader', 'mark_wild'],
+    flavor: '鼓点一停，荒原就开始吃人。',
+    tags: ['增益', '随从'],
+  },
+  {
+    id: 'companion_miser',
+    name: '拾金·莫问',
+    title: '黑市的清算人',
+    icon: '💰',
+    passiveRelic: 'double_gold',
+    description: '战斗胜利获得的金币翻倍',
+    bonusCards: ['loot_hoarder', 'ro_bounty_hunter'],
+    flavor: '金币落袋的声音，比任何祷词都虔诚。',
+    tags: ['金币', '贪婪'],
+  },
+  {
+    id: 'companion_bramble',
+    name: '荆棘·暮篱',
+    title: '刺篱的守夜人',
+    icon: '🌵',
+    passiveRelic: 'thorns',
+    description: '受到伤害时对攻击者造成1点伤害',
+    bonusCards: ['shield_bearer', 'armor_smith'],
+    flavor: '别碰那些刺——它们是去年冬天留下的骨头。',
+    tags: ['荆棘', '反伤'],
+  },
+  {
+    id: 'companion_moss',
+    name: '苔衣·长生',
+    title: '沼地的续命者',
+    icon: '🌿',
+    passiveRelic: 'regen',
+    description: '每回合结束时恢复1点生命',
+    bonusCards: ['holy_light', 'healer'],
+    flavor: '泥土会记住每一次呼吸，然后把它们还回来。',
+    tags: ['治疗', '续航'],
+  },
+  {
+    id: 'companion_dawn',
+    name: '曦光·无垢',
+    title: '破晓的圣裁者',
+    icon: '🕊️',
+    passiveRelic: 'divine_protection',
+    description: '你的随从出场时获得圣盾',
+    bonusCards: ['pal_squire', 'pal_knight_2'],
+    flavor: '光不为活人停留，却会替死者挡下一击。',
+    tags: ['圣盾', '圣光'],
+  },
+  {
+    id: 'companion_echo',
+    name: '回响·双生',
+    title: '双声的回响者',
+    icon: '📯',
+    passiveRelic: 'double_battlecry',
+    description: '战吼效果触发两次',
+    bonusCards: ['northshire', 'archer'],
+    flavor: '它说一遍，世界就回答两遍。',
+    tags: ['战吼', '回响'],
+  },
+  {
+    id: 'companion_haggler',
+    name: '折价·哑钟',
+    title: '废市的讲价人',
+    icon: '🏷️',
+    passiveRelic: 'cost_reduction',
+    description: '所有手牌费用-1（不低于1）',
+    bonusCards: ['tutor_low_2', 'ro_thief'],
+    flavor: '价钱可以谈，命不行。',
+    tags: ['费用', '手牌'],
+  },
+  {
+    id: 'companion_vein',
+    name: '晶脉·初曦',
+    title: '矿脉的引路人',
+    icon: '🔷',
+    passiveRelic: 'extra_mana_start',
+    description: '第一回合获得1个额外法力',
+    bonusCards: ['wild_growth', 'shadow_step'],
+    flavor: '矿灯照亮的地方，时间都走得慢些。',
+    tags: ['法力', '成长'],
+  },
+  {
+    id: 'companion_fang',
+    name: '兽语·荒牙',
+    title: '群兽的低语者',
+    icon: '🐾',
+    passiveRelic: 'beast_master',
+    description: '你的野兽随从获得+1/+1',
+    bonusCards: ['hun_wolf_pack', 'pack_alpha'],
+    flavor: '狼群认得它的脚步，比同类更早。',
+    tags: ['野兽', '兽群'],
+  },
+];
+</script>
+
+<!-- js/data-anomalies.js -->
+<script>
+/* card-roguelike — data-anomalies module（冒险模式 2.0 M2）
+   「异变」= 整局生效的规则修正，开局前从 3 个随机异变中选 1 个。
+   纯数据：effect 字符串必须在实现层有真实消费点（qa/validate-data.js 的效果覆盖检查会校验）：
+   - mana_battle_start / draw_battle_start / armor_battle_start → js/battle-turn.js startBattle
+   - gold_battle_win / elite_bonus_choice → js/battle-misc.js onBattleWon
+   - omen_risk → js/battle-turn.js（敌方生命）/ js/meta.js saveMetaProgress（碎晶倍率） */
+
+const ANOMALIES = [
+  {
+    id: 'anomaly_mana',
+    name: '魔力涌动',
+    icon: '🔷',
+    description: '每场战斗首回合额外获得 1 点法力',
+    effect: 'mana_battle_start',
+  },
+  {
+    id: 'anomaly_draw',
+    name: '先见之明',
+    icon: '👁️',
+    description: '每场战斗起手多抽 1 张牌',
+    effect: 'draw_battle_start',
+  },
+  {
+    id: 'anomaly_armor',
+    name: '磐石之躯',
+    icon: '🪨',
+    description: '每场战斗开始获得 6 点护甲',
+    effect: 'armor_battle_start',
+  },
+  {
+    id: 'anomaly_bounty',
+    name: '悬赏令',
+    icon: '🪙',
+    description: '每场战斗胜利额外获得 8 金币',
+    effect: 'gold_battle_win',
+  },
+  {
+    id: 'anomaly_elite',
+    name: '精英猎手',
+    icon: '🏹',
+    description: '精英战的卡牌奖励多 1 个选择',
+    effect: 'elite_bonus_choice',
+  },
+  {
+    id: 'anomaly_omen',
+    name: '凶兆',
+    icon: '🌑',
+    description: '敌方生命 +10%，但通关 / 失败获得的碎晶 +25%',
+    effect: 'omen_risk',
+  },
+];
+</script>
+
 <!-- js/data-meta.js -->
 <script>
 const RELICS = [
@@ -6560,6 +7706,27 @@ const I18N_TEXTS = {
     'wing.reward_heal': '回复 30% 生命',
     'wing.reward_gold': '获得 40 金币',
     'wing.reward_relic': '随机遗物',
+    'companion.title': '选择你的伙伴',
+    'companion.subtitle': '伙伴提供一项被动天赋与两张专属卡牌，只能选一位',
+    'companion.select': '▶ 选择此伙伴',
+    'deckbuild.title': '构筑你的冒险牌组',
+    'deckbuild.subtitle': '从职业卡池与中立卡池挑选 20~30 张牌（传说卡限 1 张，其余最多 2 张）',
+    'deckbuild.filter_all': '全部',
+    'deckbuild.filter_minion': '随从',
+    'deckbuild.filter_spell': '法术',
+    'deckbuild.filter_weapon': '武器',
+    'deckbuild.filter_class': '仅职业',
+    'deckbuild.search': '搜索卡牌',
+    'deckbuild.auto': '自动组牌',
+    'deckbuild.preset': '上次卡组',
+    'deckbuild.clear': '清空',
+    'deckbuild.start': '开始冒险',
+    'deckbuild.count': '{0} / {1} 张',
+    'deckbuild.hint_ready': '牌组合法，可以开始冒险',
+    'deckbuild.hint_need_more': '还需 {0} 张（至少 {1} 张）',
+    'anomaly.title': '选择本次冒险的异变',
+    'anomaly.subtitle': '异变会改变整局规则，只能选择一项',
+    'anomaly.choose': '▶ 选择此异变',
     'menu.daily': '📅 每日挑战',
     'menu.achievements': '🏆 成就',
     'menu.meta_shop': '💎 裂境圣所',
@@ -6746,6 +7913,27 @@ const I18N_TEXTS = {
     'wing.reward_heal': 'Restore 30% Health',
     'wing.reward_gold': 'Gain 40 Gold',
     'wing.reward_relic': 'Random Relic',
+    'companion.title': 'Choose Your Companion',
+    'companion.subtitle': 'A companion grants one passive talent and two signature cards. Choose one.',
+    'companion.select': '▶ Choose this companion',
+    'deckbuild.title': 'Build Your Adventure Deck',
+    'deckbuild.subtitle': 'Pick 20–30 cards from your class pool and neutral pool (1 copy of legendaries, up to 2 of others)',
+    'deckbuild.filter_all': 'All',
+    'deckbuild.filter_minion': 'Minions',
+    'deckbuild.filter_spell': 'Spells',
+    'deckbuild.filter_weapon': 'Weapons',
+    'deckbuild.filter_class': 'Class only',
+    'deckbuild.search': 'Search cards',
+    'deckbuild.auto': 'Auto Build',
+    'deckbuild.preset': 'Last Deck',
+    'deckbuild.clear': 'Clear',
+    'deckbuild.start': 'Begin Adventure',
+    'deckbuild.count': '{0} / {1} cards',
+    'deckbuild.hint_ready': 'Deck is legal — ready to begin',
+    'deckbuild.hint_need_more': '{0} more needed (minimum {1})',
+    'anomaly.title': 'Choose This Run’s Anomaly',
+    'anomaly.subtitle': 'An anomaly rewrites the rules for the whole run. Pick one.',
+    'anomaly.choose': '▶ Choose this anomaly',
     'menu.daily': '📅 Daily Challenge',
     'menu.achievements': '🏆 Achievements',
     'menu.meta_shop': '💎 Rift Sanctuary',
@@ -7037,6 +8225,10 @@ function initGame(classId, opts) {
     enemy: null,
     // 冒险模式 2.0：Boss 入场浮层确认后把选中的 Boss 交给 startBattle（正常路径用 map.bossId）
     pendingBossId: null,
+    // 冒险模式 2.0 M2：伙伴选择结果（被动天赋 + 专属卡池）；null = 未选择 / 旧存档
+    companion: null,
+    // 冒险模式 2.0 M2：本次冒险的异变（整局规则修正）
+    anomaly: null,
     battle: { turn: 1, isPlayerTurn: true, log: [], targetingMode: null, selectedMinion: null, isHeroAttacker: false, heroCanAttack: false, ended: false, enemyType: null, safetyTimer: null, attackSafetyTimer: null, spellTargeting: null, battlecryTargeting: null, heroPowerTargeting: null, firstCardPlayed: false },
     gold: 0,
     relics: [],
@@ -7155,7 +8347,8 @@ function selectClass(classId) {
   trackEvent('class_pick', classId);
   trackEvent('mode_pick', currentMode);
   trackEvent('difficulty_pick', currentDifficulty);
-  showInitialReward();
+  // 冒险模式 2.0 M2：职业 → 伙伴 → 战前构筑 → 开局祝福 → 第一翼
+  showCompanionSelect();
 }
 
 function showInitialReward() {
@@ -7656,6 +8849,11 @@ function startBattle(type) {
       G.enemy.hp = G.enemy.maxHp;
     }
   }
+  // 异变「凶兆」：敌方生命 +10%（高风险换取碎晶 +25%，见 saveMetaProgress）
+  if (typeof hasAnomaly === 'function' && hasAnomaly('anomaly_omen')) {
+    G.enemy.maxHp = Math.floor(G.enemy.maxHp * 1.1);
+    G.enemy.hp = G.enemy.maxHp;
+  }
   
   // Build enemy deck
   const dEnemyAtk = (G.difficulty && DIFFICULTY_SETTINGS[G.difficulty]) ? ((DIFFICULTY_SETTINGS[G.difficulty].enemyAtkMult || 1) * ((G.challengeMods || []).includes('challenge_wounds') ? 1.15 : 1)) : 1;
@@ -7705,6 +8903,8 @@ function startBattle(type) {
   // 升级祝福「钢铁意志」：每层战斗开始 +4 护甲（与遗物护甲可叠加）
   const perkArmor = (typeof perkStacks === 'function') ? perkStacks('perk_armor') : 0;
   if (perkArmor > 0) G.player.armor += 4 * perkArmor;
+  // 异变「磐石之躯」：每场战斗开始 +6 护甲
+  if (typeof hasAnomaly === 'function' && hasAnomaly('anomaly_armor')) G.player.armor += 6;
   
   // Relic: extra mana start（按等级提升首回合法力）
   if (hasRelic('extra_mana_start')) {
@@ -7718,6 +8918,11 @@ function startBattle(type) {
     G.player.maxMana += perkMana;
     G.player.mana = G.player.maxMana;
   }
+  // 异变「魔力涌动」：每场战斗首回合 +1 法力（startPlayerTurn 会再 +1 常规成长）
+  if (typeof hasAnomaly === 'function' && hasAnomaly('anomaly_mana')) {
+    G.player.maxMana += 1;
+    G.player.mana = G.player.maxMana;
+  }
   // 第9轮：战神之怒遗物（英雄技能免费）
   if (hasRelic('hero_power_free')) G.player.heroPower.cost = 0;
   // 第9轮：圣盾徽章遗物（战斗开始英雄获得圣盾）
@@ -7725,7 +8930,9 @@ function startBattle(type) {
   
   // Draw starting hand (3 cards + relic bonus + 升级祝福「洞察先机」)
   let drawCount = NumericConfig.START_DRAW + (hasRelic('extra_draw') ? 1 : 0) + (hasRelic('extra_draw_2') ? 2 : 0) + (hasRelic('extra_draw_3') ? 3 : 0)
-    + ((typeof perkStacks === 'function') ? perkStacks('perk_draw') : 0);
+    + ((typeof perkStacks === 'function') ? perkStacks('perk_draw') : 0)
+    // 异变「先见之明」：起手 +1 张
+    + ((typeof hasAnomaly === 'function' && hasAnomaly('anomaly_draw')) ? 1 : 0);
   for (let i = 0; i < drawCount; i++) {
     drawCard(G.player, false);
   }
@@ -11711,6 +12918,10 @@ function onBattleWon() {
   else goldReward = 15;
   // 第18轮：精英战斗额外 +1 卡牌选择（4选1），体现高风险高回报
   if (type === 'elite' && G.battle) G.battle.bossBonusChoices = (G.battle.bossBonusChoices || 0) + 1;
+  // 异变「精英猎手」：精英战奖励再多 1 个选择
+  if (type === 'elite' && G.battle && typeof hasAnomaly === 'function' && hasAnomaly('anomaly_elite')) {
+    G.battle.bossBonusChoices = (G.battle.bossBonusChoices || 0) + 1;
+  }
 
   if (hasRelic('double_gold')) goldReward *= 2;
   if (hasRelic('gold_each_battle')) goldReward += 3;
@@ -11722,6 +12933,8 @@ function onBattleWon() {
     const d = DIFFICULTY_SETTINGS[G.difficulty];
     if (d) goldReward = Math.floor(goldReward * d.goldMult);
   }
+  // 异变「悬赏令」：每场战斗胜利额外 +8 金币
+  if (typeof hasAnomaly === 'function' && hasAnomaly('anomaly_bounty')) goldReward += 8;
   const goldGained = gainGold(G, goldReward);
   addBattleLog(`获得${goldGained}金币`, 'system');
   playMusic('menu');
@@ -13522,6 +14735,10 @@ function saveGame() {
       // 否则「存档 → 继续游戏」后会静默退化成普通对局（每日结算、词条倍率、种子复现全部丢失）。
       dailyChallenge: !!G.dailyChallenge,
       challengeMods: G.challengeMods || [],
+      // 冒险模式 2.0 M2：伙伴（被动天赋已并入 relics，这里保存展示信息与重选追溯）
+      companion: G.companion || null,
+      // 冒险模式 2.0 M2：异变（整局规则修正）必须随存档保存，否则续档后异变失效
+      anomaly: G.anomaly || null,
       customSeed: G.customSeed || null,
       // 每日挑战修正落下的消费标志，读档后也要继续生效
       goldMult: G.goldMult || 1,
@@ -13600,6 +14817,9 @@ function continueRun() {
     // 恢复每日挑战 / 挑战词条 / 自定义种子局状态（与 saveGame 白名单一一对应）
     dailyChallenge: !!state.dailyChallenge,
     challengeMods: state.challengeMods || [],
+    // 冒险模式 2.0 M2：旧存档没有伙伴字段时回落到 null（不影响对局）
+    companion: state.companion || null,
+    anomaly: state.anomaly || null,
     customSeed: state.customSeed || null,
     // 恢复每日挑战修正的消费标志
     goldMult: state.goldMult || 1,
@@ -13687,6 +14907,8 @@ function saveMetaProgress(result) {
     }
     // 每日挑战碎晶翻倍（第33轮）
     if (G && G.dailyChallenge) shards = Math.floor(shards * 2);
+    // 异变「凶兆」：高风险换取碎晶 +25%
+    if (G && typeof hasAnomaly === 'function' && hasAnomaly('anomaly_omen')) shards = Math.floor(shards * 1.25);
     meta.shards = (meta.shards || 0) + shards;
     meta.lastShards = shards;
     const out = JSON.stringify(meta);
@@ -14383,6 +15605,565 @@ function advanceWing() {
 // ===================== 图鉴 / 通关记录（局外 meta） =====================
 // 击杀 / 通关记录在 completeNode 里通过 meta.js 的 recordBossKill / recordWingClear 落盘；
 // 本模块只负责把这些数据显示到 Hub（renderAdventureHub 读取 meta.bossKills / meta.wingClears）。
+</script>
+
+<!-- js/companion.js -->
+<script>
+/* card-roguelike — companion module（冒险模式 2.0 M2）
+   选完职业后的「伙伴」选择：从 3 名随机伙伴中选 1 名，获得
+   - 一项被动天赋（复用既有 PASSIVE_TREASURES 遗物，消费点全部已被战斗/事件验证过）
+   - 两张专属卡牌（进入战前构筑牌池，不直接塞进卡组）
+
+   数据契约见 js/data-companions.js；随机选择只走 rng()。 */
+
+let _companionChoices = [];
+
+function companionById(id) {
+  if (!id || typeof COMPANIONS === 'undefined') return null;
+  return COMPANIONS.find((c) => c.id === id) || null;
+}
+
+function companionRelicData(companion) {
+  if (!companion || typeof PASSIVE_TREASURES === 'undefined') return null;
+  return PASSIVE_TREASURES.find((t) => t.id === companion.passiveRelic) || null;
+}
+
+function companionBonusCardIds() {
+  const c = (G && G.companion) ? companionById(G.companion.id) : null;
+  return c && Array.isArray(c.bonusCards) ? c.bonusCards.slice() : [];
+}
+
+// 从全部伙伴里随机抽 3 个候选（rng() 保证种子局可复现）
+function rollCompanionChoices(count) {
+  const pool = (typeof COMPANIONS !== 'undefined') ? COMPANIONS.slice() : [];
+  if (!pool.length) return [];
+  const picked = [];
+  const limit = Math.min(count || 3, pool.length);
+  for (let i = 0; i < limit; i++) {
+    const idx = Math.floor(rng() * pool.length);
+    picked.push(pool.splice(idx, 1)[0]);
+  }
+  return picked;
+}
+
+function renderCompanionChoices() {
+  const host = document.getElementById('companion-cards');
+  if (!host) return;
+  const cls = (G && CLASSES[G.selectedClass]) ? CLASSES[G.selectedClass] : null;
+  const clsLine = document.getElementById('companion-class-line');
+  if (clsLine) {
+    clsLine.textContent = cls ? `${cls.name} · 选择与你并肩的伙伴` : '';
+  }
+  const frag = document.createDocumentFragment();
+  _companionChoices.forEach((c) => {
+    const relic = companionRelicData(c);
+    const cards = (c.bonusCards || []).map((id) => getCardData(id)).filter(Boolean);
+    const cardNames = cards.map((card) => escapeHtml(card.name)).join(' / ');
+    const cardEl = document.createElement('div');
+    cardEl.className = 'companion-card';
+    cardEl.innerHTML =
+      `<div class="companion-icon">${escapeHtml(c.icon || '🐾')}</div>` +
+      `<div class="companion-name">${escapeHtml(c.name)}</div>` +
+      `<div class="companion-card-title">${escapeHtml(c.title || '')}</div>` +
+      `<div class="companion-passive">` +
+        `<span class="companion-passive-icon">${escapeHtml(relic ? relic.icon : '💠')}</span>` +
+        `<span>被动：${escapeHtml(c.description || (relic ? relic.description : ''))}</span>` +
+      `</div>` +
+      `<div class="companion-bonus">专属卡牌：${cardNames || '—'}</div>` +
+      `<div class="companion-flavor">「${escapeHtml(c.flavor || '')}」</div>` +
+      `<div class="companion-tags">${(c.tags || []).map((tag) => `<span>${escapeHtml(tag)}</span>`).join('')}</div>` +
+      `<div class="select-hint">${escapeHtml(t('companion.select'))}</div>`;
+    cardEl.onclick = () => chooseCompanion(c.id);
+    frag.appendChild(cardEl);
+  });
+  host.replaceChildren(frag);
+}
+
+function showCompanionSelect() {
+  _companionChoices = rollCompanionChoices(3);
+  renderCompanionChoices();
+  showScreen('companion');
+  if (typeof playMusic === 'function') playMusic('menu');
+}
+
+function backToClassSelect() {
+  showClassSelect();
+}
+
+function chooseCompanion(companionId) {
+  const c = companionById(companionId);
+  if (!c) return;
+  if (!G) return;
+  // 返回上一步重选伙伴时，先撤销上一次真正加入的被动遗物；
+  // 若上次因「与签名遗物重复」只补偿了金币（appliedRelic=false），则这里不会误删签名遗物。
+  if (G.companion && G.companion.appliedRelic && G.companion.passiveRelic) {
+    const idx = (G.relics || []).findIndex((r) => r.id === G.companion.passiveRelic);
+    if (idx >= 0) G.relics.splice(idx, 1);
+  }
+  G.companion = {
+    id: c.id,
+    name: c.name,
+    title: c.title || '',
+    icon: c.icon || '🐾',
+    passiveRelic: c.passiveRelic || null,
+    appliedRelic: false,
+  };
+  // 被动天赋：复用被动遗物。与职业签名遗物重复时不叠两份，改为 25 金币补偿（避免「选了没效果」）。
+  const relic = companionRelicData(c);
+  if (relic) {
+    const dup = (G.relics || []).some((r) => r.id === relic.id);
+    if (dup) {
+      if (typeof gainGold === 'function') gainGold(G, 25); else G.gold += 25;
+      if (typeof showToast === 'function') showToast(`伙伴被动与签名遗物重复，改为 +25 金币`);
+    } else {
+      G.relics.push({ ...relic });
+      G.companion.appliedRelic = true;
+    }
+  }
+  if (typeof trackEvent === 'function') trackEvent('companion_pick', c.id);
+  if (typeof saveGame === 'function') saveGame();
+  if (typeof showToast === 'function') showToast(`伙伴「${c.name}」加入冒险`);
+  showDeckBuilder();
+}
+</script>
+
+<!-- js/deckbuild.js -->
+<script>
+/* card-roguelike — deckbuild module（冒险模式 2.0 M2）
+   战前构筑台：从「职业卡池 + 中立卡池 + 伙伴专属卡」里组 20~30 张牌。
+
+   规则：
+   - 传说卡最多 1 张，其余最多 2 张；卡组 20~30 张。
+   - 初始选中项 = 当前 G.player.deck（职业起始卡组），玩家可自由增删。
+   - 确认后替换 G.player.deck（每张生成 uid）、保存「上次卡组」预设、进入开局祝福 → 第一翼。
+   - 自动组牌走 rng()，种子局可复现。
+
+   纯逻辑函数（deckCollectionIds / validateDeckIds / autoBuildDeck）同时供冒烟测试直接调用。 */
+
+const DECK_MIN_SIZE = 20;
+const DECK_MAX_SIZE = 30;
+const DECK_MAX_COPIES = 2;
+const DECK_MAX_LEGENDARY = 1;
+const DECK_PRESET_KEY = 'shadow_rift_decks';
+
+let _deckCounts = {};
+let _deckFilter = 'all';
+let _deckSearch = '';
+
+// ===================== 数据访问 / 规则 =====================
+
+function deckClass() {
+  return (G && CLASSES[G.selectedClass]) ? CLASSES[G.selectedClass] : null;
+}
+
+// 中立卡池 = 不属于任何职业 cardPool 的卡（58 张左右）。
+// 职业卡池之间大量复用中立卡，因此「职业池 + 中立池」不会产生重复项。
+function deckNeutralIds() {
+  if (typeof CLASSES === 'undefined' || typeof CARD_POOL === 'undefined') return [];
+  const allClassCards = new Set();
+  Object.values(CLASSES).forEach((cls) => (cls.cardPool || []).forEach((id) => allClassCards.add(id)));
+  return CARD_POOL.filter((c) => !allClassCards.has(c.id)).map((c) => c.id);
+}
+
+function deckCollectionIds() {
+  const cls = deckClass();
+  const ids = [];
+  const seen = new Set();
+  const push = (id) => {
+    if (!id || seen.has(id) || !getCardData(id)) return;
+    seen.add(id);
+    ids.push(id);
+  };
+  (cls ? cls.cardPool || [] : []).forEach(push);
+  deckNeutralIds().forEach(push);
+  companionBonusCardIds().forEach(push);
+  return ids;
+}
+
+function deckCollectionCards() {
+  return deckCollectionIds().map((id) => getCardData(id)).filter(Boolean);
+}
+
+function deckCardLimit(cardOrId) {
+  const card = typeof cardOrId === 'string' ? getCardData(cardOrId) : cardOrId;
+  if (!card) return 0;
+  return card.rarity === 'legendary' ? DECK_MAX_LEGENDARY : DECK_MAX_COPIES;
+}
+
+function deckSelectedCount() {
+  return Object.keys(_deckCounts).reduce((sum, id) => sum + (_deckCounts[id] || 0), 0);
+}
+
+// 校验一组「卡牌 id 列表」（可含重复）是否是一套合法冒险卡组；测试直接复用。
+function validateDeckIds(ids) {
+  const counts = {};
+  (Array.isArray(ids) ? ids : []).forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
+  return validateDeckCounts(counts);
+}
+
+function validateDeckCounts(counts) {
+  const errors = [];
+  const legal = new Set(deckCollectionIds());
+  let total = 0;
+  Object.keys(counts || {}).forEach((id) => {
+    const n = Math.floor(Number(counts[id]) || 0);
+    if (n <= 0) return;
+    total += n;
+    if (!legal.has(id)) { errors.push(`卡牌不在可用卡池：${id}`); return; }
+    const limit = deckCardLimit(id);
+    if (n > limit) errors.push(`「${getCardData(id).name}」最多 ${limit} 张`);
+  });
+  if (total < DECK_MIN_SIZE) errors.push(`卡组至少 ${DECK_MIN_SIZE} 张（当前 ${total} 张）`);
+  if (total > DECK_MAX_SIZE) errors.push(`卡组最多 ${DECK_MAX_SIZE} 张（当前 ${total} 张）`);
+  return { ok: errors.length === 0, errors, total };
+}
+
+// ===================== 选择与渲染 =====================
+
+function syncDeckFilterButtons() {
+  const host = document.getElementById('deckbuild-filters');
+  if (!host) return;
+  host.querySelectorAll('.deck-filter').forEach((btn) => {
+    const active = btn.getAttribute('data-filter') === _deckFilter;
+    btn.classList.toggle('active', active);
+  });
+}
+
+function showDeckBuilder() {
+  _deckFilter = 'all';
+  _deckSearch = '';
+  _deckCounts = {};
+  const legal = new Set(deckCollectionIds());
+  ((G && G.player && G.player.deck) || []).forEach((card) => {
+    const id = card && card.id;
+    if (!id || !legal.has(id)) return;
+    const limit = deckCardLimit(id);
+    const next = (_deckCounts[id] || 0) + 1;
+    if (next <= limit) _deckCounts[id] = next;
+  });
+  const searchEl = document.getElementById('deckbuild-search');
+  if (searchEl) searchEl.value = '';
+  renderDeckBuilder();
+  syncDeckFilterButtons();
+  showScreen('deckbuild');
+  if (typeof playMusic === 'function') playMusic('menu');
+}
+
+// 当前筛选 / 搜索后的卡池（排序：费用 → 名称）
+function deckPoolCards() {
+  let cards = deckCollectionCards();
+  if (_deckFilter === 'class') {
+    const cls = deckClass();
+    const classSet = new Set([...((cls && cls.cardPool) || []), ...companionBonusCardIds()]);
+    cards = cards.filter((c) => classSet.has(c.id));
+  } else if (_deckFilter !== 'all') {
+    cards = cards.filter((c) => c.type === _deckFilter);
+  }
+  const q = (_deckSearch || '').trim().toLowerCase();
+  if (q) cards = cards.filter((c) => String(c.name || '').toLowerCase().includes(q) || String(c.id).includes(q));
+  return cards.sort((a, b) => ((a.cost || 0) - (b.cost || 0)) || String(a.name).localeCompare(String(b.name), 'zh'));
+}
+
+function renderDeckPool() {
+  const host = document.getElementById('deckbuild-pool');
+  if (!host) return;
+  const cards = deckPoolCards();
+  const frag = document.createDocumentFragment();
+  cards.forEach((card) => {
+    const count = _deckCounts[card.id] || 0;
+    const el = document.createElement('div');
+    el.className = 'deck-pool-card' + (count ? ' selected' : '');
+    el.setAttribute('data-id', card.id);
+    el.title = `${card.name}（${card.cost} 费）`;
+    el.innerHTML =
+      `<span class="deck-pool-cost">${escapeHtml(card.cost)}</span>` +
+      `<span class="deck-pool-art">${escapeHtml(card.art || (card.type === 'spell' ? '✨' : card.type === 'weapon' ? '⚔️' : '🃏'))}</span>` +
+      `<span class="deck-pool-name">${escapeHtml(card.name)}</span>` +
+      (count ? `<span class="deck-pool-count">×${count}</span>` : '');
+    el.onclick = () => addDeckCard(card.id);
+    frag.appendChild(el);
+  });
+  host.replaceChildren(frag);
+}
+
+function renderDeckList() {
+  const host = document.getElementById('deckbuild-list');
+  if (!host) return;
+  const ids = Object.keys(_deckCounts).filter((id) => _deckCounts[id] > 0)
+    .sort((a, b) => ((getCardData(a) || {}).cost || 0) - ((getCardData(b) || {}).cost || 0) ||
+      String((getCardData(a) || {}).name || '').localeCompare(String((getCardData(b) || {}).name || ''), 'zh'));
+  const frag = document.createDocumentFragment();
+  ids.forEach((id) => {
+    const card = getCardData(id);
+    if (!card) return;
+    const row = document.createElement('div');
+    row.className = 'deck-list-row';
+    row.setAttribute('data-id', id);
+    row.title = '点击移除一张';
+    row.innerHTML =
+      `<span class="deck-list-cost">${escapeHtml(card.cost)}</span>` +
+      `<span class="deck-list-name">${escapeHtml(card.name)}</span>` +
+      `<span class="deck-list-count">×${_deckCounts[id]}</span>` +
+      `<span class="deck-list-minus">−</span>`;
+    row.onclick = () => removeDeckCard(id);
+    frag.appendChild(row);
+  });
+  host.replaceChildren(frag);
+}
+
+function renderDeckCurve() {
+  const host = document.getElementById('deckbuild-curve');
+  if (!host) return;
+  const buckets = [0, 1, 2, 3, 4, 5, 6, 7];
+  const counts = buckets.map(() => 0);
+  Object.keys(_deckCounts).forEach((id) => {
+    const card = getCardData(id);
+    if (!card) return;
+    const cost = Math.max(0, Math.min(7, Number(card.cost) || 0));
+    counts[cost] += _deckCounts[id];
+  });
+  const max = Math.max(1, ...counts);
+  const frag = document.createDocumentFragment();
+  buckets.forEach((cost, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'deck-curve-col';
+    bar.innerHTML =
+      `<span class="deck-curve-num">${counts[i] || ''}</span>` +
+      `<span class="deck-curve-track"><span class="deck-curve-fill" style="height:${Math.round((counts[i] / max) * 100)}%"></span></span>` +
+      `<span class="deck-curve-label">${cost === 7 ? '7+' : cost}</span>`;
+    frag.appendChild(bar);
+  });
+  host.replaceChildren(frag);
+}
+
+function renderDeckBuilder() {
+  const total = deckSelectedCount();
+  const countEl = document.getElementById('deckbuild-count');
+  if (countEl) countEl.textContent = t('deckbuild.count', total, DECK_MAX_SIZE);
+  const hintEl = document.getElementById('deckbuild-hint');
+  const check = validateDeckCounts(_deckCounts);
+  if (hintEl) {
+    if (total < DECK_MIN_SIZE) hintEl.textContent = t('deckbuild.hint_need_more', DECK_MIN_SIZE - total, DECK_MIN_SIZE);
+    else if (!check.ok) hintEl.textContent = check.errors[0];
+    else hintEl.textContent = t('deckbuild.hint_ready');
+    hintEl.classList.toggle('ready', check.ok);
+  }
+  const startBtn = document.getElementById('deckbuild-start');
+  if (startBtn) {
+    startBtn.classList.toggle('disabled', !check.ok);
+    startBtn.setAttribute('aria-disabled', check.ok ? 'false' : 'true');
+  }
+  renderDeckPool();
+  renderDeckList();
+  renderDeckCurve();
+}
+
+// ===================== 交互 =====================
+
+function setDeckFilter(filter) {
+  _deckFilter = filter || 'all';
+  syncDeckFilterButtons();
+  renderDeckPool();
+}
+
+function searchDeckPool(value) {
+  _deckSearch = value || '';
+  renderDeckPool();
+}
+
+function addDeckCard(id) {
+  if (!G) return;
+  if (!deckCollectionIds().includes(id)) return;
+  const card = getCardData(id);
+  const limit = deckCardLimit(id);
+  const current = _deckCounts[id] || 0;
+  if (current >= limit) {
+    if (typeof showToast === 'function') showToast(`「${card.name}」最多带 ${limit} 张`, 'error');
+    return;
+  }
+  if (deckSelectedCount() >= DECK_MAX_SIZE) {
+    if (typeof showToast === 'function') showToast(`卡组最多 ${DECK_MAX_SIZE} 张`, 'error');
+    return;
+  }
+  _deckCounts[id] = current + 1;
+  renderDeckBuilder();
+}
+
+function removeDeckCard(id) {
+  const current = _deckCounts[id] || 0;
+  if (current <= 0) return;
+  if (current === 1) delete _deckCounts[id];
+  else _deckCounts[id] = current - 1;
+  renderDeckBuilder();
+}
+
+function clearDeckSelection() {
+  _deckCounts = {};
+  renderDeckBuilder();
+}
+
+// 自动组牌：按费用曲线 20 张打底（3/4/4/3/3/3），同费用优先职业卡 + 伙伴卡，不足时全池补齐。
+function autoBuildDeck() {
+  if (!G) return;
+  const cards = deckCollectionCards();
+  const classSet = new Set([...((deckClass() && deckClass().cardPool) || []), ...companionBonusCardIds()]);
+  const buckets = [[0, 1, 3], [2, 2, 4], [3, 3, 4], [4, 4, 3], [5, 5, 3], [6, 99, 3]];
+  const used = {};
+  const picked = [];
+  const take = (card) => {
+    const limit = deckCardLimit(card);
+    if ((used[card.id] || 0) >= limit) return false;
+    used[card.id] = (used[card.id] || 0) + 1;
+    picked.push(card.id);
+    return true;
+  };
+  buckets.forEach(([lo, hi, need]) => {
+    const pool = RNG.shuffle(cards.filter((c) => (c.cost || 0) >= lo && (c.cost || 0) <= hi));
+    pool.sort((a, b) => (classSet.has(b.id) ? 1 : 0) - (classSet.has(a.id) ? 1 : 0));
+    let left = need;
+    for (let i = 0; i < pool.length && left > 0; i++) {
+      if (take(pool[i])) left--;
+    }
+  });
+  if (picked.length < DECK_MIN_SIZE) {
+    const rest = RNG.shuffle(cards.slice());
+    for (let i = 0; i < rest.length && picked.length < DECK_MIN_SIZE; i++) take(rest[i]);
+  }
+  _deckCounts = {};
+  picked.slice(0, DECK_MAX_SIZE).forEach((id) => { _deckCounts[id] = (_deckCounts[id] || 0) + 1; });
+  renderDeckBuilder();
+  if (typeof showToast === 'function') showToast('已自动组牌');
+}
+
+// ===================== 卡组预设 =====================
+
+function readDeckPresets() {
+  try { return JSON.parse(localStorage.getItem(DECK_PRESET_KEY) || '{}') || {}; }
+  catch (e) { return {}; }
+}
+
+function saveDeckPreset(ids) {
+  try {
+    const cls = (G && G.selectedClass) || 'mage';
+    const all = readDeckPresets();
+    all[cls] = { ids: ids.slice(), savedAt: Date.now() };
+    localStorage.setItem(DECK_PRESET_KEY, JSON.stringify(all));
+  } catch (e) { /* 存储不可用时静默降级 */ }
+}
+
+function loadDeckPreset() {
+  const cls = (G && G.selectedClass) || 'mage';
+  const rec = readDeckPresets()[cls];
+  if (!rec || !Array.isArray(rec.ids)) {
+    if (typeof showToast === 'function') showToast('还没有保存过卡组');
+    return;
+  }
+  const check = validateDeckIds(rec.ids);
+  if (!check.ok) {
+    if (typeof showToast === 'function') showToast('上次卡组已不可用（卡池或伙伴变更）', 'error');
+    return;
+  }
+  const counts = {};
+  rec.ids.forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
+  _deckCounts = counts;
+  renderDeckBuilder();
+  if (typeof showToast === 'function') showToast('已载入上次卡组');
+}
+
+// ===================== 确认 =====================
+
+function confirmDeckBuild() {
+  const check = validateDeckCounts(_deckCounts);
+  if (!check.ok) {
+    if (typeof showToast === 'function') showToast(check.errors[0], 'error');
+    return;
+  }
+  const ids = [];
+  Object.keys(_deckCounts).forEach((id) => {
+    for (let i = 0; i < _deckCounts[id]; i++) ids.push(id);
+  });
+  G.player.deck = ids.map((id) => ({ ...getCardData(id), uid: uid() }));
+  saveDeckPreset(ids);
+  if (typeof trackEvent === 'function') trackEvent('deck_build', `${G.selectedClass || ''}:${ids.length}`);
+  saveGame();
+  // 冒险模式 2.0 M2：异变三选一 → 开局祝福 → 第一翼
+  showAnomalyDraft();
+}
+
+function backToCompanion() {
+  if (!_companionChoices.length) showCompanionSelect();
+  else { renderCompanionChoices(); showScreen('companion'); }
+}
+</script>
+
+<!-- js/anomaly.js -->
+<script>
+/* card-roguelike — anomaly module（冒险模式 2.0 M2）
+   「异变」选择：战前构筑确认后，从 3 个随机异变中选 1 个整局生效的规则修正。
+
+   钩子位置（实现层真实消费点）：
+   - battle-turn.js startBattle：mana_battle_start / draw_battle_start / armor_battle_start / omen_risk（敌方生命）
+   - battle-misc.js onBattleWon：gold_battle_win / elite_bonus_choice
+   - meta.js saveMetaProgress：omen_risk（碎晶 +25%）
+   随机选择只走 rng()，种子局可复现。 */
+
+let _anomalyChoices = [];
+
+function anomalyById(id) {
+  if (!id || typeof ANOMALIES === 'undefined') return null;
+  return ANOMALIES.find((a) => a.id === id) || null;
+}
+
+function hasAnomaly(id) {
+  return !!(G && G.anomaly && G.anomaly.id === id);
+}
+
+function renderAnomalyChoices() {
+  const host = document.getElementById('anomaly-cards');
+  if (!host) return;
+  const frag = document.createDocumentFragment();
+  _anomalyChoices.forEach((a) => {
+    const card = document.createElement('div');
+    card.className = 'reward-type-card anomaly-card';
+    card.innerHTML =
+      `<div class="reward-type-icon" style="font-size:40px;">${escapeHtml(a.icon)}</div>` +
+      `<div class="reward-type-title" style="font-size:17px;color:var(--gold);">${escapeHtml(a.name)}</div>` +
+      `<div class="reward-type-desc" style="font-size:12px;color:#aaa;line-height:1.5;">${escapeHtml(a.description)}</div>` +
+      `<div class="select-hint">${escapeHtml(t('anomaly.choose'))}</div>`;
+    card.onclick = () => chooseAnomaly(a.id);
+    frag.appendChild(card);
+  });
+  host.replaceChildren(frag);
+}
+
+function rollAnomalyChoices(count) {
+  const pool = (typeof ANOMALIES !== 'undefined') ? ANOMALIES.slice() : [];
+  const picked = [];
+  const limit = Math.min(count || 3, pool.length);
+  for (let i = 0; i < limit; i++) {
+    const idx = Math.floor(rng() * pool.length);
+    picked.push(pool.splice(idx, 1)[0]);
+  }
+  return picked;
+}
+
+// 战前构筑确认后调用：先选异变，再进开局祝福
+function showAnomalyDraft() {
+  if (!G) return;
+  _anomalyChoices = rollAnomalyChoices(3);
+  renderAnomalyChoices();
+  showOverlay('overlay-anomaly');
+}
+
+function chooseAnomaly(id) {
+  const a = anomalyById(id);
+  if (!a || !G) return;
+  G.anomaly = { id: a.id, name: a.name, icon: a.icon, description: a.description, effect: a.effect };
+  hideOverlay('overlay-anomaly');
+  if (typeof trackEvent === 'function') trackEvent('anomaly_pick', a.id);
+  saveGame();
+  showInitialReward();
+}
 </script>
 
 <!-- js/ui-feedback.js -->

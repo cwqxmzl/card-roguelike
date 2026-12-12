@@ -1279,7 +1279,7 @@ async function main() {
     ));
     // 第24轮升级系统：存档新增 level / xp / perks / pendingPerks 四个字段（升级进度必须能续档）。
     const EXPECTED_SAVE_KEYS = [
-      'act', 'attackBonus', 'challengeMods', 'customSeed', 'dailyChallenge', 'difficulty', 'gold',
+      'act', 'anomaly', 'attackBonus', 'challengeMods', 'companion', 'customSeed', 'dailyChallenge', 'difficulty', 'gold',
       'goldMult', 'level', 'manaBoost', 'map', 'mode', 'noRelics', 'numericSnapshot',
       'pendingPerks', 'perks', 'player', 'relics', 'saveVersion', 'selectedClass', 'xp',
     ];
@@ -2307,7 +2307,7 @@ async function main() {
   // 20.2 所有屏幕都必须是 #game 的直接子元素（屏幕被提前闭合时，内容会漏到外面）
   const gameEl = d.getElementById('game');
   const screenEls = [...d.querySelectorAll('.screen')];
-  ok('存在 5 个游戏屏幕（菜单 / 冒险总览 / 选职业 / 地图 / 战斗）', screenEls.length === 5, String(screenEls.length));
+  ok('存在 7 个游戏屏幕（菜单 / 冒险总览 / 选职业 / 伙伴 / 构筑 / 地图 / 战斗）', screenEls.length === 7, String(screenEls.length));
   ok('所有 .screen 都是 #game 的直接子元素',
     screenEls.every((s) => s.parentElement === gameEl),
     screenEls.filter((s) => s.parentElement !== gameEl).map((s) => s.id).join(','));
@@ -2414,6 +2414,151 @@ async function main() {
     ev('(function(){var b=BOSSES[0];return !!(b.heroPower&&b.heroPower.skill&&b.heroPower.every&&b.phases&&b.phases.length);})()'));
   ok('Boss 选择走统一随机源（不出现 Math.random）',
     !/Math\.random/.test(fs.readFileSync(path.join(ROOT, 'js', 'adventure.js'), 'utf8')));
+
+  // ---------- 22. 冒险模式 2.0 M2：伙伴 / 战前构筑 ----------
+  section('22. 冒险模式 2.0 M2（伙伴 / 战前构筑）');
+
+  try {
+    ev('clearSave(); startNewRun(); selectClass("mage");');
+  } catch (e) {
+    ok('进入伙伴选择', false, e.message);
+  }
+  ok('选职业后进入伙伴选择屏幕', d.getElementById('screen-companion').classList.contains('active'));
+  ok('伙伴候选渲染 3 名', d.querySelectorAll('#companion-cards .companion-card').length === 3,
+    String(d.querySelectorAll('#companion-cards .companion-card').length));
+  const companionChoiceIds = JSON.parse(ev('JSON.stringify(_companionChoices.map(function(c){return c.id;}))'));
+  ok('伙伴候选互不重复', new Set(companionChoiceIds).size === companionChoiceIds.length, companionChoiceIds.join(','));
+
+  const chosenCompanion = ev('(function(){var c=_companionChoices.find(function(x){return !(G.relics||[]).some(function(r){return r.id===x.passiveRelic;})})||_companionChoices[0];return c.id;})()');
+  const relicCountBefore = ev('G.relics.length');
+  ev('chooseCompanion(' + JSON.stringify(chosenCompanion) + ')');
+  ok('选择伙伴后记录到 G.companion', ev('G.companion && G.companion.id') === chosenCompanion,
+    String(ev('G.companion && G.companion.id')));
+  ok('伙伴被动以遗物形式生效（同名时改为金币补偿）',
+    ev('G.relics.length') === relicCountBefore + 1 || ev('G.companion.appliedRelic') === false,
+    JSON.stringify({ relics: ev('G.relics.length'), before: relicCountBefore, applied: ev('G.companion.appliedRelic') }));
+  ok('伙伴专属卡牌进入构筑卡池',
+    ev('companionBonusCardIds().length') === 2 &&
+    ev('companionBonusCardIds().every(function(id){return deckCollectionIds().indexOf(id)>=0;})') === true);
+
+  ok('进入战前构筑屏幕', d.getElementById('screen-deckbuild').classList.contains('active'));
+  const poolCardCount = d.querySelectorAll('#deckbuild-pool .deck-pool-card').length;
+  ok('构筑卡池渲染出卡牌（职业池 + 中立池 + 伙伴卡）', poolCardCount > 80, String(poolCardCount));
+  ok('默认选中当前起始卡组（按携带上限收敛到 20~26 张）',
+    ev('deckSelectedCount()') >= 20 && ev('deckSelectedCount()') <= 26, String(ev('deckSelectedCount()')));
+  ok('起始卡组通过合法性校验', ev('validateDeckCounts(_deckCounts).ok') === true,
+    String(ev('JSON.stringify(validateDeckCounts(_deckCounts).errors)')));
+
+  // 22.1 增删、同名上限、点击卡组行移除
+  const addResult = JSON.parse(ev('(function(){' +
+    'var id=deckCollectionIds().find(function(x){var c=getCardData(x);return deckCardLimit(x)===2 && !_deckCounts[x];});' +
+    'var before=deckSelectedCount();' +
+    'addDeckCard(id);' +
+    'var afterAdd=deckSelectedCount();' +
+    'addDeckCard(id);' +
+    'var afterTwo=deckSelectedCount();' +
+    'addDeckCard(id);' +
+    'var afterThree=deckSelectedCount();' +
+    'var rows=document.querySelectorAll(".deck-list-row");' +
+    'for(var i=0;i<rows.length;i++){if(rows[i].getAttribute("data-id")===id){rows[i].click();break;}}' +
+    'return JSON.stringify({id:id,before:before,afterAdd:afterAdd,afterTwo:afterTwo,afterThree:afterThree,afterRemove:deckSelectedCount(),limit:deckCardLimit(id)});' +
+  '})()'));
+  ok('向卡组加牌生效', addResult.afterAdd === addResult.before + 1, JSON.stringify(addResult));
+  ok('同名卡最多 2 张（第 3 张被拒绝）',
+    addResult.afterTwo === addResult.before + 2 && addResult.afterThree === addResult.afterTwo, JSON.stringify(addResult));
+  ok('点击卡组行移除一张', addResult.afterRemove === addResult.before + 1, JSON.stringify(addResult));
+
+  // 22.2 自动组牌 / 确认 / 预设
+  ev('autoBuildDeck();');
+  const autoCheck = JSON.parse(ev('JSON.stringify({ok:validateDeckCounts(_deckCounts).ok,total:deckSelectedCount(),errors:validateDeckCounts(_deckCounts).errors})'));
+  ok('自动组牌生成合法卡组（20~30 张）',
+    autoCheck.ok === true && autoCheck.total >= 20 && autoCheck.total <= 30, JSON.stringify(autoCheck));
+  ev('confirmDeckBuild();');
+  ok('确认构筑后卡组替换为所选内容且每张有 uid',
+    ev('G.player.deck.length') === autoCheck.total &&
+      ev('G.player.deck.every(function(c){return !!c.uid && !!getCardData(c.id);})') === true,
+    String(ev('G.player.deck.length')));
+  ok('确认后进入异变三选一', d.getElementById('overlay-anomaly').classList.contains('active'));
+  ok('异变候选渲染 3 张', d.querySelectorAll('#anomaly-cards .anomaly-card').length === 3,
+    String(d.querySelectorAll('#anomaly-cards .anomaly-card').length));
+  ev('chooseAnomaly(_anomalyChoices[0].id);');
+  ok('选择异变后记录到 G.anomaly 并弹出开局祝福',
+    !!ev('G.anomaly && G.anomaly.id') && d.getElementById('overlay-initial-reward').classList.contains('active'),
+    String(ev('(G.anomaly||{}).id')));
+  ok('卡组预设已保存',
+    ev('!!(JSON.parse(localStorage.getItem(DECK_PRESET_KEY)||"{}")[G.selectedClass])') === true);
+
+  // 22.3 存档往返保留伙伴
+  ev('hideOverlay("overlay-initial-reward"); applyStartingBonus(STARTING_BONUSES[0].id); saveGame();');
+  const companionSavedId = ev('(G.companion||{}).id||null');
+  ev('continueRun();');
+  ok('存档 → 继续游戏保留伙伴',
+    ev('(G.companion||{}).id||null') === companionSavedId && companionSavedId === chosenCompanion,
+    JSON.stringify({ before: companionSavedId, after: ev('(G.companion||{}).id||null') }));
+
+  // 22.4 返回导航
+  ev('showCompanionSelect();');
+  ok('可重新进入伙伴选择（3 名候选）',
+    d.getElementById('screen-companion').classList.contains('active') &&
+      d.querySelectorAll('#companion-cards .companion-card').length === 3);
+  ev('backToClassSelect();');
+  ok('伙伴页可返回选职业', d.getElementById('screen-class-select').classList.contains('active'));
+
+  // ---------- 23. 冒险模式 2.0 M2：异变规则真实生效 ----------
+  section('23. 冒险模式 2.0 M2（异变规则生效）');
+
+  ok('异变数据 6 条且 id 唯一',
+    ev('ANOMALIES.length') === 6 &&
+      ev('new Set(ANOMALIES.map(function(a){return a.id;})).size') === 6);
+  ok('异变选择走统一随机源（anomaly.js 无 Math.random）',
+    !/Math\.random/.test(fs.readFileSync(path.join(ROOT, 'js', 'anomaly.js'), 'utf8')));
+
+  // 准备一局（伙伴 + 构筑 + 异变）后读档验证异变持久化
+  ev('clearSave(); startNewRun(); selectClass("mage");');
+  ev('chooseCompanion(_companionChoices[0].id); autoBuildDeck(); confirmDeckBuild(); chooseAnomaly("anomaly_armor");');
+  ev('hideOverlay("overlay-initial-reward"); saveGame();');
+  const anomalySavedId = ev('G.anomaly.id');
+  ev('continueRun();');
+  ok('存档 → 继续游戏保留异变', ev('(G.anomaly||{}).id') === anomalySavedId && anomalySavedId === 'anomaly_armor',
+    String(ev('(G.anomaly||{}).id')));
+
+  // 23.1 磐石之躯：每场战斗开始 +6 护甲
+  const armorHook = JSON.parse(ev('(function(){' +
+    'G.anomaly={id:"anomaly_armor",name:"磐石之躯",icon:"🪨",effect:"armor_battle_start"};' +
+    'startBattle("normal");' +
+    'return JSON.stringify({armor:G.player.armor,enemy:!!G.enemy});' +
+  '})()'));
+  ok('异变「磐石之躯」：战斗开始获得 6 点护甲', armorHook.armor >= 6, JSON.stringify(armorHook));
+
+  // 23.2 魔力涌动：首回合法力 +1（常规首回合 1 费 → 2 费）
+  const manaHook = JSON.parse(ev('(function(){' +
+    'G.anomaly={id:"anomaly_mana",name:"魔力涌动",icon:"🔷",effect:"mana_battle_start"};' +
+    'startBattle("normal");' +
+    'return JSON.stringify({maxMana:G.player.maxMana,mana:G.player.mana});' +
+  '})()'));
+  ok('异变「魔力涌动」：首回合法力提升', manaHook.maxMana >= 2 && manaHook.mana >= 2, JSON.stringify(manaHook));
+
+  // 23.3 先见之明：起手多 1 张
+  const drawHook = JSON.parse(ev('(function(){' +
+    'G.anomaly={id:"anomaly_draw",name:"先见之明",icon:"👁️",effect:"draw_battle_start"};' +
+    'startBattle("normal");' +
+    'return JSON.stringify({hand:G.player.hand.length,base:NumericConfig.START_DRAW});' +
+  '})()'));
+  ok('异变「先见之明」：起手手牌 +1', drawHook.hand >= drawHook.base + 1, JSON.stringify(drawHook));
+
+  // 23.4 凶兆：敌方生命 +10%（对定档 Boss 做精确断言）
+  const omenHook = JSON.parse(ev('(function(){' +
+    'G.anomaly={id:"anomaly_omen",name:"凶兆",icon:"🌑",effect:"omen_risk"};' +
+    'var boss=bossById(G.map.bossId);' +
+    'var mod=(wingData(G.act).mod||{});' +
+    'var base=Math.round(boss.hp*(mod.enemyHpMult||1));' +
+    'startBattle("boss");' +
+    'return JSON.stringify({maxHp:G.enemy.maxHp,expected:Math.floor(base*1.1),name:G.enemy.name});' +
+  '})()'));
+  ok('异变「凶兆」：敌方生命 +10%', omenHook.maxHp === omenHook.expected,
+    JSON.stringify(omenHook));
+  // 收尾：结束这场合成战斗，避免迟到定时器影响最终断言
+  ev('if (G.battle) G.battle.ended = true; if (G.battle && G.battle.safetyTimer) { clearTimeout(G.battle.safetyTimer); }');
 
   // 收尾：清空提示与浮层，避免影响最终「无未捕获错误」判定
   clearToasts();

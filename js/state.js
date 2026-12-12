@@ -35,6 +35,10 @@ function initGame(classId, opts) {
     enemy: null,
     // 冒险模式 2.0：Boss 入场浮层确认后把选中的 Boss 交给 startBattle（正常路径用 map.bossId）
     pendingBossId: null,
+    // 冒险模式 2.0 M2：伙伴选择结果（被动天赋 + 专属卡池）；null = 未选择 / 旧存档
+    companion: null,
+    // 冒险模式 2.0 M2：本次冒险的异变（整局规则修正）
+    anomaly: null,
     battle: { turn: 1, isPlayerTurn: true, log: [], targetingMode: null, selectedMinion: null, isHeroAttacker: false, heroCanAttack: false, ended: false, enemyType: null, safetyTimer: null, attackSafetyTimer: null, spellTargeting: null, battlecryTargeting: null, heroPowerTargeting: null, firstCardPlayed: false },
     gold: 0,
     relics: [],
@@ -153,7 +157,8 @@ function selectClass(classId) {
   trackEvent('class_pick', classId);
   trackEvent('mode_pick', currentMode);
   trackEvent('difficulty_pick', currentDifficulty);
-  showInitialReward();
+  // 冒险模式 2.0 M2：职业 → 伙伴 → 战前构筑 → 开局祝福 → 第一翼
+  showCompanionSelect();
 }
 
 function showInitialReward() {

@@ -172,6 +172,112 @@
 
 
 
+  <!-- COMPANION SELECT SCREEN（冒险模式 2.0 M2：伙伴选择） -->
+
+  <div id="screen-companion" class="screen">
+
+    <div class="companion-wrap">
+
+      <div class="menu-title companion-title" data-i18n="companion.title">选择你的伙伴</div>
+
+      <div class="menu-subtitle companion-subtitle" data-i18n="companion.subtitle">伙伴提供一项被动天赋与两张专属卡牌，只能选一位</div>
+
+      <div class="companion-class-line" id="companion-class-line"></div>
+
+      <div class="companion-cards" id="companion-cards"></div>
+
+      <div class="companion-actions">
+
+        <div class="menu-btn secondary" onclick="backToClassSelect()" data-i18n="common.back">返回</div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- DECK BUILD SCREEN（冒险模式 2.0 M2：战前构筑台） -->
+
+  <div id="screen-deckbuild" class="screen">
+
+    <div class="deckbuild-wrap">
+
+      <div class="deckbuild-head">
+
+        <div class="deckbuild-heading">
+
+          <div class="menu-title deckbuild-title" data-i18n="deckbuild.title">构筑你的冒险牌组</div>
+
+          <div class="menu-subtitle deckbuild-subtitle" id="deckbuild-subtitle" data-i18n="deckbuild.subtitle"></div>
+
+        </div>
+
+        <div class="deckbuild-count" id="deckbuild-count">0 / 20</div>
+
+      </div>
+
+      <div class="deckbuild-body">
+
+        <div class="deckbuild-pool-pane">
+
+          <div class="deckbuild-toolbar">
+
+            <div class="deckbuild-filters" id="deckbuild-filters">
+
+              <button class="deck-filter active" data-filter="all" onclick="setDeckFilter('all')" data-i18n="deckbuild.filter_all">全部</button>
+
+              <button class="deck-filter" data-filter="minion" onclick="setDeckFilter('minion')" data-i18n="deckbuild.filter_minion">随从</button>
+
+              <button class="deck-filter" data-filter="spell" onclick="setDeckFilter('spell')" data-i18n="deckbuild.filter_spell">法术</button>
+
+              <button class="deck-filter" data-filter="weapon" onclick="setDeckFilter('weapon')" data-i18n="deckbuild.filter_weapon">武器</button>
+
+              <button class="deck-filter" data-filter="class" onclick="setDeckFilter('class')" data-i18n="deckbuild.filter_class">仅职业</button>
+
+            </div>
+
+            <input id="deckbuild-search" class="deckbuild-search" type="search" placeholder="搜索卡牌" data-i18n-placeholder="deckbuild.search" oninput="searchDeckPool(this.value)" autocomplete="off">
+
+          </div>
+
+          <div class="deckbuild-pool-grid" id="deckbuild-pool"></div>
+
+        </div>
+
+        <div class="deckbuild-side-pane">
+
+          <div class="deckbuild-curve" id="deckbuild-curve"></div>
+
+          <div class="deckbuild-list" id="deckbuild-list"></div>
+
+        </div>
+
+      </div>
+
+      <div class="deckbuild-hint" id="deckbuild-hint"></div>
+
+      <div class="deckbuild-actions">
+
+        <div class="menu-btn secondary" onclick="autoBuildDeck()" data-i18n="deckbuild.auto">自动组牌</div>
+
+        <div class="menu-btn secondary" onclick="loadDeckPreset()" data-i18n="deckbuild.preset">上次卡组</div>
+
+        <div class="menu-btn secondary" onclick="clearDeckSelection()" data-i18n="deckbuild.clear">清空</div>
+
+        <div class="menu-btn" id="deckbuild-start" onclick="confirmDeckBuild()" data-i18n="deckbuild.start">开始冒险</div>
+
+        <div class="menu-btn secondary" onclick="backToCompanion()" data-i18n="common.back">返回</div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+
   <!-- MAP SCREEN -->
 
   <div id="screen-map" class="screen">
@@ -995,6 +1101,20 @@
       </div>
 
     </div>
+
+  </div>
+
+
+
+  <!-- OVERLAY: ANOMALY DRAFT（冒险前异变三选一） -->
+
+  <div id="overlay-anomaly" class="overlay anomaly-overlay">
+
+    <div class="overlay-title" data-i18n="anomaly.title">选择本次冒险的异变</div>
+
+    <div class="anomaly-subtitle" data-i18n="anomaly.subtitle">异变会改变整局规则，只能选择一项</div>
+
+    <div class="anomaly-cards" id="anomaly-cards"></div>
 
   </div>
 

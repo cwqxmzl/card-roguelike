@@ -272,6 +272,10 @@ function onBattleWon() {
   else goldReward = 15;
   // 第18轮：精英战斗额外 +1 卡牌选择（4选1），体现高风险高回报
   if (type === 'elite' && G.battle) G.battle.bossBonusChoices = (G.battle.bossBonusChoices || 0) + 1;
+  // 异变「精英猎手」：精英战奖励再多 1 个选择
+  if (type === 'elite' && G.battle && typeof hasAnomaly === 'function' && hasAnomaly('anomaly_elite')) {
+    G.battle.bossBonusChoices = (G.battle.bossBonusChoices || 0) + 1;
+  }
 
   if (hasRelic('double_gold')) goldReward *= 2;
   if (hasRelic('gold_each_battle')) goldReward += 3;
@@ -283,6 +287,8 @@ function onBattleWon() {
     const d = DIFFICULTY_SETTINGS[G.difficulty];
     if (d) goldReward = Math.floor(goldReward * d.goldMult);
   }
+  // 异变「悬赏令」：每场战斗胜利额外 +8 金币
+  if (typeof hasAnomaly === 'function' && hasAnomaly('anomaly_bounty')) goldReward += 8;
   const goldGained = gainGold(G, goldReward);
   addBattleLog(`获得${goldGained}金币`, 'system');
   playMusic('menu');
