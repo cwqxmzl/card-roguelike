@@ -244,6 +244,10 @@ function completeNode() {
         trackStat('dailyCompleted');
         if (getStat('dailyCompleted') >= 7 && !isAchievementUnlocked('daily_7')) unlockAchievement('daily_7');
       }
+      // M4：每周挑战通关 → 周榜 + 每周成就
+      if (G.weeklyChallenge) {
+        saveWeeklyResult('victory', getWeeklyScore());
+      }
       // Relic diversity tracking
       G.relics.forEach(r => {
         const data = getAchievements();

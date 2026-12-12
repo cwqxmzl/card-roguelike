@@ -447,6 +447,8 @@ function saveGame() {
       // 每日挑战 / 挑战词条 / 自定义种子局的状态必须随存档保存，
       // 否则「存档 → 继续游戏」后会静默退化成普通对局（每日结算、词条倍率、种子复现全部丢失）。
       dailyChallenge: !!G.dailyChallenge,
+      // M4：每周挑战标记（周规则效果已在开局应用，续档只需恢复「这是每周挑战」）
+      weeklyChallenge: !!G.weeklyChallenge,
       challengeMods: G.challengeMods || [],
       // 冒险模式 2.0 M2：伙伴（被动天赋已并入 relics，这里保存展示信息与重选追溯）
       companion: G.companion || null,
@@ -529,6 +531,7 @@ function continueRun() {
     difficulty: state.difficulty,
     // 恢复每日挑战 / 挑战词条 / 自定义种子局状态（与 saveGame 白名单一一对应）
     dailyChallenge: !!state.dailyChallenge,
+    weeklyChallenge: !!state.weeklyChallenge,
     challengeMods: state.challengeMods || [],
     // 冒险模式 2.0 M2：旧存档没有伙伴字段时回落到 null（不影响对局）
     companion: state.companion || null,
@@ -626,6 +629,8 @@ function saveMetaProgress(result) {
     }
     // 每日挑战碎晶翻倍（第33轮）
     if (G && G.dailyChallenge) shards = Math.floor(shards * 2);
+    // M4：每周挑战碎晶 ×1.5（与每日可叠加时按先后顺序取整，保持整数）
+    if (G && G.weeklyChallenge) shards = Math.floor(shards * 1.5);
     // 异变「凶兆」：高风险换取碎晶 +25%
     if (G && typeof hasAnomaly === 'function' && hasAnomaly('anomaly_omen')) shards = Math.floor(shards * 1.25);
     meta.shards = (meta.shards || 0) + shards;
@@ -675,6 +680,13 @@ function recordBossKill(bossId) {
     meta.bossKills = meta.bossKills || {};
     meta.bossKills[bossId] = (meta.bossKills[bossId] || 0) + 1;
     persistMetaProgress(meta);
+    // M4：首领图鉴集齐 → 成就（BOSSES 尚未定义时静默跳过，保持加载顺序安全）
+    if (typeof BOSSES !== 'undefined' && Array.isArray(BOSSES) &&
+        typeof unlockAchievement === 'function' && typeof isAchievementUnlocked === 'function' &&
+        !isAchievementUnlocked('codex_all_boss') &&
+        Object.keys(meta.bossKills).length >= BOSSES.length) {
+      unlockAchievement('codex_all_boss');
+    }
   } catch (e) { /* ignore */ }
 }
 

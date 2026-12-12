@@ -48,6 +48,8 @@
 
     <div class="menu-btn secondary" onclick="showDailyChallenge()" data-i18n="menu.daily">📅 每日挑战</div>
 
+    <div class="menu-btn secondary" onclick="showWeeklyChallenge()" data-i18n="menu.weekly">🗓️ 每周挑战</div>
+
     <div class="menu-btn secondary" onclick="showAchievements()" data-i18n="menu.achievements">🏆 成就</div>
 
     <div class="menu-btn secondary" onclick="showCodex()" data-i18n="menu.codex">📖 图鉴</div>
@@ -968,6 +970,22 @@
       <div id="daily-content"></div>
 
       <button class="overlay-btn" style="margin-top:14px;" onclick="hideOverlay('overlay-daily')" data-i18n="common.back_menu">返回主菜单</button>
+
+    </div>
+
+  </div>
+
+
+
+  <!-- OVERLAY: WEEKLY CHALLENGE（M4：周种子挑战 + 本地排行榜） -->
+
+  <div id="overlay-weekly" class="overlay">
+
+    <div class="overlay-content" style="max-width:560px;">
+
+      <div id="weekly-content"></div>
+
+      <button class="overlay-btn" style="margin-top:14px;" onclick="hideOverlay('overlay-weekly')" data-i18n="common.back_menu">返回主菜单</button>
 
     </div>
 

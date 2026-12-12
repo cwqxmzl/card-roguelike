@@ -48,7 +48,7 @@
 | M1 | 五翼数据 + 15 Boss + 冒险 Hub + Boss 入场/阶段演出 + 翼间结算 + 选职业界面重做 | ✅ 已完成（第 27 轮，提交 `6e04174`） | `npm test` 全绿；真浏览器截图无重叠；Hub/存档/读档/RNG 可复现 |
 | M2 | 战前构筑台 + 伙伴 + 异变三选一 | ✅ 已完成（第 28 轮） | 构筑流程可完成、卡组合法、伙伴/异变随存档携带、异变规则有真实战斗钩子 |
 | M3 | 表现层全面升级 + 英雄/神话难度 + 图鉴/收藏 + 可访问性 | ✅ 已完成（第 29 轮） | 动画可关闭、键盘全流程、性能不超基线 |
-| M4 | 每周挑战 / 排行榜 / 成就扩展 / README 与站点更新 | ⬜ 待做 | CI 双平台绿、Pages 可玩 |
+| M4 | 每周挑战 / 排行榜 / 成就扩展 / README 与站点更新 | ✅ 已完成（第 30 轮） | CI 双平台绿、Pages 可玩 |
 
 ## 4. 数据契约
 
@@ -136,6 +136,18 @@ const ANOMALIES = [{
 - 键盘可达性：`a11yEnhance(container)` 给 div 型可点击元素补 `tabindex=0 / role=button / data-a11y`，
   全局 Enter/Space 触发点击；屏幕与浮层切换时自动重扫；Esc 可关闭图鉴（加入 SAFE_OVERLAY_CLOSERS）。
 - 表现层：屏幕淡入转场、焦点环、锁定难度与图鉴锁定态；全部动效受 `animations-off` / `prefers-reduced-motion` 控制。
+
+### 4.8 每周挑战 / 本地排行榜（M4）
+- ISO-8601 周编号（`getISOWeekStr(date)`，周一为一周开始、跨年归属周四所在年）→ `getWeeklySeed()`；
+  同周同种子、跨周换题，与每日种子使用不同前缀。
+- 每周规则：强制职业 + 普通/困难 + 标准/极速 + **2~3 条不重复修正**（重复抽取会继续抽到达标）；
+  难度与修正池与每日共用 `CHALLENGE_MOD_POOL`。
+- 入口 `showWeeklyChallenge()` / `startWeeklyChallenge()`：与每日挑战同链路（`RNG.seed` → initGame(seeded)
+  → 应用修正 → generateMap → saveGame），`G.weeklyChallenge` 进存档，重复开局不会退化成普通局。
+- 本地排行榜：`shadow_rift_leaderboard` = `{ "daily:YYYYMMDD" / "weekly:YYYYWww": Top10[] }`；
+  每日/每周结束（通关 / 失败 / 投降）写入分数、职业、难度、等级、结果；分数降序、同分先到先得、只留 Top 10。
+- 新成就：`codex_30`（图鉴 30 条）、`codex_all_boss`（15 首领全击杀）、`weekly_first`（每周挑战通关）、
+  `leaderboard_1`（登顶任意排行榜）。全部有真实解锁路径与回归断言。
 
 ## 5. 质量红线（沿用）
 - 只有 `js/rng.js` 可以出现 `Math.random`；Boss 选择必须走 `rng()`。

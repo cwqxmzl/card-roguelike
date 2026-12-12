@@ -29,6 +29,13 @@ function markCodex(kind, id) {
     if (meta.codex[bucket][id]) return;
     meta.codex[bucket][id] = 1;
     persistMetaProgress(meta);
+    // M4：图鉴累计发现 30 条 → 成就
+    if (typeof unlockAchievement === 'function' && typeof isAchievementUnlocked === 'function' &&
+        !isAchievementUnlocked('codex_30')) {
+      const store = getCodexStore();
+      const discovered = Object.keys(store.relics).length + Object.keys(store.cards).length;
+      if (discovered >= 30) unlockAchievement('codex_30');
+    }
   } catch (e) { /* 存储不可用时静默降级，不影响对局 */ }
 }
 

@@ -14,8 +14,27 @@ function hashString(str) {
   return h >>> 0;
 }
 
-// ===================== DAILY CHALLENGE =====================
+// ===================== DAILY / WEEKLY CHALLENGE =====================
 const DAILY_KEY = 'shadow_rift_daily';
+const WEEKLY_KEY = 'shadow_rift_weekly';
+
+// 挑战修正池：每日 / 每周共用，apply 在开局时执行且全部有真实战斗消费点。
+const CHALLENGE_MOD_POOL = [
+  { id: 'double_hp', name: '双倍生命', desc: '英雄初始生命值翻倍', apply: g => { g.player.maxHp *= 2; g.player.hp = g.player.maxHp; } },
+  { id: 'half_hp', name: '半血挑战', desc: '英雄初始生命值减半', apply: g => { g.player.maxHp = Math.floor(g.player.maxHp / 2); g.player.hp = g.player.maxHp; } },
+  { id: 'extra_gold', name: '赏金猎人', desc: '所有金币获取翻倍', apply: g => { g.goldMult = 2; } },
+  { id: 'no_relic', name: '禁遗物', desc: '本局无法获得任何遗物', apply: g => { g.noRelics = true; } },
+  { id: 'start_relic', name: '遗物开局', desc: '开局额外获得2件随机遗物', apply: g => { for (let i = 0; i < 2; i++) grantRelic(g); } },
+  { id: 'big_deck', name: '厚牌组', desc: '初始牌组额外加入5张随机卡', apply: g => {
+    const pool = CARD_POOL.filter(c => c.rarity !== 'legendary');
+    for (let i = 0; i < 5; i++) {
+      const c = seededPick(pool);
+      g.player.deck.push({ ...c, uid: uid() });
+    }
+  }},
+  { id: 'glass_cannon', name: '玻璃大炮', desc: '英雄攻击力+3但生命值-10', apply: g => { g.player.maxHp = Math.max(1, g.player.maxHp - 10); g.player.hp = g.player.maxHp; g.attackBonus = (g.attackBonus || 0) + 3; } },
+  { id: 'mana_boost', name: '法力充盈', desc: '每回合额外获得1点法力', apply: g => { g.manaBoost = 1; } },
+];
 
 function getDailyDateStr() {
   const d = new Date();
@@ -37,26 +56,9 @@ function getDailyRules() {
   const mode = seededPick(['standard', 'standard', 'endless', 'sprint']);
 
   const modifiers = [];
-  const modPool = [
-    { id: 'double_hp', name: '双倍生命', desc: '英雄初始生命值翻倍', apply: g => { g.player.maxHp *= 2; g.player.hp = g.player.maxHp; } },
-    { id: 'half_hp', name: '半血挑战', desc: '英雄初始生命值减半', apply: g => { g.player.maxHp = Math.floor(g.player.maxHp / 2); g.player.hp = g.player.maxHp; } },
-    { id: 'extra_gold', name: '赏金猎人', desc: '所有金币获取翻倍', apply: g => { g.goldMult = 2; } },
-    { id: 'no_relic', name: '禁遗物', desc: '本局无法获得任何遗物', apply: g => { g.noRelics = true; } },
-    { id: 'start_relic', name: '遗物开局', desc: '开局额外获得2件随机遗物', apply: g => { for (let i = 0; i < 2; i++) grantRelic(g); } },
-    { id: 'big_deck', name: '厚牌组', desc: '初始牌组额外加入5张随机卡', apply: g => {
-      const pool = CARD_POOL.filter(c => c.rarity !== 'legendary');
-      for (let i = 0; i < 5; i++) {
-        const c = seededPick(pool);
-        g.player.deck.push({ ...c, uid: uid() });
-      }
-    }},
-    { id: 'glass_cannon', name: '玻璃大炮', desc: '英雄攻击力+3但生命值-10', apply: g => { g.player.maxHp = Math.max(1, g.player.maxHp - 10); g.player.hp = g.player.maxHp; g.attackBonus = (g.attackBonus || 0) + 3; } },
-    { id: 'mana_boost', name: '法力充盈', desc: '每回合额外获得1点法力', apply: g => { g.manaBoost = 1; } },
-  ];
-
   const numMods = 1 + seededInt(3);
   for (let i = 0; i < numMods; i++) {
-    const mod = seededPick(modPool);
+    const mod = seededPick(CHALLENGE_MOD_POOL);
     if (!modifiers.find(m => m.id === mod.id)) modifiers.push(mod);
   }
 
@@ -89,6 +91,36 @@ function saveDailyResult(result, score) {
     if (p.history.length > 30) p.history = p.history.slice(-30);
     localStorage.setItem(DAILY_KEY, JSON.stringify(p));
   } catch(e) {}
+  // M4：每日 / 每周挑战都进入「按种子隔离」的本地排行榜
+  recordDailyLeaderboard(result, score);
+}
+
+function saveWeeklyResult(result, score) {
+  try {
+    const p = getWeeklyProgress();
+    p.week = getWeeklyWeekStr();
+    p.completed = true;
+    p.lastResult = result;
+    p.lastScore = score;
+    p.history = p.history || [];
+    p.history.push({ week: getWeeklyWeekStr(), result, score });
+    if (p.history.length > 30) p.history = p.history.slice(-30);
+    localStorage.setItem(WEEKLY_KEY, JSON.stringify(p));
+  } catch (e) {}
+  if (G) {
+    recordLeaderboard('weekly', getWeeklyWeekStr(), {
+      score,
+      classId: G.selectedClass,
+      className: (typeof CLASSES !== 'undefined' && CLASSES[G.selectedClass]) ? CLASSES[G.selectedClass].name : '',
+      difficulty: G.difficulty,
+      result,
+      level: G.level || 1,
+    });
+  }
+  if (result === 'victory' && typeof unlockAchievement === 'function' &&
+      typeof isAchievementUnlocked === 'function' && !isAchievementUnlocked('weekly_first')) {
+    unlockAchievement('weekly_first');
+  }
 }
 
 function getDailyScore() {
@@ -101,7 +133,9 @@ function getDailyScore() {
   if (G.mode === 'endless') score += 200;
   if (G.mode === 'sprint') score += 50;
   if (G.difficulty === 'hard') score = Math.floor(score * 1.5);
-  if (G.difficulty === 'easy') score = Math.floor(score * 0.7);
+  else if (G.difficulty === 'heroic') score = Math.floor(score * 1.8);
+  else if (G.difficulty === 'mythic') score = Math.floor(score * 2.2);
+  else if (G.difficulty === 'easy') score = Math.floor(score * 0.7);
   return Math.floor(score);
 }
 
@@ -211,9 +245,13 @@ function showDailyChallenge() {
       </div>
       <div style="font-size:11px;color:#666;margin-top:6px;">输入朋友的种子码可体验相同的随机序列（不含每日规则）</div>
     </div>
-    <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:16px;">
+    <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:12px;">
       <div style="font-size:12px;color:#888;">历史最佳得分</div>
       <div style="font-size:20px;color:var(--gold);font-weight:bold;">${escapeHtml(getBestDailyScore())}</div>
+    </div>
+    <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:16px;">
+      <div style="font-size:13px;color:var(--gold);margin-bottom:8px;">今日排行榜</div>
+      ${leaderboardHtml('daily', getDailyDateStr())}
     </div>
   `;
 
@@ -231,6 +269,243 @@ function getBestDailyScore() {
   const p = getDailyProgress();
   if (!p.history || p.history.length === 0) return 0;
   return Math.max(...p.history.map(h => h.score || 0));
+}
+
+// ===================== WEEKLY CHALLENGE（M4） =====================
+// ISO-8601 周编号：周一为一周开始，跨年周归属于「周四所在年份」。
+// date 参数只为测试可注入，正常调用取当前时间。
+function getISOWeekStr(date) {
+  const src = date ? new Date(date.getTime()) : new Date();
+  const y = src.getFullYear();
+  const m = src.getMonth();
+  const d = src.getDate();
+  // 用 UTC 构造本地日期，避免 DST 影响天数差
+  const target = new Date(Date.UTC(y, m, d));
+  const dayNum = target.getUTCDay() || 7;
+  target.setUTCDate(target.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(target.getUTCFullYear(), 0, 1));
+  const week = Math.ceil((((target - yearStart) / 86400000) + 1) / 7);
+  return `${target.getUTCFullYear()}W${String(week).padStart(2, '0')}`;
+}
+
+function getWeeklyWeekStr(date) {
+  return getISOWeekStr(date);
+}
+
+function getWeeklySeed(date) {
+  return hashString('shadow_rift_weekly_' + getWeeklyWeekStr(date));
+}
+
+// 每周挑战：固定更高压的一周（普通/困难、2~3 条修正），种子按 ISO 周变化；
+// 同周内所有人拿到同一套规则与随机序列，跨周自动换题。
+function getWeeklyRules() {
+  const seed = getWeeklySeed();
+  return RNG.withSeed(seed, () => {
+    const classKeys = Object.keys(CLASSES);
+    const forcedClass = seededPick(classKeys);
+    const difficulty = seededPick(['normal', 'hard', 'hard']);
+    const mode = seededPick(['standard', 'standard', 'sprint']);
+    const modifiers = [];
+    // 目标 2~3 条不重复修正：重复抽到同一条时继续抽，保证「每周规则」不会退化成 0/1 条
+    const targetMods = 2 + seededInt(2);
+    let guard = 0;
+    while (modifiers.length < targetMods && guard++ < 40) {
+      const mod = seededPick(CHALLENGE_MOD_POOL);
+      if (!modifiers.find(m => m.id === mod.id)) modifiers.push(mod);
+    }
+    return { seed, week: getWeeklyWeekStr(), forcedClass, difficulty, mode, modifiers };
+  });
+}
+
+function getWeeklyProgress() {
+  try {
+    const raw = localStorage.getItem(WEEKLY_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw);
+  } catch (e) { return {}; }
+}
+
+function isWeeklyCompleted() {
+  const p = getWeeklyProgress();
+  return p.week === getWeeklyWeekStr() && p.completed;
+}
+
+function getWeeklyScore() {
+  // 每周挑战整体压更强，分数按 1.25 倍结算
+  return Math.floor(getDailyScore() * 1.25);
+}
+
+function getBestWeeklyScore() {
+  const p = getWeeklyProgress();
+  if (!p.history || p.history.length === 0) return 0;
+  return Math.max(...p.history.map(h => h.score || 0));
+}
+
+// ===================== LOCAL LEADERBOARD（M4） =====================
+const LEADERBOARD_KEY = 'shadow_rift_leaderboard';
+
+function getLeaderboardMap() {
+  try {
+    const raw = localStorage.getItem(LEADERBOARD_KEY);
+    if (!raw) return {};
+    const data = JSON.parse(raw);
+    return data && typeof data === 'object' ? data : {};
+  } catch (e) { return {}; }
+}
+
+function leaderboardSeedKey(kind, seedKey) {
+  return kind + ':' + seedKey;
+}
+
+function getLeaderboard(kind, seedKey) {
+  const all = getLeaderboardMap();
+  const list = all[leaderboardSeedKey(kind, seedKey)];
+  return Array.isArray(list) ? list : [];
+}
+
+// 记录一次排行；返回名次（1 起）与更新后的榜单。分数降序、同分先到先得，只保留 Top 10。
+function recordLeaderboard(kind, seedKey, entry) {
+  try {
+    const all = getLeaderboardMap();
+    const key = leaderboardSeedKey(kind, seedKey);
+    const list = Array.isArray(all[key]) ? all[key].slice() : [];
+    const row = {
+      score: Math.max(0, Math.floor(Number(entry && entry.score) || 0)),
+      classId: (entry && entry.classId) || '',
+      className: (entry && entry.className) || '',
+      difficulty: (entry && entry.difficulty) || '',
+      result: (entry && entry.result) || '',
+      level: Math.max(1, Math.floor(Number(entry && entry.level) || 1)),
+      ts: Date.now(),
+    };
+    list.push(row);
+    list.sort((a, b) => (b.score - a.score) || (a.ts - b.ts));
+    const top = list.slice(0, 10);
+    all[key] = top;
+    localStorage.setItem(LEADERBOARD_KEY, JSON.stringify(all));
+    const rank = top.indexOf(row) + 1;
+    if (rank === 1 && typeof unlockAchievement === 'function' &&
+        typeof isAchievementUnlocked === 'function' && !isAchievementUnlocked('leaderboard_1')) {
+      unlockAchievement('leaderboard_1');
+    }
+    return { rank, list: top };
+  } catch (e) {
+    return { rank: 0, list: [] };
+  }
+}
+
+function leaderboardHtml(kind, seedKey) {
+  const list = getLeaderboard(kind, seedKey);
+  if (!list.length) {
+    return '<div style="font-size:12px;color:#666;text-align:center;padding:6px 0;">还没有本周记录，来抢第一</div>';
+  }
+  const rows = list.slice(0, 5).map((row, i) => {
+    const medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : ('#' + (i + 1));
+    return `<div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#ccc;padding:3px 0;border-bottom:1px solid rgba(255,255,255,0.05);">` +
+      `<span style="width:26px;color:var(--gold);">${medal}</span>` +
+      `<span style="flex:1;">${escapeHtml(row.className || row.classId || '冒险者')}${row.result === 'victory' ? ' · 通关' : ''}</span>` +
+      `<span style="color:#888;font-size:11px;">Lv.${escapeHtml(row.level)}</span>` +
+      `<span style="color:var(--gold);font-weight:bold;min-width:44px;text-align:right;">${escapeHtml(row.score)}</span>` +
+      `</div>`;
+  }).join('');
+  return rows;
+}
+
+function recordDailyLeaderboard(result, score) {
+  if (!G) return;
+  recordLeaderboard('daily', getDailyDateStr(), {
+    score,
+    classId: G.selectedClass,
+    className: (typeof CLASSES !== 'undefined' && CLASSES[G.selectedClass]) ? CLASSES[G.selectedClass].name : '',
+    difficulty: G.difficulty,
+    result,
+    level: G.level || 1,
+  });
+}
+
+function startWeeklyChallenge() {
+  const rules = getWeeklyRules();
+  currentMode = rules.mode;
+  currentDifficulty = rules.difficulty;
+  G_dailyChallenge = null;
+
+  // 同周同种子：整局随机源固定，周内所有人体验一致（与每日挑战同一套 RNG.seed 机制）
+  RNG.seed(rules.seed);
+  initGame(rules.forcedClass, { seeded: true });
+  G.weeklyChallenge = true;
+  G.weeklyRules = rules;
+  G.dailyChallenge = false;
+
+  rules.modifiers.forEach(mod => {
+    try { mod.apply(G); } catch (e) { DIAG.error('weekly-modifier:' + mod.id, e); }
+    log(`每周挑战规则：${mod.name} — ${mod.desc}`);
+  });
+
+  G.tutorial = false;
+  generateMap(0);
+  saveGame();
+  hideOverlay('overlay-weekly');
+  showScreen('map');
+  renderMap();
+  if (typeof showToast === 'function') showToast('每周挑战开始：' + getWeeklyWeekStr());
+}
+
+function showWeeklyChallenge() {
+  const rules = getWeeklyRules();
+  const cls = CLASSES[rules.forcedClass];
+  const diff = DIFFICULTY_SETTINGS[rules.difficulty];
+  const completed = isWeeklyCompleted();
+  const progress = getWeeklyProgress();
+  const container = document.getElementById('weekly-content');
+  if (!container) return;
+
+  let html = `
+    <div style="text-align:center;margin-bottom:16px;">
+      <div style="font-size:28px;">🗓️ 每周挑战</div>
+      <div style="color:#888;font-size:13px;margin-top:4px;">${escapeHtml(getWeeklyWeekStr())} · 周内同种子</div>
+    </div>
+    <div style="background:rgba(0,0,0,0.4);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:12px;">
+      <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
+        <div style="font-size:32px;">${cls.portraitImg ? '' : escapeHtml(cls.portrait)}</div>
+        <div>
+          <div style="color:${cls.color};font-weight:bold;font-size:15px;">${escapeHtml(cls.name)}</div>
+          <div style="font-size:11px;color:#888;">${escapeHtml(diff.name)} · ${{ standard: '标准', endless: '无限', sprint: '极速' }[rules.mode]}</div>
+        </div>
+      </div>
+      <div style="border-top:1px solid var(--border);padding-top:10px;">
+        <div style="font-size:12px;color:var(--gold);margin-bottom:6px;">本周特殊规则</div>
+        ${rules.modifiers.map(m => `<div style="font-size:12px;color:#ccc;margin-bottom:3px;">• <span style="color:${cls.color};">${escapeHtml(m.name)}</span>：${escapeHtml(m.desc)}</div>`).join('')}
+      </div>
+    </div>
+  `;
+
+  if (completed) {
+    html += `
+      <div style="text-align:center;padding:10px;background:rgba(39,174,96,0.15);border:1px solid #27ae60;border-radius:8px;margin-bottom:12px;">
+        <div style="color:#27ae60;font-size:14px;">✅ 本周已完成</div>
+        <div style="color:#888;font-size:12px;margin-top:4px;">${progress.lastResult === 'victory' ? '通关' : '失败'} · 得分 ${escapeHtml(progress.lastScore || 0)}</div>
+      </div>
+    `;
+  }
+
+  html += `
+    <div style="border-top:1px solid var(--border);padding-top:12px;margin-bottom:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:baseline;">
+        <div style="font-size:13px;color:var(--gold);">本周排行榜</div>
+        <div style="font-size:11px;color:#666;">历史最佳 ${escapeHtml(getBestWeeklyScore())}</div>
+      </div>
+      <div style="margin-top:8px;">${leaderboardHtml('weekly', getWeeklyWeekStr())}</div>
+    </div>
+  `;
+
+  if (!completed) {
+    html += `<button class="overlay-btn green" style="width:100%;font-size:15px;padding:12px;" onclick="startWeeklyChallenge()">开始每周挑战</button>`;
+  } else {
+    html += `<button class="overlay-btn" style="width:100%;font-size:14px;padding:10px;opacity:0.6;" disabled>本周已完成，下周再来</button>`;
+  }
+
+  container.innerHTML = html;
+  showOverlay('overlay-weekly');
 }
 
 function startCustomSeed(seedStr) {
@@ -360,6 +635,11 @@ const ACHIEVEMENTS = [
   { id: 'relic_15', name: '宝库', icon: '🏦', desc: '一局中获得15件遗物', hidden: false },
   { id: 'legendary_card', name: '传说之力', icon: '✨', desc: '获得一张传说卡牌', hidden: false },
   { id: 'all_relics', name: '遗物图鉴', icon: '📖', desc: '累计获得过20种不同遗物', hidden: true },
+  // M4：图鉴 / 每周挑战 / 排行榜
+  { id: 'codex_30', name: '见多识广', icon: '📚', desc: '冒险图鉴累计发现30条', hidden: false },
+  { id: 'codex_all_boss', name: '首领克星', icon: '👑', desc: '击杀全部15名首领', hidden: true },
+  { id: 'weekly_first', name: '每周挑战者', icon: '🗓️', desc: '通关一次每周挑战', hidden: false },
+  { id: 'leaderboard_1', name: '榜上有名', icon: '🏅', desc: '登顶任意挑战的本地排行榜', hidden: true },
 
   // 经济类
   { id: 'rich', name: '富翁', icon: '💰', desc: '单局累计拥有100金币', hidden: false },

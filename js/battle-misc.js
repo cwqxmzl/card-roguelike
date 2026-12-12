@@ -641,6 +641,7 @@ function confirmSurrender() {
   trackStat('totalRuns');
   trackEvent('run_end', G.selectedClass, 'defeat');
   if (G.dailyChallenge) { saveDailyResult('defeat', getDailyScore()); }
+  if (G.weeklyChallenge) { saveWeeklyResult('defeat', getWeeklyScore()); }
   checkAchievements();
   if (typeof flushStatWrites === 'function') flushStatWrites();
   const meta = getMetaProgress();
@@ -697,6 +698,7 @@ function onBattleLost() {
     const score = getDailyScore();
     saveDailyResult('defeat', score);
   }
+  if (G.weeklyChallenge) { saveWeeklyResult('defeat', getWeeklyScore()); }
   checkAchievements();
   if (typeof flushStatWrites === 'function') flushStatWrites();
 

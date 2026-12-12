@@ -1281,7 +1281,7 @@ async function main() {
     const EXPECTED_SAVE_KEYS = [
       'act', 'anomaly', 'attackBonus', 'challengeMods', 'companion', 'customSeed', 'dailyChallenge', 'difficulty', 'gold',
       'goldMult', 'level', 'manaBoost', 'map', 'mode', 'noRelics', 'numericSnapshot',
-      'pendingPerks', 'perks', 'player', 'relics', 'saveVersion', 'selectedClass', 'xp',
+      'pendingPerks', 'perks', 'player', 'relics', 'saveVersion', 'selectedClass', 'weeklyChallenge', 'xp',
     ];
     const savedKeys = Array.isArray(saveRoundTrip.keys) ? saveRoundTrip.keys.slice().sort() : [];
     ok('存档字段集合与白名单一致（第24轮升级系统新增 4 个字段）',
@@ -2700,6 +2700,109 @@ async function main() {
   ok('键盘 Enter 可触发职业卡选择（进入伙伴屏）',
     keyboardPick === true && d.getElementById('screen-companion').classList.contains('active'),
     JSON.stringify({ focused: keyboardPick, companion: d.getElementById('screen-companion').classList.contains('active') }));
+
+  // ---------- 25. 冒险模式 2.0 M4：每周挑战 / 排行榜 / 成就 ----------
+  section('25. 冒险模式 2.0 M4（每周挑战 / 排行榜）');
+
+  // 25.1 ISO 周种子可复现
+  const weekInfo = JSON.parse(ev('JSON.stringify({' +
+    'mon:getISOWeekStr(new Date(2026,0,5)),' +
+    'sun:getISOWeekStr(new Date(2026,0,11)),' +
+    'next:getISOWeekStr(new Date(2026,0,12)),' +
+    'fmt:/^\\d{4}W\\d{2}$/.test(getISOWeekStr(new Date(2026,0,5)))' +
+  '})'));
+  ok('ISO 周编号格式正确且同周一致', weekInfo.fmt === true && weekInfo.mon === weekInfo.sun, JSON.stringify(weekInfo));
+  ok('跨周编号变化', weekInfo.next !== weekInfo.mon, weekInfo.mon + ' / ' + weekInfo.next);
+  const seedInfo = JSON.parse(ev('JSON.stringify({' +
+    'same:getWeeklySeed(new Date(2026,0,5))===getWeeklySeed(new Date(2026,0,11)),' +
+    'diff:getWeeklySeed(new Date(2026,0,5))!==getWeeklySeed(new Date(2026,0,12)),' +
+    'dailyVsWeekly:getWeeklySeed()!==getDailySeed()' +
+  '})'));
+  ok('周种子周内稳定、跨周变化且与日种子不同',
+    seedInfo.same && seedInfo.diff && seedInfo.dailyVsWeekly, JSON.stringify(seedInfo));
+
+  // 25.2 周规则稳定且合法
+  const weeklyA = JSON.parse(ev('JSON.stringify(getWeeklyRules())'));
+  const weeklyB = JSON.parse(ev('JSON.stringify(getWeeklyRules())'));
+  ok('每周规则同周可复现', JSON.stringify(weeklyA) === JSON.stringify(weeklyB));
+  ok('每周规则字段合法（职业 / 难度 / 模式 / 2~3 条修正）',
+    ev('!!CLASSES[' + JSON.stringify(weeklyA.forcedClass) + ']') === true &&
+      ['normal', 'hard'].includes(weeklyA.difficulty) &&
+      ['standard', 'sprint'].includes(weeklyA.mode) &&
+      weeklyA.modifiers.length >= 2 && weeklyA.modifiers.length <= 3 &&
+      new Set(weeklyA.modifiers.map((m) => m.id)).size === weeklyA.modifiers.length,
+    JSON.stringify(weeklyA));
+
+  // 25.3 排行榜：排序 / 截断 / 种子隔离
+  ev('localStorage.removeItem(LEADERBOARD_KEY); localStorage.removeItem(ACHIEVEMENT_KEY);');
+  const ranks = JSON.parse(ev('(function(){' +
+    'recordLeaderboard("daily","20260101",{score:10,className:"低分",level:2});' +
+    'recordLeaderboard("daily","20260101",{score:30,className:"高分",level:5});' +
+    'var c=recordLeaderboard("daily","20260101",{score:20,className:"中分",level:3});' +
+    'return JSON.stringify({rankOfLast:c.rank,order:getLeaderboard("daily","20260101").map(function(e){return e.score;}),' +
+      'otherSeed:getLeaderboard("daily","20260102").length});' +
+  '})()'));
+  ok('排行榜按分数降序且种子隔离',
+    ranks.order.join(',') === '30,20,10' && ranks.otherSeed === 0, JSON.stringify(ranks));
+  ok('排行榜返回真实名次', ranks.rankOfLast === 2, JSON.stringify(ranks));
+  const capTest = JSON.parse(ev('(function(){' +
+    'for(var i=0;i<12;i++){recordLeaderboard("weekly","2030W01",{score:i,className:"玩家"+i,level:1});}' +
+    'var list=getLeaderboard("weekly","2030W01");' +
+    'return JSON.stringify({len:list.length,top:list[0].score});' +
+  '})()'));
+  ok('排行榜只保留 Top 10', capTest.len === 10 && capTest.top === 11, JSON.stringify(capTest));
+
+  // 25.4 每周挑战面板 + 开局 + 存档
+  ev('localStorage.removeItem(WEEKLY_KEY); localStorage.removeItem(LEADERBOARD_KEY); showWeeklyChallenge();');
+  ok('每周挑战面板打开且展示规则 / 排行榜',
+    d.getElementById('overlay-weekly').classList.contains('active') &&
+      /每周挑战/.test(d.getElementById('weekly-content').textContent) &&
+      /排行榜/.test(d.getElementById('weekly-content').textContent));
+  ev('startWeeklyChallenge();');
+  ok('每周挑战开局：记录标记 / 周规则 / 地图',
+    ev('G.weeklyChallenge === true && !!G.weeklyRules && !!G.map') === true);
+  ok('每周挑战使用周种子（可复现）', ev('G.weeklyRules.seed') === weeklyA.seed, String(ev('G.weeklyRules.seed')));
+  ev('saveGame(); continueRun();');
+  ok('存档 → 继续游戏保留每周挑战标记', ev('G.weeklyChallenge === true') === true);
+
+  // 25.5 每周挑战通关 → 周榜 + 成就 + 周完成状态
+  const weeklyWin = JSON.parse(ev('(function(){' +
+    'localStorage.removeItem(ACHIEVEMENT_KEY);' +
+    'G.mode="standard"; G.act=4; G.difficulty="hard"; G.selectedClass="mage"; G.level=3;' +
+    'G.dailyChallenge=false; G.weeklyChallenge=true; G.challengeMods=[]; G.gold=0; G.relics=[];' +
+    'G.player.hp=60; G.player.maxHp=70; G.map={act:4,rows:[[],[]]};' +
+    'G.currentNode={id:"weekly-boss-test",type:"boss",completed:false,available:true,row:0,connections:[]};' +
+    'completeNode();' +
+    'return JSON.stringify({ach:isAchievementUnlocked("weekly_first"),' +
+      'done:isWeeklyCompleted(), board:getLeaderboard("weekly",getWeeklyWeekStr()).length,' +
+      'week:getWeeklyProgress().week});' +
+  '})()'));
+  ok('每周挑战通关写入周完成状态',
+    weeklyWin.done === true && weeklyWin.week === ev('getWeeklyWeekStr()'), JSON.stringify(weeklyWin));
+  ok('每周挑战通关进入周榜', weeklyWin.board >= 1, JSON.stringify(weeklyWin));
+  ok('每周挑战通关解锁「每周挑战者」', weeklyWin.ach === true, JSON.stringify(weeklyWin));
+  ev('hideOverlay("overlay-victory");');
+
+  // 25.6 图鉴 / 排行榜成就
+  ev('localStorage.removeItem(ACHIEVEMENT_KEY); localStorage.removeItem(META_KEY);');
+  const codexAch = JSON.parse(ev('(function(){' +
+    'for(var i=0;i<30;i++){markCodex("card",CARD_POOL[i].id);}' +
+    'return JSON.stringify({codex30:isAchievementUnlocked("codex_30")});' +
+  '})()'));
+  ok('图鉴发现 30 条解锁「见多识广」', codexAch.codex30 === true, JSON.stringify(codexAch));
+  const bossAch = JSON.parse(ev('(function(){' +
+    'BOSSES.forEach(function(b){recordBossKill(b.id);});' +
+    'return JSON.stringify({allBoss:isAchievementUnlocked("codex_all_boss")});' +
+  '})()'));
+  ok('击杀全部 15 名首领解锁「首领克星」', bossAch.allBoss === true, JSON.stringify(bossAch));
+  const boardAch = JSON.parse(ev('(function(){' +
+    'var r=recordLeaderboard("daily","20990101",{score:999,className:"榜首",level:9});' +
+    'return JSON.stringify({rank:r.rank,ach:isAchievementUnlocked("leaderboard_1")});' +
+  '})()'));
+  ok('登顶排行榜解锁「榜上有名」', boardAch.rank === 1 && boardAch.ach === true, JSON.stringify(boardAch));
+
+  // 收尾：恢复系统随机，避免周种子影响后续（本段已是最后）
+  ev('if (typeof RNG !== "undefined") RNG.reset();');
 
   // 收尾：清空提示与浮层，避免影响最终「无未捕获错误」判定
   clearToasts();
